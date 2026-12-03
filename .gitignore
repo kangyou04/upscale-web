@@ -1,5 +1,6 @@
 node_modules/
 .wrangler/
+.pages-dist/
 public/vendor/
 .hallmark/
 *.log

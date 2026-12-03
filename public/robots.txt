@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://upscale-8yz.pages.dev/sitemap.xml

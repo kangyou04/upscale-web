@@ -49,7 +49,10 @@ export default {
     }
 
     if (pathname === "/api/health") {
-      const kandinskyBackend = env?.KANDINSKY_BACKEND === "cloudrun" && env?.KANDINSKY_CLOUDRUN_URL ? "cloudrun" : "hf";
+      const defaultGpuUrl = "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run";
+      const gpuUrl = (env?.KANDINSKY_CLOUDRUN_URL || defaultGpuUrl).trim().replace(/\/+$/, "");
+      const kandinskyBackend =
+        (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" && gpuUrl && env?.KANDINSKY_API_KEY ? "cloudrun" : "hf";
       return Response.json({
         ok: true,
         engines: ["webgpu", "kandinsky"],
@@ -62,9 +65,10 @@ export default {
       if (request.method !== "POST") {
         return Response.json({ error: "Method Not Allowed" }, { status: 405 });
       }
-      const cloudrunBase = (env?.KANDINSKY_CLOUDRUN_URL || "").trim().replace(/\/+$/, "");
-      if (env?.KANDINSKY_BACKEND !== "cloudrun" || !cloudrunBase) {
-        return Response.json({ error: "Cloud Run Kandinsky backend is not configured." }, { status: 503 });
+      const defaultGpuUrl = "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run";
+      const cloudrunBase = (env?.KANDINSKY_CLOUDRUN_URL || defaultGpuUrl).trim().replace(/\/+$/, "");
+      if ((env?.KANDINSKY_BACKEND || "cloudrun") !== "cloudrun" || !cloudrunBase || !env?.KANDINSKY_API_KEY) {
+        return Response.json({ error: "Dedicated AI 2.0 GPU backend is not configured." }, { status: 503 });
       }
       const contentLength = Number(request.headers.get("content-length") || "0");
       if (contentLength > 25 * 1024 * 1024) {

@@ -27,6 +27,8 @@ export const COPY = {
     pageTitle: "AI 사진 업스케일 | 무료 사진 화질 높이기 · 2배 4배 이미지 업스케일링",
     metaDescription:
       "설치 없이 브라우저 WebGPU로 무료 무제한 사진 화질 높이기와 2배·4배 이미지 업스케일링을 실행하고, 초고화질 AI 2.0 보정까지 바로 비교해 보세요",
+    metaKeywords:
+      "AI 사진 업스케일, 사진 화질 높이기, 이미지 업스케일링, 흐린 사진 선명하게, 사진 해상도 올리기, 무료 AI 업스케일러, 2배 4배 사진 확대, 사진 복원",
     navStudio: "스튜디오",
     navEngines: "엔진 비교",
     navGuide: "자주 묻는 질문",
@@ -130,6 +132,8 @@ export const COPY = {
     pageTitle: "AI Photo Upscale | Free Browser WebGPU & 2x 4x Image Upscaler",
     metaDescription:
       "Upscale photos 2x or 4x free with unlimited in-browser WebGPU processing, or switch to AI 2.0 for high-detail restoration",
+    metaKeywords:
+      "AI photo upscaler, free image upscaler, upscale photo 4x, enhance photo quality, browser WebGPU upscaler, sharpen blurry photo, photo resolution increaser",
     navStudio: "Studio",
     navEngines: "Engines",
     navGuide: "FAQ",
@@ -233,6 +237,8 @@ export const COPY = {
     pageTitle: "AI写真アップスケール | 無料ブラウザWebGPU・2倍4倍高画質化",
     metaDescription:
       "登録不要・無料でブラウザWebGPUによる2倍・4倍画像高画質化を無制限に実行でき、さらに高精細なAI 2.0補正も切り替えて比較できます",
+    metaKeywords:
+      "AI写真アップスケール, 画像高画質化, 写真画質を良くする, 無料画像拡大, 2倍4倍アップスケーラー, ぼやけた写真をくっきり, ブラウザWebGPU",
     navStudio: "スタジオ",
     navEngines: "エンジン比較",
     navGuide: "よくある質問",
@@ -336,6 +342,8 @@ export const COPY = {
     pageTitle: "AI 图片超清放大 | 免费浏览器 WebGPU · 2倍4倍图像无损放大",
     metaDescription:
       "无需安装即可使用浏览器 WebGPU 免费无限次 2倍/4倍 图片超分辨率放大，并支持切换 AI 2.0 高精细节修复",
+    metaKeywords:
+      "AI图片超清放大, 免费图片无损放大, 照片变清晰, 图像超分辨率, 2倍4倍放大, 浏览器WebGPU, 模糊照片修复",
     navStudio: "工作台",
     navEngines: "引擎对比",
     navGuide: "常见问题",

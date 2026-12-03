@@ -9,40 +9,62 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-function buildHead({ lang, origin, title, description, canonicalPath, env }) {
+function buildHead({ lang, origin, title, description, keywords, faqItems, canonicalPath, env }) {
   const canonicalUrl = `${origin}${canonicalPath}`;
   const alternates = SUPPORTED_LANGS.map(
     (code) => `<link rel="alternate" hreflang="${HREFLANG[code]}" href="${escapeHtml(`${origin}${LANG_PATHS[code]}`)}">`,
   ).join("\n  ");
 
-  const googleVerify = env?.GOOGLE_SITE_VERIFICATION
-    ? `<meta name="google-site-verification" content="${escapeHtml(env.GOOGLE_SITE_VERIFICATION)}">`
+  const googleCode = (env?.GOOGLE_SITE_VERIFICATION || "OJrdWqHQaWa2qHXWT5R6n-8FOEnZn3HNh9u1pYyng5Y").trim();
+  const naverCode = (env?.NAVER_SITE_VERIFICATION || "0412f0bd4c9e2536b908634a1118323d71c4e2ea").trim();
+  const googleVerify = googleCode
+    ? `<meta name="google-site-verification" content="${escapeHtml(googleCode)}">`
     : "";
-  const naverVerify = env?.NAVER_SITE_VERIFICATION
-    ? `<meta name="naver-site-verification" content="${escapeHtml(env.NAVER_SITE_VERIFICATION)}">`
+  const naverVerify = naverCode
+    ? `<meta name="naver-site-verification" content="${escapeHtml(naverCode)}">`
     : "";
+  const keywordsMeta = keywords ? `<meta name="keywords" content="${escapeHtml(keywords)}">` : "";
 
-  const jsonLd = JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    name: COPY[lang].siteName,
-    description,
-    url: canonicalUrl,
-    applicationCategory: "MultimediaApplication",
-    operatingSystem: "Any",
-    inLanguage: HTML_LANG[lang],
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "USD",
+  const structuredGraph = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: COPY[lang].siteName,
+      description,
+      url: canonicalUrl,
+      applicationCategory: "MultimediaApplication",
+      operatingSystem: "Any",
+      inLanguage: HTML_LANG[lang],
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
     },
-  });
+  ];
+  if (Array.isArray(faqItems) && faqItems.length > 0) {
+    structuredGraph.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqItems.map(([q, a]) => ({
+        "@type": "Question",
+        name: q,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: a,
+        },
+      })),
+    });
+  }
+  const jsonLd = JSON.stringify(structuredGraph.length === 1 ? structuredGraph[0] : structuredGraph);
 
   return `<head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}">
+  ${keywordsMeta}
+  <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
   ${alternates}
   <link rel="alternate" hreflang="x-default" href="${escapeHtml(`${origin}/`)}">
@@ -75,6 +97,12 @@ export function renderHomePage({ lang, origin, env }) {
     origin,
     title: t.pageTitle,
     description: t.metaDescription,
+    keywords: t.metaKeywords,
+    faqItems: [
+      [t.guideQ1, t.guideA1],
+      [t.guideQ2, t.guideA2],
+      [t.guideQ3, t.guideA3],
+    ],
     canonicalPath,
     env,
   });
@@ -86,7 +114,12 @@ export function renderHomePage({ lang, origin, env }) {
     demoImageUrl: "/assets/demo-hd.jpg",
     modelUrl: "/models/realesr-general-x4v3.onnx",
     ortWasmPath: `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`,
-    kandinskyBackend: env?.KANDINSKY_BACKEND === "cloudrun" && env?.KANDINSKY_CLOUDRUN_URL ? "cloudrun" : "hf",
+    kandinskyBackend:
+      (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" &&
+      (env?.KANDINSKY_CLOUDRUN_URL || "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run") &&
+      env?.KANDINSKY_API_KEY
+        ? "cloudrun"
+        : "hf",
     kandinskySpaceUrl: (env?.KANDINSKY_SPACE_URL || "https://kangyou04-ai-photo-upscale.hf.space").replace(/\/+$/, ""),
     maxFileBytes: 25 * 1024 * 1024,
     maxWebGpuInputSide: 1536,
