@@ -1,7 +1,8 @@
 let ortPromise = null;
-let bgSessionPromise = null;
-const BG_CACHE_NAME = "ai-studio-models-v2";
-const BIREFNET_SIZE = 1024;
+let bgSessionState = null;
+let bgBytesCache = null;
+const BG_CACHE_NAME = "ai-studio-models-v3";
+const MODEL_SIZE = 1024;
 const IMAGENET_MEAN = [0.485, 0.456, 0.406];
 const IMAGENET_STD = [0.229, 0.224, 0.225];
 
@@ -20,6 +21,10 @@ async function getOrt(wasmPath) {
 }
 
 async function fetchModelBytesWithCache(modelUrl, signal, onProgress) {
+  if (bgBytesCache && bgBytesCache.url === modelUrl) {
+    onProgress?.({ stage: "download", percent: 35 });
+    return bgBytesCache.bytes;
+  }
   let cache = null;
   try {
     if ("caches" in window) {
@@ -27,7 +32,9 @@ async function fetchModelBytesWithCache(modelUrl, signal, onProgress) {
       const cached = await cache.match(modelUrl);
       if (cached && cached.ok) {
         onProgress?.({ stage: "download", percent: 35 });
-        return new Uint8Array(await cached.arrayBuffer());
+        const bytes = new Uint8Array(await cached.arrayBuffer());
+        bgBytesCache = { url: modelUrl, bytes };
+        return bytes;
       }
     }
   } catch {
@@ -41,14 +48,15 @@ async function fetchModelBytesWithCache(modelUrl, signal, onProgress) {
 
   const total = Number(response.headers.get("content-length") || 0);
   if (!response.body || !total) {
-    const buf = new Uint8Array(await response.arrayBuffer());
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    bgBytesCache = { url: modelUrl, bytes };
     try {
-      await cache?.put(modelUrl, new Response(buf, { headers: { "content-type": "application/octet-stream" } }));
+      await cache?.put(modelUrl, new Response(bytes, { headers: { "content-type": "application/octet-stream" } }));
     } catch {
       // Ignore storage quota errors.
     }
     onProgress?.({ stage: "download", percent: 35 });
-    return buf;
+    return bytes;
   }
 
   const reader = response.body.getReader();
@@ -75,6 +83,7 @@ async function fetchModelBytesWithCache(modelUrl, signal, onProgress) {
     offset += chunk.byteLength;
   }
 
+  bgBytesCache = { url: modelUrl, bytes };
   try {
     await cache?.put(modelUrl, new Response(bytes, { headers: { "content-type": "application/octet-stream" } }));
   } catch {
@@ -83,41 +92,34 @@ async function fetchModelBytesWithCache(modelUrl, signal, onProgress) {
   return bytes;
 }
 
-async function getBgSession({ modelUrl, wasmPath, signal, onProgress }) {
-  if (bgSessionPromise) {
-    return bgSessionPromise;
-  }
-  bgSessionPromise = (async () => {
-    const ort = await getOrt(wasmPath);
-    const bytes = await fetchModelBytesWithCache(modelUrl, signal, onProgress);
-    onProgress?.({ stage: "init", percent: 44 });
-
-    let session = null;
-    let provider = "wasm";
-    if (typeof navigator !== "undefined" && navigator.gpu) {
-      try {
-        session = await ort.InferenceSession.create(bytes, {
-          executionProviders: ["webgpu"],
-          graphOptimizationLevel: "all",
-        });
-        provider = "webgpu";
-      } catch {
-        session = null;
-      }
-    }
-    if (!session) {
-      session = await ort.InferenceSession.create(bytes, {
-        executionProviders: ["wasm"],
-        graphOptimizationLevel: "all",
-      });
-      provider = "wasm";
-    }
-    return { ort, session, provider };
-  })().catch((err) => {
-    bgSessionPromise = null;
-    throw err;
+async function createSession(ort, bytes, preferredProvider) {
+  const session = await ort.InferenceSession.create(bytes, {
+    executionProviders: [preferredProvider],
+    graphOptimizationLevel: "all",
   });
-  return bgSessionPromise;
+  return { ort, session, provider: preferredProvider };
+}
+
+async function getBgSession({ modelUrl, wasmPath, signal, onProgress, forceWasm = false }) {
+  if (bgSessionState && bgSessionState.url === modelUrl && (!forceWasm || bgSessionState.provider === "wasm")) {
+    return bgSessionState;
+  }
+  const ort = await getOrt(wasmPath);
+  const bytes = await fetchModelBytesWithCache(modelUrl, signal, onProgress);
+  onProgress?.({ stage: "init", percent: 44 });
+
+  if (!forceWasm && typeof navigator !== "undefined" && navigator.gpu) {
+    try {
+      const created = await createSession(ort, bytes, "webgpu");
+      bgSessionState = { ...created, url: modelUrl };
+      return bgSessionState;
+    } catch {
+      // Fall through to WASM.
+    }
+  }
+  const created = await createSession(ort, bytes, "wasm");
+  bgSessionState = { ...created, url: modelUrl };
+  return bgSessionState;
 }
 
 function canvasToPngBlob(canvas) {
@@ -143,22 +145,21 @@ export async function removeBackgroundInBrowser({ imageBitmap, modelUrl, wasmPat
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
   onProgress?.({ stage: "download", percent: 6 });
-  const { ort, session, provider } = await getBgSession({ modelUrl, wasmPath, signal, onProgress });
+  let ctxState = await getBgSession({ modelUrl, wasmPath, signal, onProgress, forceWasm: false });
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
   onProgress?.({ stage: "infer", percent: 56 });
 
-  // BiRefNet_lite preprocessing: resize to 1024x1024, rescale 0..1, ImageNet normalize
   const inputCanvas = document.createElement("canvas");
-  inputCanvas.width = BIREFNET_SIZE;
-  inputCanvas.height = BIREFNET_SIZE;
+  inputCanvas.width = MODEL_SIZE;
+  inputCanvas.height = MODEL_SIZE;
   const inputCtx = inputCanvas.getContext("2d", { willReadFrequently: true });
   inputCtx.imageSmoothingEnabled = true;
   inputCtx.imageSmoothingQuality = "high";
-  inputCtx.drawImage(imageBitmap, 0, 0, BIREFNET_SIZE, BIREFNET_SIZE);
+  inputCtx.drawImage(imageBitmap, 0, 0, MODEL_SIZE, MODEL_SIZE);
 
-  const rgba = inputCtx.getImageData(0, 0, BIREFNET_SIZE, BIREFNET_SIZE).data;
-  const area = BIREFNET_SIZE * BIREFNET_SIZE;
+  const rgba = inputCtx.getImageData(0, 0, MODEL_SIZE, MODEL_SIZE).data;
+  const area = MODEL_SIZE * MODEL_SIZE;
   const inputData = new Float32Array(3 * area);
   for (let i = 0; i < area; i += 1) {
     const p = i * 4;
@@ -167,26 +168,39 @@ export async function removeBackgroundInBrowser({ imageBitmap, modelUrl, wasmPat
     inputData[2 * area + i] = (rgba[p + 2] / 255 - IMAGENET_MEAN[2]) / IMAGENET_STD[2];
   }
 
-  const inputName = session.inputNames[0];
-  const outputName = session.outputNames[session.outputNames.length - 1];
-  const tensor = new ort.Tensor("float32", inputData, [1, 3, BIREFNET_SIZE, BIREFNET_SIZE]);
+  let outputs;
+  try {
+    const inputName = ctxState.session.inputNames[0];
+    const tensor = new ctxState.ort.Tensor("float32", inputData, [1, 3, MODEL_SIZE, MODEL_SIZE]);
+    outputs = await ctxState.session.run({ [inputName]: tensor });
+  } catch (err) {
+    if (ctxState.provider === "webgpu" && !signal?.aborted) {
+      // Automatic fallback to WASM if WebGPU shader limits fail during OrtRun()
+      ctxState = await getBgSession({ modelUrl, wasmPath, signal, onProgress, forceWasm: true });
+      const inputName = ctxState.session.inputNames[0];
+      const tensor = new ctxState.ort.Tensor("float32", inputData, [1, 3, MODEL_SIZE, MODEL_SIZE]);
+      outputs = await ctxState.session.run({ [inputName]: tensor });
+    } else {
+      throw err;
+    }
+  }
 
-  const outputs = await session.run({ [inputName]: tensor });
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
   onProgress?.({ stage: "infer", percent: 86 });
-  const logits = outputs[outputName].data;
+  const outputName = ctxState.session.outputNames[ctxState.session.outputNames.length - 1];
+  const rawMask = outputs[outputName].data;
 
   const maskCanvas = document.createElement("canvas");
-  maskCanvas.width = BIREFNET_SIZE;
-  maskCanvas.height = BIREFNET_SIZE;
+  maskCanvas.width = MODEL_SIZE;
+  maskCanvas.height = MODEL_SIZE;
   const maskCtx = maskCanvas.getContext("2d");
-  const maskImage = maskCtx.createImageData(BIREFNET_SIZE, BIREFNET_SIZE);
+  const maskImage = maskCtx.createImageData(MODEL_SIZE, MODEL_SIZE);
 
-  // Check if model outputs raw logits (values outside [0, 1]) vs probabilities
+  // Detect whether output is raw logits (outside [0, 1]) vs probabilities
   let needsSigmoid = false;
   for (let i = 0; i < area; i += 64) {
-    const v = logits[i];
+    const v = rawMask[i];
     if (v < -0.05 || v > 1.05) {
       needsSigmoid = true;
       break;
@@ -194,7 +208,7 @@ export async function removeBackgroundInBrowser({ imageBitmap, modelUrl, wasmPat
   }
 
   for (let i = 0; i < area; i += 1) {
-    const prob = needsSigmoid ? sigmoid(logits[i]) : Math.max(0, Math.min(1, logits[i]));
+    const prob = needsSigmoid ? sigmoid(rawMask[i]) : Math.max(0, Math.min(1, rawMask[i]));
     const a = Math.round(prob * 255);
     const p = i * 4;
     maskImage.data[p] = 255;
@@ -204,7 +218,6 @@ export async function removeBackgroundInBrowser({ imageBitmap, modelUrl, wasmPat
   }
   maskCtx.putImageData(maskImage, 0, 0);
 
-  // Composite smooth alpha mask onto original resolution image
   const outW = imageBitmap.width;
   const outH = imageBitmap.height;
 
@@ -229,7 +242,7 @@ export async function removeBackgroundInBrowser({ imageBitmap, modelUrl, wasmPat
   onProgress?.({ stage: "done", percent: 100 });
 
   return {
-    provider,
+    provider: ctxState.provider,
     elapsedMs: Math.round(performance.now() - startedAt),
     referenceBlob,
     resultBlob,
