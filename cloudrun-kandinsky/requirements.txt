@@ -1,0 +1,10 @@
+accelerate>=1.7,<2
+diffusers==0.41.0
+fastapi>=0.115,<1
+huggingface-hub>=1.32,<2
+Pillow>=10
+python-multipart>=0.0.20
+safetensors>=0.8,<0.9
+torch>=2.10,<2.14
+transformers>=5.20,<6
+uvicorn[standard]>=0.34,<1

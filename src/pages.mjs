@@ -1,0 +1,532 @@
+import { COPY, HREFLANG, HTML_LANG, LANG_PATHS, SUPPORTED_LANGS } from "./i18n.mjs";
+import { ORT_VERSION } from "./ort-version.mjs";
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function buildHead({ lang, origin, title, description, canonicalPath, env }) {
+  const canonicalUrl = `${origin}${canonicalPath}`;
+  const alternates = SUPPORTED_LANGS.map(
+    (code) => `<link rel="alternate" hreflang="${HREFLANG[code]}" href="${escapeHtml(`${origin}${LANG_PATHS[code]}`)}">`,
+  ).join("\n  ");
+
+  const googleVerify = env?.GOOGLE_SITE_VERIFICATION
+    ? `<meta name="google-site-verification" content="${escapeHtml(env.GOOGLE_SITE_VERIFICATION)}">`
+    : "";
+  const naverVerify = env?.NAVER_SITE_VERIFICATION
+    ? `<meta name="naver-site-verification" content="${escapeHtml(env.NAVER_SITE_VERIFICATION)}">`
+    : "";
+
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: COPY[lang].siteName,
+    description,
+    url: canonicalUrl,
+    applicationCategory: "MultimediaApplication",
+    operatingSystem: "Any",
+    inLanguage: HTML_LANG[lang],
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    },
+  });
+
+  return `<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(description)}">
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
+  ${alternates}
+  <link rel="alternate" hreflang="x-default" href="${escapeHtml(`${origin}/`)}">
+  ${googleVerify}
+  ${naverVerify}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="${escapeHtml(COPY[lang].siteName)}">
+  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
+  <meta property="og:image" content="${escapeHtml(`${origin}/assets/demo-hd.jpg`)}">
+  <meta property="og:locale" content="${HTML_LANG[lang].replace("-", "_")}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${escapeHtml(title)}">
+  <meta name="twitter:description" content="${escapeHtml(description)}">
+  <meta name="twitter:image" content="${escapeHtml(`${origin}/assets/demo-hd.jpg`)}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="application/ld+json">${jsonLd}</script>
+</head>`;
+}
+
+export function renderHomePage({ lang, origin, env }) {
+  const t = COPY[lang] || COPY.ko;
+  const canonicalPath = LANG_PATHS[lang] || "/";
+  const head = buildHead({
+    lang,
+    origin,
+    title: t.pageTitle,
+    description: t.metaDescription,
+    canonicalPath,
+    env,
+  });
+
+  const bootConfig = JSON.stringify({
+    lang,
+    copy: t,
+    paths: LANG_PATHS,
+    demoImageUrl: "/assets/demo-hd.jpg",
+    modelUrl: "/models/realesr-general-x4v3.onnx",
+    ortWasmPath: `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`,
+    kandinskyBackend: env?.KANDINSKY_BACKEND === "cloudrun" && env?.KANDINSKY_CLOUDRUN_URL ? "cloudrun" : "hf",
+    kandinskySpaceUrl: (env?.KANDINSKY_SPACE_URL || "https://kangyou04-ai-photo-upscale.hf.space").replace(/\/+$/, ""),
+    maxFileBytes: 25 * 1024 * 1024,
+    maxWebGpuInputSide: 1536,
+    maxKandinskyOutputSide: 8192,
+  }).replace(/</g, "\\u003c");
+
+  const langOptions = [
+    ["ko", "한국어"],
+    ["en", "English"],
+    ["ja", "日本語"],
+    ["zh", "简体中文"],
+  ]
+    .map(([code, label]) => `<option value="${code}"${code === lang ? " selected" : ""}>${label}</option>`)
+    .join("");
+
+  return `<!doctype html>
+<html lang="${HTML_LANG[lang]}">
+${head}
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="${canonicalPath}">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <path d="M9 15 15 9"></path>
+            <path d="M11 9h4v4"></path>
+          </svg>
+        </span>
+        <span>${escapeHtml(t.siteName)}</span>
+      </a>
+      <nav class="topnav" aria-label="Primary">
+        <a href="#studio">${escapeHtml(t.navStudio)}</a>
+        <a href="#engines">${escapeHtml(t.navEngines)}</a>
+        <a href="#guide">${escapeHtml(t.navGuide)}</a>
+      </nav>
+      <div class="topbar-actions">
+        <div class="runtime-pill" id="runtime-pill" aria-live="polite">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+            <rect x="9" y="9" width="6" height="6"></rect>
+          </svg>
+          <span id="runtime-state">${escapeHtml(t.statusChecking)}</span>
+        </div>
+        <label class="lang-switch">
+          <span class="visually-hidden">${escapeHtml(t.langLabel)}</span>
+          <select id="lang-select" aria-label="${escapeHtml(t.langLabel)}">${langOptions}</select>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="studio" class="hero-studio">
+      <div class="container">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <h1>${escapeHtml(t.heroTitle)}</h1>
+            <p class="lead">${escapeHtml(t.heroLead)}</p>
+          </div>
+          <div class="hero-quick-actions">
+            <button type="button" class="btn btn--secondary" id="nav-upload-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span>${escapeHtml(t.navAction)}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="workbench" id="workbench">
+          <aside class="control-board" aria-label="${escapeHtml(t.navStudio)}">
+            <div class="control-sections">
+              <div class="control-group">
+                <div class="field-label">${escapeHtml(t.engineSectionLabel)}</div>
+                <div class="engine-segmented" role="radiogroup" aria-label="${escapeHtml(t.engineSectionLabel)}">
+                  <button type="button" class="choice-cell is-selected" data-engine="webgpu" role="radio" aria-checked="true">
+                    <span class="choice-text">
+                      <span class="choice-title">${escapeHtml(t.engineWebGpuName)}</span>
+                      <span class="choice-note">${escapeHtml(t.engineWebGpuNote)}</span>
+                    </span>
+                    <span class="choice-badge">${escapeHtml(t.engineWebGpuBadge)}</span>
+                  </button>
+                  <button type="button" class="choice-cell" data-engine="kandinsky" role="radio" aria-checked="false">
+                    <span class="choice-text">
+                      <span class="choice-title">${escapeHtml(t.engineKandinskyName)}</span>
+                      <span class="choice-note">${escapeHtml(t.engineKandinskyNote)}</span>
+                    </span>
+                    <span class="choice-badge">${escapeHtml(t.engineKandinskyBadge)}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="field-label">${escapeHtml(t.scaleSectionLabel)}</div>
+                <div class="scale-track" role="radiogroup" aria-label="${escapeHtml(t.scaleSectionLabel)}">
+                  <button type="button" class="scale-pill" data-scale="1" role="radio" aria-checked="false" disabled>${escapeHtml(t.scale1)}</button>
+                  <button type="button" class="scale-pill" data-scale="2" role="radio" aria-checked="false">${escapeHtml(t.scale2)}</button>
+                  <button type="button" class="scale-pill is-selected" data-scale="4" role="radio" aria-checked="true">${escapeHtml(t.scale4)}</button>
+                </div>
+              </div>
+
+              <div class="control-group" id="creativity-group" hidden>
+                <div class="field-head">
+                  <label class="field-label" for="creativity-input">${escapeHtml(t.creativityLabel)}</label>
+                  <output class="num field-value" id="creativity-output">4</output>
+                </div>
+                <input id="creativity-input" class="range-input" type="range" min="0" max="8" step="1" value="4">
+                <div class="field-hint">${escapeHtml(t.creativityHint)}</div>
+              </div>
+
+              <div class="control-group">
+                <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="${escapeHtml(t.dropTitle)}">
+                  <span class="drop-icon-wrap" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="17 8 12 3 7 8"></polyline>
+                      <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                  </span>
+                  <span class="drop-title">${escapeHtml(t.dropTitle)}</span>
+                  <span class="drop-hint">${escapeHtml(t.dropHint)}</span>
+                </div>
+                <div class="upload-actions">
+                  <button type="button" class="btn btn--secondary" id="pick-file-btn">${escapeHtml(t.pickFileBtn)}</button>
+                  <button type="button" class="btn btn--ghost" id="sample-btn">${escapeHtml(t.sampleBtn)}</button>
+                </div>
+              </div>
+
+              <div id="notice-box" class="notice-box" role="status" aria-live="polite" hidden></div>
+            </div>
+
+            <div class="action-bar">
+              <button type="button" class="btn btn--primary" id="run-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m12 3 1.9 5.8L20 10.7l-5.2 2.4L12 19l-2.8-5.9L4 10.7l6.1-1.9L12 3Z"></path>
+                </svg>
+                <span>${escapeHtml(t.runBtn)}</span>
+              </button>
+              <button type="button" class="btn btn--secondary" id="cancel-btn" hidden>${escapeHtml(t.cancelBtn)}</button>
+            </div>
+          </aside>
+
+          <section class="stage-panel" id="stage-panel" aria-label="${escapeHtml(t.afterLabel)}">
+            <div class="stage-frame" id="stage-frame">
+              <div class="stage-single" id="stage-single" hidden>
+                <img id="source-preview" alt="${escapeHtml(t.beforeLabel)}">
+              </div>
+
+              <div class="compare-stage" id="compare-stage">
+                <img id="compare-after" class="compare-img compare-img--after" src="/assets/demo-hd.jpg" alt="${escapeHtml(t.demoAfterLabel)}" draggable="false">
+                <div class="compare-before-wrap" id="compare-before-wrap">
+                  <img id="compare-before" class="compare-img compare-img--before compare-img--demo-blur" src="/assets/demo-hd.jpg" alt="${escapeHtml(t.demoBeforeLabel)}" draggable="false">
+                </div>
+                <div class="compare-divider" id="compare-divider" aria-hidden="true">
+                  <span class="compare-handle">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="9 18 3 12 9 6"></polyline>
+                      <polyline points="15 6 21 12 15 18"></polyline>
+                    </svg>
+                  </span>
+                </div>
+                <span class="compare-tag compare-tag--left" id="compare-tag-left">${escapeHtml(t.demoBeforeLabel)}</span>
+                <span class="compare-tag compare-tag--right" id="compare-tag-right">${escapeHtml(t.demoAfterLabel)}</span>
+                <div class="compare-demo-banner" id="compare-demo-banner">${escapeHtml(t.demoBanner)}</div>
+                <input
+                  id="compare-slider"
+                  class="compare-range"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="50"
+                  aria-label="${escapeHtml(t.sliderAria)}"
+                >
+              </div>
+
+              <div class="progress-overlay" id="progress-overlay" role="status" aria-live="polite" hidden>
+                <div class="progress-plate">
+                  <div class="progress-head">
+                    <div class="progress-text" id="progress-text">${escapeHtml(t.runningInit)}</div>
+                    <div class="progress-meta num" id="progress-meta">0%</div>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill" id="progress-fill"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stage-toolbar" id="stage-toolbar">
+              <div class="stage-specs num" id="stage-specs">${escapeHtml(t.demoSpecs)}</div>
+              <div class="stage-buttons">
+                <div class="zoom-group" role="group" aria-label="${escapeHtml(t.zoomResetAria)}">
+                  <button type="button" class="tool-btn tool-btn--icon" id="zoom-out-btn" aria-label="${escapeHtml(t.zoomOutAria)}" disabled>−</button>
+                  <button type="button" class="tool-btn tool-btn--zoom num" id="zoom-reset-btn" aria-label="${escapeHtml(t.zoomResetAria)}">100%</button>
+                  <button type="button" class="tool-btn tool-btn--icon" id="zoom-in-btn" aria-label="${escapeHtml(t.zoomInAria)}">+</button>
+                </div>
+                <button type="button" class="tool-btn" id="loupe-toggle-btn" disabled>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <span>${escapeHtml(t.btnLoupe)}</span>
+                </button>
+                <button type="button" class="tool-btn" id="fullscreen-btn">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <polyline points="9 21 3 21 3 15"></polyline>
+                    <line x1="21" y1="3" x2="14" y2="10"></line>
+                    <line x1="3" y1="21" x2="10" y2="14"></line>
+                  </svg>
+                  <span id="fullscreen-label">${escapeHtml(t.btnFullscreen)}</span>
+                </button>
+                <button type="button" class="tool-btn tool-btn--save" id="download-btn" disabled>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  <span>${escapeHtml(t.btnDownload)}</span>
+                </button>
+                <button type="button" class="tool-btn" id="clear-btn" disabled>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                    <polyline points="3 3 3 8 8 8"></polyline>
+                  </svg>
+                  <span>${escapeHtml(t.btnClear)}</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="loupe-panel" id="loupe-panel" hidden>
+          <div class="loupe-head">
+            <div>
+              <h2>${escapeHtml(t.loupeTitle)}</h2>
+              <p>${escapeHtml(t.loupeHint)}</p>
+            </div>
+            <div class="loupe-controls">
+              <label class="loupe-size-control">
+                <span>${escapeHtml(t.loupeSizeLabel)}</span>
+                <input id="loupe-size-input" type="range" min="16" max="512" value="192">
+                <output id="loupe-size-output" class="num">192 × 192 px</output>
+              </label>
+              <button type="button" class="tool-btn" id="loupe-actual-btn">${escapeHtml(t.loupeActualBtn)}</button>
+            </div>
+          </div>
+          <div class="loupe-grid">
+            <div class="loupe-col">
+              <div class="loupe-caption">${escapeHtml(t.loupeRefCaption)}</div>
+              <div class="loupe-overview" data-overview tabindex="0" role="group" aria-label="${escapeHtml(t.loupeRefCaption)}">
+                <img id="loupe-ref-img" alt="${escapeHtml(t.loupeRefCaption)}" draggable="false">
+                <div class="loupe-box" id="loupe-ref-box"></div>
+              </div>
+              <canvas id="loupe-ref-canvas" class="loupe-canvas" aria-label="${escapeHtml(t.loupeRefCaption)}"></canvas>
+            </div>
+            <div class="loupe-col">
+              <div class="loupe-caption">${escapeHtml(t.loupeResCaption)}</div>
+              <div class="loupe-overview" data-overview tabindex="0" role="group" aria-label="${escapeHtml(t.loupeResCaption)}">
+                <img id="loupe-res-img" alt="${escapeHtml(t.loupeResCaption)}" draggable="false">
+                <div class="loupe-box" id="loupe-res-box"></div>
+              </div>
+              <canvas id="loupe-res-canvas" class="loupe-canvas" aria-label="${escapeHtml(t.loupeResCaption)}"></canvas>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="engines" class="engines-section">
+      <div class="container">
+        <div class="section-head">
+          <h2>${escapeHtml(t.compareHeading)}</h2>
+          <p class="lead">${escapeHtml(t.compareLead)}</p>
+        </div>
+        <div class="engine-bento">
+          <article class="engine-card engine-card--featured">
+            <div class="engine-card-top">
+              <h3>${escapeHtml(t.rowWebGpuEngine)}</h3>
+              <span class="engine-tag">${escapeHtml(t.engineWebGpuBadge)}</span>
+            </div>
+            <p>${escapeHtml(t.rowWebGpuDesc)}</p>
+            <dl class="engine-specs-list">
+              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(t.rowWebGpuWhere)}</dd></div>
+              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(t.rowWebGpuCost)}</dd></div>
+              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(t.rowWebGpuScales)}</dd></div>
+              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(t.rowWebGpuBest)}</dd></div>
+            </dl>
+          </article>
+
+          <article class="engine-card">
+            <div class="engine-card-top">
+              <h3>${escapeHtml(t.rowKandinskyEngine)}</h3>
+              <span class="engine-tag">${escapeHtml(t.engineKandinskyBadge)}</span>
+            </div>
+            <p>${escapeHtml(t.rowKandinskyDesc)}</p>
+            <dl class="engine-specs-list">
+              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(t.rowKandinskyWhere)}</dd></div>
+              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(t.rowKandinskyCost)}</dd></div>
+              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(t.rowKandinskyScales)}</dd></div>
+              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(t.rowKandinskyBest)}</dd></div>
+            </dl>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="guide" class="guide-section">
+      <div class="container guide-layout">
+        <div class="guide-intro">
+          <h2>${escapeHtml(t.guideHeading)}</h2>
+          <p>${escapeHtml(t.guideIntro)}</p>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>${escapeHtml(t.guideQ1)}</summary>
+            <p>${escapeHtml(t.guideA1)}</p>
+          </details>
+          <details class="faq-item">
+            <summary>${escapeHtml(t.guideQ2)}</summary>
+            <p>${escapeHtml(t.guideA2)}</p>
+          </details>
+          <details class="faq-item">
+            <summary>${escapeHtml(t.guideQ3)}</summary>
+            <p>${escapeHtml(t.guideA3)}</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="mast-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="footer-title">${escapeHtml(t.siteName)}</span>
+        <p class="footer-note">${escapeHtml(t.footerRights)}</p>
+      </div>
+      <div class="footer-links">
+        <a href="/">한국어</a>
+        <a href="/en">English</a>
+        <a href="/ja">日本語</a>
+        <a href="/zh">简体中文</a>
+        <a href="/privacy">${escapeHtml(t.footerPrivacy)}</a>
+        <a href="/licenses">${escapeHtml(t.footerLicenses)}</a>
+      </div>
+    </div>
+  </footer>
+
+  <script id="boot-config" type="application/json">${bootConfig}</script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>`;
+}
+
+export function renderLegalPage({ kind, origin, env }) {
+  const isPrivacy = kind === "privacy";
+  const title = isPrivacy ? "개인정보처리방침 | AI 사진 업스케일" : "오픈소스 라이선스 | AI 사진 업스케일";
+  const description = isPrivacy
+    ? "AI 사진 업스케일의 이미지 처리 방식, 서버 미전송 원칙 및 임시 캐시 삭제 정책 안내"
+    : "AI 사진 업스케일에 사용된 오픈소스 모델 및 소프트웨어 라이선스 고지";
+  const head = buildHead({
+    lang: "ko",
+    origin,
+    title,
+    description,
+    canonicalPath: isPrivacy ? "/privacy" : "/licenses",
+    env,
+  });
+
+  const body = isPrivacy
+    ? `
+      <h1>개인정보처리방침</h1>
+      <p class="lead">AI 사진 업스케일은 사용자의 이미지 프라이버시를 최우선으로 설계되었습니다.</p>
+      <div class="legal-rows">
+        <article class="legal-card">
+          <h3>1. 브라우저 WebGPU 기본 모드 (서버 미전송)</h3>
+          <p>기본 모드로 선택한 이미지는 사용자의 웹 브라우저(WebGPU 또는 WASM) 내부 메모리에서만 처리됩니다. 이미지 파일은 운영자 서버로 업로드되거나 저장되지 않습니다.</p>
+        </article>
+        <article class="legal-card">
+          <h3>2. AI 2.0 고화질 모드 (선택 시 임시 처리)</h3>
+          <p>사용자가 직접 AI 2.0 모드를 선택해 실행하는 경우에만 이미지가 원격 GPU 추론 서버로 전송됩니다. 생성된 결과 파일은 임시 캐시 만료 정책(최대 1시간 주기 정리)에 따라 자동 삭제되며 별도 학습에 사용되지 않습니다.</p>
+        </article>
+        <article class="legal-card">
+          <h3>3. 로컬 저장소(localStorage)</h3>
+          <p>선택한 인터페이스 언어 설정만 브라우저 localStorage에 저장하며, 개인을 식별하는 쿠키나 추적 정보를 수집하지 않습니다.</p>
+        </article>
+      </div>`
+    : `
+      <h1>오픈소스 라이선스 고지</h1>
+      <p class="lead">본 서비스는 상업적 배포가 허용된 아래 오픈소스 소프트웨어 및 모델을 사용합니다.</p>
+      <div class="legal-rows">
+        <article class="legal-card">
+          <h3>Real-ESRGAN (realesr-general-x4v3) — BSD-3-Clause</h3>
+          <p>Copyright (c) 2021, Xintao Wang. 공식 Real-ESRGAN v0.2.5.0 가중치의 ONNX 변환본(CoderViking/realesr-general-x4v3-onnx)을 브라우저 내 추론에 사용합니다.</p>
+        </article>
+        <article class="legal-card">
+          <h3>ONNX Runtime Web — MIT License</h3>
+          <p>Copyright (c) Microsoft Corporation. 브라우저 WebGPU 및 WebAssembly 추론 런타임으로 사용합니다.</p>
+        </article>
+        <article class="legal-card">
+          <h3>Kandinsky ImageSR 2.0 — MIT License</h3>
+          <p>Copyright (c) 2026 kandinskylab, gen-ai-team. 고화질 서버 모드 추론 백엔드에 사용됩니다.</p>
+        </article>
+        <article class="legal-card">
+          <h3>FLUX.1-schnell VAE — Apache License 2.0</h3>
+          <p>Kandinsky ImageSR 2.0 모델 번들에 포함된 VAE 인코더·디코더는 Black Forest Labs의 FLUX.1-schnell(Apache 2.0)에 기반합니다.</p>
+        </article>
+      </div>`;
+
+  return `<!doctype html>
+<html lang="ko">
+${head}
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">AI 사진 업스케일</a>
+      <a class="btn btn--secondary" href="/">스튜디오로 돌아가기</a>
+    </div>
+  </header>
+  <main class="legal-main">
+    <div class="container">
+      ${body}
+    </div>
+  </main>
+</body>
+</html>`;
+}
+
+export function renderRobotsTxt(origin) {
+  return `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`;
+}
+
+export function renderSitemapXml(origin) {
+  const urls = ["/", "/en", "/ja", "/zh", "/privacy", "/licenses"];
+  const items = urls
+    .map((path) => `  <url><loc>${escapeHtml(`${origin}${path}`)}</loc></url>`)
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</urlset>\n`;
+}

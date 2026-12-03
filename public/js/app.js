@@ -1,0 +1,783 @@
+import { upscaleWithKandinsky } from "./kandinsky-client.js";
+import { fitDimensions, probeBrowserAccelerator, upscaleInBrowser } from "./webgpu-upscaler.js";
+
+const configEl = document.getElementById("boot-config");
+if (!configEl) {
+  throw new Error("Missing boot-config element.");
+}
+
+const CONFIG = JSON.parse(configEl.textContent);
+const T = CONFIG.copy;
+const LANG_STORAGE_KEY = "ai-photo-upscale.lang";
+const AUTO_REDIRECT_KEY = "ai-photo-upscale.auto-lang";
+
+(function maybeRouteInitialLanguage() {
+  try {
+    const saved = localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved && CONFIG.paths[saved] && saved !== CONFIG.lang && window.location.pathname === "/") {
+      window.location.replace(CONFIG.paths[saved]);
+      return;
+    }
+    if (!saved && window.location.pathname === "/" && !sessionStorage.getItem(AUTO_REDIRECT_KEY)) {
+      sessionStorage.setItem(AUTO_REDIRECT_KEY, "1");
+      const preferred = (navigator.languages || [navigator.language || "ko"])
+        .map((tag) => String(tag).toLowerCase().split("-")[0])
+        .find((code) => Boolean(CONFIG.paths[code]));
+      if (preferred && preferred !== "ko") {
+        window.location.replace(CONFIG.paths[preferred]);
+      }
+    }
+  } catch {
+    // Storage disabled.
+  }
+})();
+
+const el = {
+  langSelect: document.getElementById("lang-select"),
+  navUploadBtn: document.getElementById("nav-upload-btn"),
+  runtimePill: document.getElementById("runtime-pill"),
+  runtimeState: document.getElementById("runtime-state"),
+  engineButtons: [...document.querySelectorAll("[data-engine]")],
+  scaleButtons: [...document.querySelectorAll("[data-scale]")],
+  creativityGroup: document.getElementById("creativity-group"),
+  creativityInput: document.getElementById("creativity-input"),
+  creativityOutput: document.getElementById("creativity-output"),
+  fileInput: document.getElementById("file-input"),
+  dropzone: document.getElementById("dropzone"),
+  pickFileBtn: document.getElementById("pick-file-btn"),
+  sampleBtn: document.getElementById("sample-btn"),
+  noticeBox: document.getElementById("notice-box"),
+  runBtn: document.getElementById("run-btn"),
+  cancelBtn: document.getElementById("cancel-btn"),
+  stagePanel: document.getElementById("stage-panel"),
+  stageFrame: document.getElementById("stage-frame"),
+  stageSingle: document.getElementById("stage-single"),
+  sourcePreview: document.getElementById("source-preview"),
+  compareStage: document.getElementById("compare-stage"),
+  compareBefore: document.getElementById("compare-before"),
+  compareAfter: document.getElementById("compare-after"),
+  compareBeforeWrap: document.getElementById("compare-before-wrap"),
+  compareDivider: document.getElementById("compare-divider"),
+  compareSlider: document.getElementById("compare-slider"),
+  compareTagLeft: document.getElementById("compare-tag-left"),
+  compareTagRight: document.getElementById("compare-tag-right"),
+  compareDemoBanner: document.getElementById("compare-demo-banner"),
+  progressOverlay: document.getElementById("progress-overlay"),
+  progressText: document.getElementById("progress-text"),
+  progressFill: document.getElementById("progress-fill"),
+  progressMeta: document.getElementById("progress-meta"),
+  stageSpecs: document.getElementById("stage-specs"),
+  zoomOutBtn: document.getElementById("zoom-out-btn"),
+  zoomResetBtn: document.getElementById("zoom-reset-btn"),
+  zoomInBtn: document.getElementById("zoom-in-btn"),
+  loupeToggleBtn: document.getElementById("loupe-toggle-btn"),
+  fullscreenBtn: document.getElementById("fullscreen-btn"),
+  fullscreenLabel: document.getElementById("fullscreen-label"),
+  downloadBtn: document.getElementById("download-btn"),
+  clearBtn: document.getElementById("clear-btn"),
+  loupePanel: document.getElementById("loupe-panel"),
+  loupeSizeInput: document.getElementById("loupe-size-input"),
+  loupeSizeOutput: document.getElementById("loupe-size-output"),
+  loupeActualBtn: document.getElementById("loupe-actual-btn"),
+  loupeOverviews: [...document.querySelectorAll("[data-overview]")],
+  loupeImages: [document.getElementById("loupe-ref-img"), document.getElementById("loupe-res-img")],
+  loupeBoxes: [document.getElementById("loupe-ref-box"), document.getElementById("loupe-res-box")],
+  loupeCanvases: [document.getElementById("loupe-ref-canvas"), document.getElementById("loupe-res-canvas")],
+};
+
+const state = {
+  engine: "webgpu",
+  scale: 4,
+  creativity: 4,
+  isDemoShowcase: true,
+  sourceFile: null,
+  sourceBitmap: null,
+  sourceUrl: null,
+  referenceUrl: null,
+  resultUrl: null,
+  resultBlob: null,
+  abortController: null,
+  busy: false,
+  comparePercent: 50,
+  view: {
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    minZoom: 1,
+    maxZoom: 8,
+    dragMode: null,
+    dragStartX: 0,
+    dragStartY: 0,
+    panStartX: 0,
+    panStartY: 0,
+  },
+  loupe: {
+    centerX: 0,
+    centerY: 0,
+    cropSize: 192,
+    needsReset: true,
+  },
+};
+
+function showNotice(message, isError = false) {
+  if (!message) {
+    el.noticeBox.hidden = true;
+    el.noticeBox.textContent = "";
+    el.noticeBox.classList.remove("is-error");
+    return;
+  }
+  el.noticeBox.hidden = false;
+  el.noticeBox.textContent = message;
+  el.noticeBox.classList.toggle("is-error", isError);
+}
+
+function revokeUrl(key) {
+  if (state[key]) {
+    URL.revokeObjectURL(state[key]);
+    state[key] = null;
+  }
+}
+
+function setComparePosition(percent) {
+  const clamped = Math.max(0, Math.min(100, Number(percent)));
+  state.comparePercent = clamped;
+  el.compareBeforeWrap.style.clipPath = `inset(0 ${100 - clamped}% 0 0)`;
+  el.compareDivider.style.left = `${clamped}%`;
+  el.compareSlider.value = String(clamped);
+}
+
+function clampPan(panX, panY, zoom) {
+  if (zoom <= 1.001) return { panX: 0, panY: 0 };
+  const rect = el.stageFrame.getBoundingClientRect();
+  const maxX = Math.max(0, (rect.width * (zoom - 1)) / 2);
+  const maxY = Math.max(0, (rect.height * (zoom - 1)) / 2);
+  return {
+    panX: Math.max(-maxX, Math.min(maxX, panX)),
+    panY: Math.max(-maxY, Math.min(maxY, panY)),
+  };
+}
+
+function applyStageTransform() {
+  const { zoom, panX, panY } = state.view;
+  const value = zoom <= 1.001 ? "translate(0px, 0px) scale(1)" : `translate(${panX.toFixed(1)}px, ${panY.toFixed(1)}px) scale(${zoom.toFixed(4)})`;
+  el.compareBefore.style.transform = value;
+  el.compareAfter.style.transform = value;
+  el.sourcePreview.style.transform = value;
+
+  const isZoomed = zoom > 1.01;
+  el.stageFrame.classList.toggle("is-zoomed", isZoomed);
+  el.zoomResetBtn.textContent = `${Math.round(zoom * 100)}%`;
+  el.zoomOutBtn.disabled = !isZoomed;
+  el.zoomInBtn.disabled = zoom >= state.view.maxZoom - 0.01;
+}
+
+function resetStageZoom() {
+  state.view.zoom = 1;
+  state.view.panX = 0;
+  state.view.panY = 0;
+  applyStageTransform();
+}
+
+function setStageZoom(nextZoom, clientX, clientY) {
+  const clampedZoom = Math.max(state.view.minZoom, Math.min(state.view.maxZoom, nextZoom));
+  if (clampedZoom <= 1.01) {
+    resetStageZoom();
+    return;
+  }
+  const rect = el.stageFrame.getBoundingClientRect();
+  const dx = typeof clientX === "number" ? clientX - rect.left - rect.width / 2 : 0;
+  const dy = typeof clientY === "number" ? clientY - rect.top - rect.height / 2 : 0;
+  const scaleRatio = clampedZoom / state.view.zoom;
+  const rawPanX = dx - (dx - state.view.panX) * scaleRatio;
+  const rawPanY = dy - (dy - state.view.panY) * scaleRatio;
+  const clamped = clampPan(rawPanX, rawPanY, clampedZoom);
+
+  state.view.zoom = clampedZoom;
+  state.view.panX = clamped.panX;
+  state.view.panY = clamped.panY;
+  applyStageTransform();
+}
+
+function showDemoShowcase() {
+  resetStageZoom();
+  state.isDemoShowcase = true;
+  el.stageSingle.hidden = true;
+  el.compareStage.hidden = false;
+  el.compareBefore.src = CONFIG.demoImageUrl;
+  el.compareAfter.src = CONFIG.demoImageUrl;
+  el.compareBefore.classList.add("compare-img--demo-blur");
+  el.compareTagLeft.textContent = T.demoBeforeLabel;
+  el.compareTagRight.textContent = T.demoAfterLabel;
+  el.compareDemoBanner.hidden = false;
+  el.stageSpecs.textContent = T.demoSpecs;
+  setComparePosition(50);
+}
+
+function updateExpectedSpecs() {
+  if (!state.sourceBitmap) {
+    if (state.isDemoShowcase) {
+      el.stageSpecs.textContent = T.demoSpecs;
+    }
+    return;
+  }
+  const { width, height } = state.sourceBitmap;
+  const maxSide =
+    state.engine === "webgpu"
+      ? CONFIG.maxWebGpuInputSide
+      : Math.floor(CONFIG.maxKandinskyOutputSide / state.scale);
+  const fitted = fitDimensions(width, height, maxSide);
+  const outW = fitted.width * state.scale;
+  const outH = fitted.height * state.scale;
+  el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} → ${T.metaOutput} ${outW}×${outH} px (×${state.scale})`;
+  if (fitted.resized) {
+    showNotice(T.warnResized, false);
+  } else if (!el.noticeBox.classList.contains("is-error")) {
+    showNotice("");
+  }
+}
+
+function syncEngineControls() {
+  el.engineButtons.forEach((btn) => {
+    const active = btn.dataset.engine === state.engine;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
+
+  const isKandinsky = state.engine === "kandinsky";
+  el.creativityGroup.hidden = !isKandinsky;
+
+  const scale1Btn = el.scaleButtons.find((btn) => Number(btn.dataset.scale) === 1);
+  if (scale1Btn) {
+    scale1Btn.disabled = !isKandinsky;
+    if (!isKandinsky && state.scale === 1) {
+      state.scale = 4;
+    }
+  }
+
+  el.scaleButtons.forEach((btn) => {
+    const active = Number(btn.dataset.scale) === state.scale;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
+
+  updateExpectedSpecs();
+}
+
+function clearResultOnly() {
+  revokeUrl("referenceUrl");
+  revokeUrl("resultUrl");
+  state.resultBlob = null;
+  el.loupePanel.hidden = true;
+  el.loupeToggleBtn.classList.remove("is-active");
+  el.loupeToggleBtn.disabled = true;
+  el.downloadBtn.disabled = true;
+  el.loupeImages.forEach((img) => img.removeAttribute("src"));
+}
+
+function resetAll() {
+  if (state.abortController) {
+    state.abortController.abort();
+  }
+  clearResultOnly();
+  revokeUrl("sourceUrl");
+  state.sourceBitmap?.close?.();
+  state.sourceBitmap = null;
+  state.sourceFile = null;
+  el.fileInput.value = "";
+  el.sourcePreview.removeAttribute("src");
+  el.clearBtn.disabled = true;
+  showNotice("");
+  showDemoShowcase();
+}
+
+async function loadImageFile(file) {
+  showNotice("");
+  const allowed = ["image/png", "image/jpeg", "image/webp"];
+  if (!allowed.includes(file.type)) {
+    showNotice(T.errFileType, true);
+    return;
+  }
+  if (file.size > CONFIG.maxFileBytes) {
+    showNotice(T.errFileSize, true);
+    return;
+  }
+
+  const bitmap = await createImageBitmap(file);
+  clearResultOnly();
+  revokeUrl("sourceUrl");
+  state.sourceBitmap?.close?.();
+
+  state.isDemoShowcase = false;
+  state.sourceFile = file;
+  state.sourceBitmap = bitmap;
+  state.sourceUrl = URL.createObjectURL(file);
+
+  el.sourcePreview.src = state.sourceUrl;
+  el.compareStage.hidden = true;
+  el.stageSingle.hidden = false;
+  el.clearBtn.disabled = false;
+  resetStageZoom();
+  updateExpectedSpecs();
+}
+
+async function createSamplePhotoFile() {
+  const res = await fetch(CONFIG.demoImageUrl);
+  const blob = await res.blob();
+  const bmp = await createImageBitmap(blob);
+
+  // Downscale studio demo photo to a real 256px-wide low-res input so 4x AI upscaling produces 1024px output
+  const targetW = 256;
+  const targetH = Math.max(1, Math.round((bmp.height / bmp.width) * targetW));
+  const canvas = document.createElement("canvas");
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, 0, 0, targetW, targetH);
+  bmp.close?.();
+
+  const lowResBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  return new File([lowResBlob], "studio-camera-sample-256.png", { type: "image/png" });
+}
+
+function setBusy(isBusy) {
+  state.busy = isBusy;
+  el.runBtn.disabled = isBusy;
+  el.cancelBtn.hidden = !isBusy;
+  el.progressOverlay.hidden = !isBusy;
+  el.engineButtons.forEach((btn) => {
+    btn.disabled = isBusy;
+  });
+  if (!isBusy) syncEngineControls();
+}
+
+function setProgress(text, percent, metaText) {
+  el.progressText.textContent = text;
+  const clamped = Math.max(0, Math.min(100, percent));
+  el.progressFill.style.transform = `scaleX(${clamped / 100})`;
+  el.progressMeta.textContent = metaText || `${clamped}%`;
+}
+
+async function runUpscale() {
+  if (!state.sourceFile || !state.sourceBitmap) {
+    showNotice(T.errNoImage, true);
+    return;
+  }
+  if (state.engine === "webgpu" && state.scale === 1) {
+    showNotice(T.errWebGpuScale1, true);
+    return;
+  }
+
+  showNotice("");
+  state.abortController = new AbortController();
+  setBusy(true);
+  setProgress(T.runningInit, 4, "4%");
+
+  try {
+    let outcome;
+    if (state.engine === "webgpu") {
+      outcome = await upscaleInBrowser({
+        imageBitmap: state.sourceBitmap,
+        scale: state.scale,
+        modelUrl: CONFIG.modelUrl,
+        wasmPath: CONFIG.ortWasmPath,
+        maxInputSide: CONFIG.maxWebGpuInputSide,
+        signal: state.abortController.signal,
+        onProgress: ({ stage, percent, done, total, provider }) => {
+          if (stage === "init") {
+            setProgress(T.runningInit, percent, `${percent}%`);
+          } else if (stage === "tile") {
+            const label = provider ? `${T.runningTile} (${provider.toUpperCase()})` : T.runningTile;
+            setProgress(label, percent, `${done} / ${total} (${percent}%)`);
+          } else {
+            setProgress(T.runningTile, 100, "100%");
+          }
+        },
+      });
+    } else {
+      outcome = await upscaleWithKandinsky({
+        backend: CONFIG.kandinskyBackend || "hf",
+        spaceUrl: CONFIG.kandinskySpaceUrl,
+        file: state.sourceFile,
+        scale: state.scale,
+        creativity: state.creativity,
+        signal: state.abortController.signal,
+        onProgress: ({ percent }) => {
+          setProgress(T.runningServer, percent, `${percent}%`);
+        },
+      });
+    }
+
+    clearResultOnly();
+    state.isDemoShowcase = false;
+    state.referenceUrl = URL.createObjectURL(outcome.referenceBlob);
+    state.resultUrl = URL.createObjectURL(outcome.resultBlob);
+    state.resultBlob = outcome.resultBlob;
+
+    el.compareBefore.classList.remove("compare-img--demo-blur");
+    el.compareBefore.src = state.referenceUrl;
+    el.compareAfter.src = state.resultUrl;
+    el.compareTagLeft.textContent = T.beforeLabel;
+    el.compareTagRight.textContent = T.afterLabel;
+    el.compareDemoBanner.hidden = true;
+    el.stageSingle.hidden = true;
+    el.compareStage.hidden = false;
+    resetStageZoom();
+    setComparePosition(50);
+
+    el.loupeImages[0].src = state.referenceUrl;
+    el.loupeImages[1].src = state.resultUrl;
+    state.loupe.needsReset = true;
+
+    el.loupeToggleBtn.disabled = false;
+    el.downloadBtn.disabled = false;
+    el.clearBtn.disabled = false;
+
+    const outBmp = await createImageBitmap(outcome.resultBlob);
+    const outW = outBmp.width;
+    const outH = outBmp.height;
+    outBmp.close?.();
+
+    const sec = (outcome.elapsedMs / 1000).toFixed(1);
+    el.stageSpecs.textContent = `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${outcome.provider.toUpperCase()}, ${sec}s)`;
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      showNotice(T.errAborted, false);
+    } else if (err?.code === "KANDINSKY_LIMIT") {
+      showNotice(T.errKandinskyLimit, true);
+    } else {
+      showNotice(err?.message || "Upscaling failed.", true);
+    }
+  } finally {
+    state.abortController = null;
+    setBusy(false);
+  }
+}
+
+// 1:1 Pixel Detail Inspector
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function getOverviewBounds(overview, img) {
+  const { clientWidth, clientHeight } = overview;
+  const scale = Math.min(clientWidth / img.naturalWidth, clientHeight / img.naturalHeight);
+  return {
+    scale,
+    left: (clientWidth - img.naturalWidth * scale) / 2,
+    top: (clientHeight - img.naturalHeight * scale) / 2,
+  };
+}
+
+function renderLoupe() {
+  if (el.loupePanel.hidden) return;
+  if (!el.loupeImages.every((img) => img.complete && img.naturalWidth > 0)) return;
+
+  const { naturalWidth: width, naturalHeight: height } = el.loupeImages[0];
+  const minSize = Math.min(16, width, height);
+  const maxSize = Math.min(width, height);
+
+  if (state.loupe.needsReset) {
+    state.loupe.centerX = width / 2;
+    state.loupe.centerY = height / 2;
+    state.loupe.cropSize = clamp(Math.round(Math.min(width, height) / 3), minSize, maxSize);
+    state.loupe.needsReset = false;
+  }
+
+  el.loupeSizeInput.min = String(minSize);
+  el.loupeSizeInput.max = String(maxSize);
+  state.loupe.cropSize = clamp(state.loupe.cropSize, minSize, maxSize);
+  el.loupeSizeInput.value = String(state.loupe.cropSize);
+  el.loupeSizeOutput.textContent = `${state.loupe.cropSize} × ${state.loupe.cropSize} px`;
+
+  const crop = state.loupe.cropSize;
+  const x = clamp(Math.round(state.loupe.centerX - crop / 2), 0, width - crop);
+  const y = clamp(Math.round(state.loupe.centerY - crop / 2), 0, height - crop);
+  state.loupe.centerX = x + crop / 2;
+  state.loupe.centerY = y + crop / 2;
+
+  el.loupeOverviews.forEach((overview, idx) => {
+    const img = el.loupeImages[idx];
+    const box = el.loupeBoxes[idx];
+    const bounds = getOverviewBounds(overview, img);
+    box.style.display = "block";
+    box.style.left = `${bounds.left + x * bounds.scale}px`;
+    box.style.top = `${bounds.top + y * bounds.scale}px`;
+    box.style.width = `${crop * bounds.scale}px`;
+    box.style.height = `${crop * bounds.scale}px`;
+
+    const canvas = el.loupeCanvases[idx];
+    const pixels = Math.max(1, Math.round(canvas.clientWidth * window.devicePixelRatio));
+    if (canvas.width !== pixels || canvas.height !== pixels) {
+      canvas.width = pixels;
+      canvas.height = pixels;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, pixels, pixels);
+    ctx.drawImage(img, x, y, crop, crop, 0, 0, pixels, pixels);
+  });
+}
+
+function moveLoupePointer(event, overview, idx) {
+  const img = el.loupeImages[idx];
+  if (!img.naturalWidth || state.loupe.needsReset) return;
+  const bounds = getOverviewBounds(overview, img);
+  if (!bounds.scale) return;
+  const rect = overview.getBoundingClientRect();
+  state.loupe.centerX = (event.clientX - rect.left - bounds.left) / bounds.scale;
+  state.loupe.centerY = (event.clientY - rect.top - bounds.top) / bounds.scale;
+  renderLoupe();
+}
+
+// Event bindings
+el.langSelect.addEventListener("change", () => {
+  const targetLang = el.langSelect.value;
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, targetLang);
+  } catch {
+    // Ignore.
+  }
+  if (CONFIG.paths[targetLang]) {
+    window.location.href = CONFIG.paths[targetLang];
+  }
+});
+
+el.engineButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.engine = btn.dataset.engine;
+    syncEngineControls();
+  });
+});
+
+el.scaleButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.disabled) return;
+    state.scale = Number(btn.dataset.scale);
+    syncEngineControls();
+  });
+});
+
+el.creativityInput.addEventListener("input", () => {
+  state.creativity = Number(el.creativityInput.value);
+  el.creativityOutput.textContent = String(state.creativity);
+});
+
+const openFilePicker = () => el.fileInput.click();
+el.pickFileBtn.addEventListener("click", openFilePicker);
+el.navUploadBtn.addEventListener("click", openFilePicker);
+el.dropzone.addEventListener("click", openFilePicker);
+el.dropzone.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    openFilePicker();
+  }
+});
+
+el.dropzone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  el.dropzone.classList.add("is-dragover");
+});
+
+el.dropzone.addEventListener("dragleave", () => {
+  el.dropzone.classList.remove("is-dragover");
+});
+
+el.dropzone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  el.dropzone.classList.remove("is-dragover");
+  const file = event.dataTransfer?.files?.[0];
+  if (file) loadImageFile(file);
+});
+
+el.fileInput.addEventListener("change", () => {
+  const file = el.fileInput.files?.[0];
+  if (file) loadImageFile(file);
+});
+
+window.addEventListener("paste", (event) => {
+  const items = event.clipboardData?.items || [];
+  for (const item of items) {
+    if (item.type.startsWith("image/")) {
+      const file = item.getAsFile();
+      if (file) {
+        loadImageFile(file);
+        break;
+      }
+    }
+  }
+});
+
+el.sampleBtn.addEventListener("click", async () => {
+  const sample = await createSamplePhotoFile();
+  await loadImageFile(sample);
+});
+
+el.runBtn.addEventListener("click", runUpscale);
+el.cancelBtn.addEventListener("click", () => state.abortController?.abort());
+el.compareSlider.addEventListener("input", () => setComparePosition(el.compareSlider.value));
+
+// Mouse wheel zoom + click-drag pan / before-after divider on stage
+el.stageFrame.addEventListener(
+  "wheel",
+  (event) => {
+    if (state.busy) return;
+    event.preventDefault();
+    const factor = event.deltaY < 0 ? 1.22 : 1 / 1.22;
+    setStageZoom(state.view.zoom * factor, event.clientX, event.clientY);
+  },
+  { passive: false },
+);
+
+el.stageFrame.addEventListener("dblclick", (event) => {
+  if (state.busy) return;
+  if (state.view.zoom > 1.01) {
+    resetStageZoom();
+  } else {
+    setStageZoom(2.5, event.clientX, event.clientY);
+  }
+});
+
+function updateCompareFromClientX(clientX) {
+  const rect = el.compareStage.getBoundingClientRect();
+  if (!rect.width) return;
+  const pct = ((clientX - rect.left) / rect.width) * 100;
+  setComparePosition(pct);
+}
+
+el.stageFrame.addEventListener("pointerdown", (event) => {
+  if (state.busy || !event.isPrimary || event.button !== 0) return;
+  const inCompare = !el.compareStage.hidden;
+  if (inCompare) {
+    const rect = el.compareStage.getBoundingClientRect();
+    const dividerX = rect.left + (rect.width * state.comparePercent) / 100;
+    const nearDivider = Math.abs(event.clientX - dividerX) <= 30;
+    if (state.view.zoom <= 1.01 || nearDivider) {
+      state.view.dragMode = "slider";
+      el.stageFrame.setPointerCapture(event.pointerId);
+      updateCompareFromClientX(event.clientX);
+      return;
+    }
+  }
+  if (state.view.zoom > 1.01) {
+    state.view.dragMode = "pan";
+    state.view.dragStartX = event.clientX;
+    state.view.dragStartY = event.clientY;
+    state.view.panStartX = state.view.panX;
+    state.view.panStartY = state.view.panY;
+    el.stageFrame.classList.add("is-panning");
+    el.stageFrame.setPointerCapture(event.pointerId);
+  }
+});
+
+el.stageFrame.addEventListener("pointermove", (event) => {
+  if (!state.view.dragMode || !el.stageFrame.hasPointerCapture(event.pointerId)) return;
+  if (state.view.dragMode === "slider") {
+    updateCompareFromClientX(event.clientX);
+  } else if (state.view.dragMode === "pan") {
+    const nextPanX = state.view.panStartX + (event.clientX - state.view.dragStartX);
+    const nextPanY = state.view.panStartY + (event.clientY - state.view.dragStartY);
+    const clamped = clampPan(nextPanX, nextPanY, state.view.zoom);
+    state.view.panX = clamped.panX;
+    state.view.panY = clamped.panY;
+    applyStageTransform();
+  }
+});
+
+function endStageDrag(event) {
+  if (!state.view.dragMode) return;
+  state.view.dragMode = null;
+  el.stageFrame.classList.remove("is-panning");
+  if (el.stageFrame.hasPointerCapture(event.pointerId)) {
+    el.stageFrame.releasePointerCapture(event.pointerId);
+  }
+}
+
+el.stageFrame.addEventListener("pointerup", endStageDrag);
+el.stageFrame.addEventListener("pointercancel", endStageDrag);
+
+el.zoomInBtn.addEventListener("click", () => setStageZoom(state.view.zoom * 1.4));
+el.zoomOutBtn.addEventListener("click", () => setStageZoom(state.view.zoom / 1.4));
+el.zoomResetBtn.addEventListener("click", resetStageZoom);
+
+el.loupeToggleBtn.addEventListener("click", () => {
+  const willShow = el.loupePanel.hidden;
+  el.loupePanel.hidden = !willShow;
+  el.loupeToggleBtn.classList.toggle("is-active", willShow);
+  if (willShow) {
+    renderLoupe();
+    el.loupePanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+});
+
+el.fullscreenBtn.addEventListener("click", async () => {
+  if (document.fullscreenElement) {
+    await document.exitFullscreen();
+  } else if (el.stagePanel.requestFullscreen) {
+    await el.stagePanel.requestFullscreen();
+  }
+});
+
+document.addEventListener("fullscreenchange", () => {
+  const active = document.fullscreenElement === el.stagePanel;
+  el.fullscreenLabel.textContent = active ? T.btnExitFullscreen : T.btnFullscreen;
+});
+
+el.downloadBtn.addEventListener("click", () => {
+  if (!state.resultUrl) return;
+  const link = document.createElement("a");
+  const baseName = (state.sourceFile?.name || "photo").replace(/\.[^.]+$/, "");
+  link.href = state.resultUrl;
+  link.download = `${baseName}-upscale-x${state.scale}.png`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+});
+
+el.clearBtn.addEventListener("click", resetAll);
+
+el.loupeOverviews.forEach((overview, idx) => {
+  overview.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    overview.setPointerCapture(event.pointerId);
+    moveLoupePointer(event, overview, idx);
+  });
+  overview.addEventListener("pointermove", (event) => {
+    if (overview.hasPointerCapture(event.pointerId)) moveLoupePointer(event, overview, idx);
+  });
+  overview.addEventListener("keydown", (event) => {
+    const map = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const delta = map[event.key];
+    if (!delta || state.loupe.needsReset) return;
+    event.preventDefault();
+    const step = Math.max(1, Math.round(state.loupe.cropSize * (event.shiftKey ? 0.5 : 0.1)));
+    state.loupe.centerX += delta[0] * step;
+    state.loupe.centerY += delta[1] * step;
+    renderLoupe();
+  });
+});
+
+el.loupeSizeInput.addEventListener("input", () => {
+  state.loupe.cropSize = Number(el.loupeSizeInput.value);
+  renderLoupe();
+});
+
+el.loupeActualBtn.addEventListener("click", () => {
+  if (el.loupeCanvases[0].width > 0) {
+    state.loupe.cropSize = el.loupeCanvases[0].width;
+    renderLoupe();
+  }
+});
+
+el.loupeImages.forEach((img) => img.addEventListener("load", renderLoupe));
+const loupeResizeObserver = new ResizeObserver(renderLoupe);
+el.loupeOverviews.forEach((overview) => loupeResizeObserver.observe(overview));
+
+// Initialize
+syncEngineControls();
+showDemoShowcase();
+probeBrowserAccelerator().then((mode) => {
+  el.runtimeState.textContent = mode === "webgpu" ? T.statusWebGpu : T.statusWasm;
+  el.runtimePill.classList.toggle("is-webgpu", mode === "webgpu");
+});

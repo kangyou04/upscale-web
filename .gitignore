@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+public/vendor/
+.hallmark/
+*.log
+*.zip
+__pycache__/
+deploy-cloudflare.cmd

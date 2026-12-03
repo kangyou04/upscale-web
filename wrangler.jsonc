@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "upscale",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "vars": {
+    "SITE_ORIGIN": "https://upscale.keywordon.workers.dev",
+    "KANDINSKY_BACKEND": "hf",
+    "KANDINSKY_SPACE_URL": "https://kangyou04-ai-photo-upscale.hf.space",
+    "KANDINSKY_CLOUDRUN_URL": "",
+    "GOOGLE_SITE_VERIFICATION": "",
+    "NAVER_SITE_VERIFICATION": ""
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/",
+      "/en",
+      "/en/",
+      "/ja",
+      "/ja/",
+      "/zh",
+      "/zh/",
+      "/privacy",
+      "/licenses",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/api/*"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  }
+}
