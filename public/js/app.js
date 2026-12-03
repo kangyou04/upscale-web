@@ -1,3 +1,4 @@
+import { removeBackgroundInBrowser, removeBackgroundOnServer } from "./bg-remover.js";
 import { upscaleWithKandinsky } from "./kandinsky-client.js";
 import { fitDimensions, probeBrowserAccelerator, upscaleInBrowser } from "./webgpu-upscaler.js";
 
@@ -37,7 +38,12 @@ const el = {
   navUploadBtn: document.getElementById("nav-upload-btn"),
   runtimePill: document.getElementById("runtime-pill"),
   runtimeState: document.getElementById("runtime-state"),
+  modeButtons: [...document.querySelectorAll("[data-mode]")],
   engineButtons: [...document.querySelectorAll("[data-engine]")],
+  engineWebGpuNote: document.getElementById("engine-webgpu-note"),
+  engineKandinskyNote: document.getElementById("engine-kandinsky-note"),
+  engineKandinskyBadge: document.getElementById("engine-kandinsky-badge"),
+  scaleGroup: document.getElementById("scale-group"),
   scaleButtons: [...document.querySelectorAll("[data-scale]")],
   creativityGroup: document.getElementById("creativity-group"),
   creativityInput: document.getElementById("creativity-input"),
@@ -48,6 +54,7 @@ const el = {
   sampleBtn: document.getElementById("sample-btn"),
   noticeBox: document.getElementById("notice-box"),
   runBtn: document.getElementById("run-btn"),
+  runBtnLabel: document.getElementById("run-btn-label"),
   cancelBtn: document.getElementById("cancel-btn"),
   stagePanel: document.getElementById("stage-panel"),
   stageFrame: document.getElementById("stage-frame"),
@@ -86,6 +93,8 @@ const el = {
 };
 
 const state = {
+  mode: "upscale",
+  lastResultMode: "upscale",
   engine: "webgpu",
   scale: 4,
   creativity: 4,
@@ -221,6 +230,13 @@ function updateExpectedSpecs() {
     return;
   }
   const { width, height } = state.sourceBitmap;
+  if (state.mode === "remove-bg") {
+    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} → ${T.metaOutput} ${width}×${height} px (PNG)`;
+    if (!el.noticeBox.classList.contains("is-error")) {
+      showNotice("");
+    }
+    return;
+  }
   const maxSide =
     state.engine === "webgpu"
       ? CONFIG.maxWebGpuInputSide
@@ -237,14 +253,38 @@ function updateExpectedSpecs() {
 }
 
 function syncEngineControls() {
+  const isBg = state.mode === "remove-bg";
+
+  el.modeButtons.forEach((btn) => {
+    const active = btn.dataset.mode === state.mode;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
+
   el.engineButtons.forEach((btn) => {
     const active = btn.dataset.engine === state.engine;
     btn.classList.toggle("is-selected", active);
     btn.setAttribute("aria-checked", String(active));
   });
 
+  if (el.engineWebGpuNote) {
+    el.engineWebGpuNote.textContent = isBg ? T.engineWebGpuNoteBg : T.engineWebGpuNote;
+  }
+  if (el.engineKandinskyNote) {
+    el.engineKandinskyNote.textContent = isBg ? T.engineKandinskyNoteBg : T.engineKandinskyNote;
+  }
+  if (el.engineKandinskyBadge) {
+    el.engineKandinskyBadge.textContent = isBg ? T.engineKandinskyBadgeBg : T.engineKandinskyBadge;
+  }
+  if (el.runBtnLabel) {
+    el.runBtnLabel.textContent = isBg ? T.runBtnBg : T.runBtn;
+  }
+
   const isKandinsky = state.engine === "kandinsky";
-  el.creativityGroup.hidden = !isKandinsky;
+  if (el.scaleGroup) {
+    el.scaleGroup.hidden = isBg;
+  }
+  el.creativityGroup.hidden = isBg || !isKandinsky;
 
   const scale1Btn = el.scaleButtons.find((btn) => Number(btn.dataset.scale) === 1);
   if (scale1Btn) {
@@ -267,6 +307,7 @@ function clearResultOnly() {
   revokeUrl("referenceUrl");
   revokeUrl("resultUrl");
   state.resultBlob = null;
+  el.stageFrame.classList.remove("is-cutout");
   el.loupePanel.hidden = true;
   el.loupeToggleBtn.classList.remove("is-active");
   el.loupeToggleBtn.disabled = true;
@@ -346,6 +387,9 @@ function setBusy(isBusy) {
   el.runBtn.disabled = isBusy;
   el.cancelBtn.hidden = !isBusy;
   el.progressOverlay.hidden = !isBusy;
+  el.modeButtons.forEach((btn) => {
+    btn.disabled = isBusy;
+  });
   el.engineButtons.forEach((btn) => {
     btn.disabled = isBusy;
   });
@@ -364,7 +408,8 @@ async function runUpscale() {
     showNotice(T.errNoImage, true);
     return;
   }
-  if (state.engine === "webgpu" && state.scale === 1) {
+  const isBg = state.mode === "remove-bg";
+  if (!isBg && state.engine === "webgpu" && state.scale === 1) {
     showNotice(T.errWebGpuScale1, true);
     return;
   }
@@ -372,11 +417,32 @@ async function runUpscale() {
   showNotice("");
   state.abortController = new AbortController();
   setBusy(true);
-  setProgress(T.runningInit, 4, "4%");
+  setProgress(isBg ? T.runningBgDownload : T.runningInit, 4, "4%");
 
   try {
     let outcome;
-    if (state.engine === "webgpu") {
+    if (isBg) {
+      if (state.engine === "webgpu") {
+        outcome = await removeBackgroundInBrowser({
+          imageBitmap: state.sourceBitmap,
+          modelUrl: CONFIG.bgModelUrl,
+          wasmPath: CONFIG.ortWasmPath,
+          signal: state.abortController.signal,
+          onProgress: ({ stage, percent }) => {
+            const label = stage === "download" ? T.runningBgDownload : T.runningBgLocal;
+            setProgress(label, percent, `${percent}%`);
+          },
+        });
+      } else {
+        outcome = await removeBackgroundOnServer({
+          file: state.sourceFile,
+          signal: state.abortController.signal,
+          onProgress: ({ percent }) => {
+            setProgress(T.runningBgServer, percent, `${percent}%`);
+          },
+        });
+      }
+    } else if (state.engine === "webgpu") {
       outcome = await upscaleInBrowser({
         imageBitmap: state.sourceBitmap,
         scale: state.scale,
@@ -411,20 +477,22 @@ async function runUpscale() {
 
     clearResultOnly();
     state.isDemoShowcase = false;
+    state.lastResultMode = state.mode;
     state.referenceUrl = URL.createObjectURL(outcome.referenceBlob);
     state.resultUrl = URL.createObjectURL(outcome.resultBlob);
     state.resultBlob = outcome.resultBlob;
 
+    el.stageFrame.classList.toggle("is-cutout", isBg);
     el.compareBefore.classList.remove("compare-img--demo-blur");
     el.compareBefore.src = state.referenceUrl;
     el.compareAfter.src = state.resultUrl;
     el.compareTagLeft.textContent = T.beforeLabel;
-    el.compareTagRight.textContent = T.afterLabel;
+    el.compareTagRight.textContent = isBg ? T.afterLabelBg : T.afterLabel;
     el.compareDemoBanner.hidden = true;
     el.stageSingle.hidden = true;
     el.compareStage.hidden = false;
     resetStageZoom();
-    setComparePosition(50);
+    setComparePosition(isBg ? 35 : 50);
 
     el.loupeImages[0].src = state.referenceUrl;
     el.loupeImages[1].src = state.resultUrl;
@@ -440,14 +508,18 @@ async function runUpscale() {
     outBmp.close?.();
 
     const sec = (outcome.elapsedMs / 1000).toFixed(1);
-    el.stageSpecs.textContent = `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${outcome.provider.toUpperCase()}, ${sec}s)`;
+    el.stageSpecs.textContent = isBg
+      ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${outcome.provider.toUpperCase()}, ${sec}s)`
+      : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${outcome.provider.toUpperCase()}, ${sec}s)`;
   } catch (err) {
     if (err?.name === "AbortError") {
       showNotice(T.errAborted, false);
+    } else if (err?.code === "BG_SERVER_LIMIT") {
+      showNotice(T.errBgServerLimit, true);
     } else if (err?.code === "KANDINSKY_LIMIT") {
       showNotice(T.errKandinskyLimit, true);
     } else {
-      showNotice(err?.message || "Upscaling failed.", true);
+      showNotice(err?.message || "Processing failed", true);
     }
   } finally {
     state.abortController = null;
@@ -542,6 +614,14 @@ el.langSelect.addEventListener("change", () => {
   if (CONFIG.paths[targetLang]) {
     window.location.href = CONFIG.paths[targetLang];
   }
+});
+
+el.modeButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.disabled) return;
+    state.mode = btn.dataset.mode;
+    syncEngineControls();
+  });
 });
 
 el.engineButtons.forEach((btn) => {
@@ -729,7 +809,7 @@ el.downloadBtn.addEventListener("click", () => {
   const link = document.createElement("a");
   const baseName = (state.sourceFile?.name || "photo").replace(/\.[^.]+$/, "");
   link.href = state.resultUrl;
-  link.download = `${baseName}-upscale-x${state.scale}.png`;
+  link.download = state.lastResultMode === "remove-bg" ? `${baseName}-nobg.png` : `${baseName}-upscale-x${state.scale}.png`;
   document.body.appendChild(link);
   link.click();
   link.remove();

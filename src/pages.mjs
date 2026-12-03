@@ -115,6 +115,7 @@ export function renderHomePage({ lang, origin, env }) {
     paths: LANG_PATHS,
     demoImageUrl: "/assets/demo-hd.jpg",
     modelUrl: "/models/realesr-general-x4v3.onnx",
+    bgModelUrl: "https://huggingface.co/SacredNoir/isnet-general-use-onnx/resolve/main/isnet-general-use-q8.onnx",
     ortWasmPath: `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`,
     kandinskyBackend:
       (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" &&
@@ -198,26 +199,34 @@ ${head}
           <aside class="control-board" aria-label="${escapeHtml(t.navStudio)}">
             <div class="control-sections">
               <div class="control-group">
+                <div class="field-label">${escapeHtml(t.modeSectionLabel)}</div>
+                <div class="mode-track" role="radiogroup" aria-label="${escapeHtml(t.modeSectionLabel)}">
+                  <button type="button" class="mode-pill is-selected" data-mode="upscale" role="radio" aria-checked="true">${escapeHtml(t.modeUpscale)}</button>
+                  <button type="button" class="mode-pill" data-mode="remove-bg" role="radio" aria-checked="false">${escapeHtml(t.modeRemoveBg)}</button>
+                </div>
+              </div>
+
+              <div class="control-group">
                 <div class="field-label">${escapeHtml(t.engineSectionLabel)}</div>
                 <div class="engine-segmented" role="radiogroup" aria-label="${escapeHtml(t.engineSectionLabel)}">
                   <button type="button" class="choice-cell is-selected" data-engine="webgpu" role="radio" aria-checked="true">
                     <span class="choice-text">
                       <span class="choice-title">${escapeHtml(t.engineWebGpuName)}</span>
-                      <span class="choice-note">${escapeHtml(t.engineWebGpuNote)}</span>
+                      <span class="choice-note" id="engine-webgpu-note">${escapeHtml(t.engineWebGpuNote)}</span>
                     </span>
                     <span class="choice-badge">${escapeHtml(t.engineWebGpuBadge)}</span>
                   </button>
                   <button type="button" class="choice-cell" data-engine="kandinsky" role="radio" aria-checked="false">
                     <span class="choice-text">
                       <span class="choice-title">${escapeHtml(t.engineKandinskyName)}</span>
-                      <span class="choice-note">${escapeHtml(t.engineKandinskyNote)}</span>
+                      <span class="choice-note" id="engine-kandinsky-note">${escapeHtml(t.engineKandinskyNote)}</span>
                     </span>
-                    <span class="choice-badge">${escapeHtml(t.engineKandinskyBadge)}</span>
+                    <span class="choice-badge" id="engine-kandinsky-badge">${escapeHtml(t.engineKandinskyBadge)}</span>
                   </button>
                 </div>
               </div>
 
-              <div class="control-group">
+              <div class="control-group" id="scale-group">
                 <div class="field-label">${escapeHtml(t.scaleSectionLabel)}</div>
                 <div class="scale-track" role="radiogroup" aria-label="${escapeHtml(t.scaleSectionLabel)}">
                   <button type="button" class="scale-pill" data-scale="1" role="radio" aria-checked="false" disabled>${escapeHtml(t.scale1)}</button>
@@ -262,7 +271,7 @@ ${head}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="m12 3 1.9 5.8L20 10.7l-5.2 2.4L12 19l-2.8-5.9L4 10.7l6.1-1.9L12 3Z"></path>
                 </svg>
-                <span>${escapeHtml(t.runBtn)}</span>
+                <span id="run-btn-label">${escapeHtml(t.runBtn)}</span>
               </button>
               <button type="button" class="btn btn--secondary" id="cancel-btn" hidden>${escapeHtml(t.cancelBtn)}</button>
             </div>
@@ -532,6 +541,14 @@ export function renderLegalPage({ kind, origin, env }) {
         <article class="legal-card">
           <h3>FLUX.1-schnell VAE — Apache License 2.0</h3>
           <p>Kandinsky ImageSR 2.0 모델 번들에 포함된 VAE 인코더·디코더는 Black Forest Labs의 FLUX.1-schnell(Apache 2.0)에 기반합니다.</p>
+        </article>
+        <article class="legal-card">
+          <h3>BiRefNet — MIT License</h3>
+          <p>Copyright (c) 2024 ZhengPeng7. 초정밀 원격 GPU 배경 제거(누끼) 추론 백엔드에 사용됩니다.</p>
+        </article>
+        <article class="legal-card">
+          <h3>IS-Net (DIS general-use ONNX) — Apache License 2.0</h3>
+          <p>Copyright (c) 2022 Xuebin Qin et al. 브라우저 내 무료·무제한 배경 제거 추론에 양자화 ONNX 모델을 사용합니다.</p>
         </article>
       </div>`;
 

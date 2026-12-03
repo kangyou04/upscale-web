@@ -61,7 +61,7 @@ export default {
       });
     }
 
-    if (pathname === "/api/kandinsky/enhance") {
+    if (pathname === "/api/kandinsky/enhance" || pathname === "/api/remove-bg") {
       if (request.method !== "POST") {
         return Response.json({ error: "Method Not Allowed" }, { status: 405 });
       }
@@ -80,7 +80,8 @@ export default {
       if (env?.KANDINSKY_API_KEY) {
         upstreamHeaders.set("authorization", `Bearer ${env.KANDINSKY_API_KEY}`);
       }
-      const upstreamRes = await fetch(`${cloudrunBase}/v1/enhance`, {
+      const targetEndpoint = pathname === "/api/remove-bg" ? "/v1/remove-bg" : "/v1/enhance";
+      const upstreamRes = await fetch(`${cloudrunBase}${targetEndpoint}`, {
         method: "POST",
         headers: upstreamHeaders,
         body: request.body,

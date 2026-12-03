@@ -491,7 +491,53 @@ html[lang="ko"] body {
   color: var(--color-accent-ink);
 }
 
-/* Recessed Scale Selector Track */
+/* Recessed Mode & Scale Selector Tracks */
+.mode-track {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2xs);
+  padding: var(--space-2xs);
+  border-radius: var(--radius-md);
+  background: var(--color-stage-well);
+  border: 1px solid var(--color-rim);
+  box-shadow: var(--shadow-well);
+}
+
+.mode-pill {
+  min-height: 40px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink-2);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+
+.mode-pill:hover:not(:disabled) {
+  color: var(--color-ink);
+  background: var(--color-rim);
+}
+
+.mode-pill.is-selected {
+  background: linear-gradient(180deg, var(--color-paper-3) 0%, var(--color-paper-2) 100%);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent);
+  box-shadow: var(--shadow-specular);
+}
+
+.mode-pill:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
 .scale-track {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -709,6 +755,17 @@ html[lang="ko"] body {
   overflow: hidden;
   display: grid;
   place-items: center;
+}
+
+.stage-frame.is-cutout {
+  background-color: var(--color-checker-a);
+  background-image:
+    linear-gradient(45deg, var(--color-checker-b) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--color-checker-b) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--color-checker-b) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--color-checker-b) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
 }
 
 .stage-single {

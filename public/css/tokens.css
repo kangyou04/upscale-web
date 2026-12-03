@@ -45,6 +45,8 @@
   --color-rule: oklch(28% 0.011 255);
   --color-ink-rule: oklch(23% 0.01 255);
   --color-dot-matrix: oklch(98% 0.003 255 / 0.055);
+  --color-checker-a: oklch(14% 0.007 255);
+  --color-checker-b: oklch(19.5% 0.008 255);
 
   /* High-Contrast Warm Ivory & Slate Ink */
   --color-ink: oklch(96.8% 0.005 80);
