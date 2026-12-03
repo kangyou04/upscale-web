@@ -19,7 +19,7 @@
   --text-lg: 1.1875rem;
   --text-xl: 1.5rem;
   --text-2xl: 2rem;
-  --text-display: clamp(2rem, 3vw + 0.65rem, 3.25rem);
+  --text-display: clamp(2.05rem, 3.1vw + 0.65rem, 3.35rem);
   --text-section: clamp(1.65rem, 2.2vw + 0.65rem, 2.5rem);
   --text-title: clamp(1.125rem, 0.75vw + 0.85rem, 1.375rem);
   --text-lead: clamp(0.98rem, 0.35vw + 0.88rem, 1.125rem);
@@ -27,47 +27,61 @@
   /* Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-micro: 150ms;
-  --dur-short: 240ms;
-  --dur-long: 420ms;
+  --dur-micro: 160ms;
+  --dur-short: 260ms;
+  --dur-long: 460ms;
 
-  /* Obsidian Optical Darkroom Palette (OKLCH, zero pure black, zero purple/neon) */
-  --color-paper: oklch(13% 0.008 255);
-  --color-paper-2: oklch(16.5% 0.01 255);
-  --color-paper-3: oklch(20% 0.011 255);
-  --color-surface-glass: oklch(13% 0.008 255 / 0.82);
-  --color-stage-well: oklch(10.5% 0.007 255);
-  --color-rim: oklch(98% 0.003 255 / 0.09);
+  /* Anodized Obsidian Optical Darkroom Palette (OKLCH, zero pure black, zero purple/neon) */
+  --color-paper: oklch(12.4% 0.008 255);
+  --color-paper-top: oklch(17.2% 0.01 255);
+  --color-paper-featured: oklch(17.8% 0.012 255);
+  --color-paper-bar: oklch(15.2% 0.009 255);
+  --color-paper-2: oklch(16.2% 0.01 255);
+  --color-paper-3: oklch(20.6% 0.011 255);
+  --color-stage-well: oklch(9.6% 0.007 255);
+  --color-rim: oklch(98% 0.003 255 / 0.085);
+  --color-rim-specular: oklch(99% 0.003 80 / 0.13);
   --color-rim-strong: oklch(98% 0.003 255 / 0.16);
-  --color-rule: oklch(27% 0.011 255);
+  --color-rule: oklch(28% 0.011 255);
   --color-ink-rule: oklch(23% 0.01 255);
+  --color-dot-matrix: oklch(98% 0.003 255 / 0.055);
 
-  --color-ink: oklch(96.5% 0.004 250);
-  --color-ink-2: oklch(78% 0.009 250);
-  --color-muted: oklch(60% 0.01 250);
+  /* High-Contrast Warm Ivory & Slate Ink */
+  --color-ink: oklch(96.8% 0.005 80);
+  --color-ink-2: oklch(79.5% 0.009 250);
+  --color-muted: oklch(63.5% 0.01 250);
 
   /* Single Signature Accent: Optical Warm Amber Gold (sat < 80%) */
-  --color-accent: oklch(79% 0.14 74);
-  --color-accent-hover: oklch(84% 0.145 76);
-  --color-accent-soft: oklch(79% 0.14 74 / 0.14);
-  --color-accent-border: oklch(79% 0.14 74 / 0.38);
-  --color-accent-ink: oklch(14% 0.012 255);
-  --color-focus: oklch(82% 0.145 75);
+  --color-accent: oklch(79.5% 0.14 74);
+  --color-accent-bright: oklch(84.5% 0.138 76);
+  --color-accent-bright-hover: oklch(87% 0.135 77);
+  --color-accent-deep: oklch(73.5% 0.145 70);
+  --color-accent-hover: oklch(84.5% 0.142 76);
+  --color-accent-soft: oklch(79.5% 0.14 74 / 0.13);
+  --color-accent-selected-top: oklch(21% 0.02 74 / 0.42);
+  --color-accent-selected-rim: oklch(85% 0.12 74 / 0.18);
+  --color-accent-whisper: oklch(79.5% 0.14 74 / 0.05);
+  --color-accent-border: oklch(79.5% 0.14 74 / 0.42);
+  --color-accent-ink: oklch(13.5% 0.012 255);
+  --color-focus: oklch(82.5% 0.145 75);
 
   /* Semantic feedback */
-  --color-success: oklch(73% 0.14 156);
-  --color-success-soft: oklch(73% 0.14 156 / 0.14);
+  --color-success: oklch(74% 0.14 156);
+  --color-success-soft: oklch(74% 0.14 156 / 0.13);
+  --color-success-border: oklch(74% 0.14 156 / 0.28);
   --color-error: oklch(69% 0.17 24);
   --color-error-soft: oklch(69% 0.17 24 / 0.14);
-  --color-warn-soft: oklch(79% 0.14 74 / 0.12);
-  --color-scrim: oklch(10% 0.008 255 / 0.78);
-  --color-ambient-glow: oklch(79% 0.14 74 / 0.07);
-  --color-ambient-cool: oklch(64% 0.05 240 / 0.08);
-  --color-shadow-deep: oklch(6% 0.006 255 / 0.65);
+  --color-warn-soft: oklch(79.5% 0.14 74 / 0.11);
+  --color-scrim: oklch(9% 0.008 255 / 0.84);
+  --color-ambient-glow: oklch(79.5% 0.14 74 / 0.085);
+  --color-ambient-cool: oklch(64% 0.045 245 / 0.075);
+  --color-shadow-deep: oklch(4% 0.006 255 / 0.72);
+  --color-shadow-inset: oklch(4% 0.006 255 / 0.48);
+  --color-cta-highlight: oklch(96% 0.06 82 / 0.45);
 
   /* Typography */
   --font-display: "Plus Jakarta Sans", "Pretendard Variable", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", system-ui, -apple-system, sans-serif;
-  --font-body: "DM Sans", "Pretendard Variable", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-body: "Pretendard Variable", "DM Sans", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Geometry */
@@ -78,12 +92,14 @@
   --radius-lg: 20px;
   --radius-xl: 24px;
   --radius-pill: 999px;
-  --tracking-display: -0.032em;
+  --tracking-display: -0.036em;
   --display-weight: 700;
 
-  /* Elevation */
-  --shadow-stage: 0 28px 64px -24px var(--color-shadow-deep), inset 0 1px 0 var(--color-rim);
-  --shadow-panel: 0 18px 40px -20px var(--color-shadow-deep), inset 0 1px 0 var(--color-rim);
+  /* Calibrated Tactile Elevation (crisp specular edges, zero neon) */
+  --shadow-specular: inset 0 1px 0 var(--color-rim-specular);
+  --shadow-well: inset 0 2px 6px var(--color-shadow-inset);
+  --shadow-control: 0 2px 8px -2px var(--color-shadow-deep), inset 0 1px 0 var(--color-rim-specular);
+  --shadow-cta: inset 0 1px 0 var(--color-cta-highlight);
 
   /* Z-index */
   --z-base: 1;
