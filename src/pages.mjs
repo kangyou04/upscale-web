@@ -115,7 +115,7 @@ export function renderHomePage({ lang, origin, env }) {
     paths: LANG_PATHS,
     demoImageUrl: "/assets/demo-hd.jpg",
     modelUrl: "/models/realesr-general-x4v3.onnx",
-    bgModelUrl: "https://huggingface.co/SacredNoir/isnet-general-use-onnx/resolve/main/isnet-general-use-q8.onnx",
+    bgModelUrl: "https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/main/onnx/model_fp16.onnx",
     ortWasmPath: `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`,
     kandinskyBackend:
       (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" &&
@@ -543,12 +543,8 @@ export function renderLegalPage({ kind, origin, env }) {
           <p>Kandinsky ImageSR 2.0 모델 번들에 포함된 VAE 인코더·디코더는 Black Forest Labs의 FLUX.1-schnell(Apache 2.0)에 기반합니다.</p>
         </article>
         <article class="legal-card">
-          <h3>BiRefNet — MIT License</h3>
-          <p>Copyright (c) 2024 ZhengPeng7. 초정밀 원격 GPU 배경 제거(누끼) 추론 백엔드에 사용됩니다.</p>
-        </article>
-        <article class="legal-card">
-          <h3>IS-Net (DIS general-use ONNX) — Apache License 2.0</h3>
-          <p>Copyright (c) 2022 Xuebin Qin et al. 브라우저 내 무료·무제한 배경 제거 추론에 양자화 ONNX 모델을 사용합니다.</p>
+          <h3>BiRefNet &amp; BiRefNet_lite — MIT License</h3>
+          <p>Copyright (c) 2024 ZhengPeng7. 브라우저 무료 배경 제거(BiRefNet_lite FP16 ONNX)와 초정밀 원격 GPU 배경 제거(BiRefNet)에 사용됩니다.</p>
         </article>
       </div>`;
 
