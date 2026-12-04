@@ -58,6 +58,13 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
   }
   const jsonLd = JSON.stringify(structuredGraph.length === 1 ? structuredGraph[0] : structuredGraph);
 
+  const cfBeaconToken = (env?.CF_WEB_ANALYTICS_TOKEN || "747f2c90296041a1b69f65fb5c177ed3").trim();
+  const isLocalOrigin = origin.includes("127.0.0.1") || origin.includes("localhost");
+  const cfBeaconTag =
+    !isLocalOrigin && cfBeaconToken
+      ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${escapeHtml(cfBeaconToken)}"}'></script>`
+      : "";
+
   return `<head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -88,6 +95,7 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/app.css">
   <script type="application/ld+json">${jsonLd}</script>
+  ${cfBeaconTag}
 </head>`;
 }
 
