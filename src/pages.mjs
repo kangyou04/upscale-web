@@ -58,7 +58,7 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
   }
   const jsonLd = JSON.stringify(structuredGraph.length === 1 ? structuredGraph[0] : structuredGraph);
 
-  const cfBeaconToken = (env?.CF_WEB_ANALYTICS_TOKEN || "747f2c90296041a1b69f65fb5c177ed3").trim();
+  const cfBeaconToken = (env?.CF_WEB_ANALYTICS_TOKEN || "8acdb8e3ed534e3a96d5d813c29ad0c6").trim();
   const isLocalOrigin = origin.includes("127.0.0.1") || origin.includes("localhost");
   const cfBeaconTag =
     !isLocalOrigin && cfBeaconToken
