@@ -10,28 +10,6 @@ if (!configEl) {
 const CONFIG = JSON.parse(configEl.textContent);
 const T = CONFIG.copy;
 const LANG_STORAGE_KEY = "ai-photo-upscale.lang";
-const AUTO_REDIRECT_KEY = "ai-photo-upscale.auto-lang";
-
-(function maybeRouteInitialLanguage() {
-  try {
-    const saved = localStorage.getItem(LANG_STORAGE_KEY);
-    if (saved && CONFIG.paths[saved] && saved !== CONFIG.lang && window.location.pathname === "/") {
-      window.location.replace(CONFIG.paths[saved]);
-      return;
-    }
-    if (!saved && window.location.pathname === "/" && !sessionStorage.getItem(AUTO_REDIRECT_KEY)) {
-      sessionStorage.setItem(AUTO_REDIRECT_KEY, "1");
-      const preferred = (navigator.languages || [navigator.language || "ko"])
-        .map((tag) => String(tag).toLowerCase().split("-")[0])
-        .find((code) => Boolean(CONFIG.paths[code]));
-      if (preferred && preferred !== "ko") {
-        window.location.replace(CONFIG.paths[preferred]);
-      }
-    }
-  } catch {
-    // Storage disabled.
-  }
-})();
 
 const el = {
   langSelect: document.getElementById("lang-select"),
