@@ -94,6 +94,7 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/app.css">
+  <script>(function(){try{var t=localStorage.getItem("ai-photo-upscale.theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
   <script type="application/ld+json">${jsonLd}</script>
   ${cfBeaconTag}
 </head>`;
@@ -172,7 +173,7 @@ ${head}
           <span class="runtime-dot" aria-hidden="true"></span>
           <span id="runtime-state">${escapeHtml(t.statusChecking)}</span>
         </div>
-        <button type="button" class="icon-pill-btn" id="theme-toggle-btn" aria-label="Theme">
+        <button type="button" class="icon-pill-btn" id="theme-toggle-btn" title="${escapeHtml(t.themeToggleLabel)}" aria-label="${escapeHtml(t.themeToggleLabel)}">
           <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
@@ -180,6 +181,16 @@ ${head}
           <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
           </svg>
+        </button>
+        <button type="button" class="share-pill-btn" id="share-btn" title="${escapeHtml(t.shareTitle)}" aria-label="${escapeHtml(t.shareTitle)}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span>${escapeHtml(t.shareBtn)}</span>
         </button>
         <label class="lang-switch">
           <span class="visually-hidden">${escapeHtml(t.langLabel)}</span>
@@ -509,6 +520,7 @@ ${head}
         <p class="footer-note">${escapeHtml(t.footerRights)}</p>
       </div>
       <div class="footer-links">
+        <button type="button" class="footer-share-link" id="footer-share-btn">${escapeHtml(t.shareBtn)}</button>
         <a href="/">한국어</a>
         <a href="/en">English</a>
         <a href="/ja">日本語</a>
@@ -518,6 +530,48 @@ ${head}
       </div>
     </div>
   </footer>
+
+  <div class="share-backdrop" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" hidden>
+    <div class="share-dialog">
+      <div class="share-dialog-head">
+        <div>
+          <h2 id="share-modal-title">${escapeHtml(t.shareTitle)}</h2>
+          <p>${escapeHtml(t.shareDesc)}</p>
+        </div>
+        <button type="button" class="share-close-btn" id="share-close-btn" aria-label="${escapeHtml(t.shareClose)}">×</button>
+      </div>
+      <div class="share-grid">
+        <a class="share-platform-btn" data-share-platform="x" href="#" target="_blank" rel="noopener noreferrer">
+          <span class="share-platform-icon share-platform-icon--x" aria-hidden="true">𝕏</span>
+          <span>X</span>
+        </a>
+        <a class="share-platform-btn" data-share-platform="naver" href="#" target="_blank" rel="noopener noreferrer">
+          <span class="share-platform-icon share-platform-icon--naver" aria-hidden="true">N</span>
+          <span>Naver</span>
+        </a>
+        <a class="share-platform-btn" data-share-platform="facebook" href="#" target="_blank" rel="noopener noreferrer">
+          <span class="share-platform-icon share-platform-icon--fb" aria-hidden="true">f</span>
+          <span>Facebook</span>
+        </a>
+        <a class="share-platform-btn" data-share-platform="threads" href="#" target="_blank" rel="noopener noreferrer">
+          <span class="share-platform-icon share-platform-icon--threads" aria-hidden="true">@</span>
+          <span>Threads</span>
+        </a>
+        <a class="share-platform-btn" data-share-platform="line" href="#" target="_blank" rel="noopener noreferrer">
+          <span class="share-platform-icon share-platform-icon--line" aria-hidden="true">L</span>
+          <span>LINE</span>
+        </a>
+        <button type="button" class="share-platform-btn" id="share-native-btn">
+          <span class="share-platform-icon share-platform-icon--native" aria-hidden="true">↗</span>
+          <span>${escapeHtml(t.shareNative)}</span>
+        </button>
+      </div>
+      <div class="share-url-row">
+        <input type="text" class="share-url-input" id="share-url-input" readonly value="${escapeHtml(`${origin}${canonicalPath}`)}">
+        <button type="button" class="share-copy-btn" id="share-copy-btn">${escapeHtml(t.shareCopy)}</button>
+      </div>
+    </div>
+  </div>
 
   <script id="boot-config" type="application/json">${bootConfig}</script>
   <script type="module" src="/js/app.js"></script>

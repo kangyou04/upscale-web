@@ -83,11 +83,9 @@ function formatAi20Message(template, left) {
 (function restoreTheme() {
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === "dark" || saved === "light") {
-      document.documentElement.dataset.theme = saved;
-    }
+    document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
   } catch {
-    // Ignore storage errors.
+    document.documentElement.dataset.theme = "dark";
   }
 })();
 
@@ -700,6 +698,99 @@ el.themeToggleBtn?.addEventListener("click", () => {
     localStorage.setItem(THEME_STORAGE_KEY, next);
   } catch {
     // Ignore storage errors.
+  }
+});
+
+// Multi-platform Share modal
+const shareModal = document.getElementById("share-modal");
+const shareBtn = document.getElementById("share-btn");
+const footerShareBtn = document.getElementById("footer-share-btn");
+const shareCloseBtn = document.getElementById("share-close-btn");
+const shareUrlInput = document.getElementById("share-url-input");
+const shareCopyBtn = document.getElementById("share-copy-btn");
+const shareNativeBtn = document.getElementById("share-native-btn");
+const sharePlatformLinks = [...document.querySelectorAll("[data-share-platform]")];
+
+function getSharePayload() {
+  const url = `${window.location.origin}${window.location.pathname}`;
+  const title = T.pageTitle || document.title;
+  const text = T.shareText || title;
+  return { url, title, text };
+}
+
+function openShareModal() {
+  if (!shareModal) return;
+  const { url, title, text } = getSharePayload();
+  const encUrl = encodeURIComponent(url);
+  const encText = encodeURIComponent(text);
+  const encTitle = encodeURIComponent(title);
+  const encCombined = encodeURIComponent(`${text}\n${url}`);
+
+  const hrefMap = {
+    x: `https://twitter.com/intent/tweet?text=${encText}&url=${encUrl}`,
+    naver: `https://share.naver.com/web/shareView?url=${encUrl}&title=${encTitle}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${encUrl}`,
+    threads: `https://www.threads.net/intent/post?text=${encCombined}`,
+    line: `https://social-plugins.line.me/lineit/share?url=${encUrl}`,
+  };
+  sharePlatformLinks.forEach((link) => {
+    const key = link.dataset.sharePlatform;
+    if (hrefMap[key]) link.href = hrefMap[key];
+  });
+  if (shareUrlInput) shareUrlInput.value = url;
+  if (shareCopyBtn) shareCopyBtn.textContent = T.shareCopy || "Copy link";
+  if (shareNativeBtn) shareNativeBtn.hidden = typeof navigator.share !== "function";
+  shareModal.hidden = false;
+}
+
+function closeShareModal() {
+  if (shareModal) shareModal.hidden = true;
+}
+
+shareBtn?.addEventListener("click", openShareModal);
+footerShareBtn?.addEventListener("click", openShareModal);
+shareCloseBtn?.addEventListener("click", closeShareModal);
+shareModal?.addEventListener("click", (event) => {
+  if (event.target === shareModal) closeShareModal();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && shareModal && !shareModal.hidden) {
+    closeShareModal();
+  }
+});
+
+shareCopyBtn?.addEventListener("click", async () => {
+  const { url } = getSharePayload();
+  let copied = false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    }
+  } catch {
+    copied = false;
+  }
+  if (!copied && shareUrlInput) {
+    shareUrlInput.select();
+    document.execCommand("copy");
+    copied = true;
+  }
+  if (copied && shareCopyBtn) {
+    shareCopyBtn.textContent = T.shareCopied || "Copied";
+    setTimeout(() => {
+      shareCopyBtn.textContent = T.shareCopy || "Copy link";
+    }, 1800);
+  }
+});
+
+shareNativeBtn?.addEventListener("click", async () => {
+  if (typeof navigator.share !== "function") return;
+  const { url, title, text } = getSharePayload();
+  try {
+    await navigator.share({ title, text, url });
+    closeShareModal();
+  } catch {
+    // User cancelled native share sheet.
   }
 });
 
