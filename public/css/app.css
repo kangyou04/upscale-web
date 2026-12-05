@@ -184,6 +184,9 @@ html[data-theme="dark"] .icon-pill-btn .icon-moon {
   position: relative;
   display: inline-flex;
   align-items: center;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
 }
 
 .lang-switch::after {
@@ -202,8 +205,10 @@ html[data-theme="dark"] .icon-pill-btn .icon-moon {
 .lang-switch select {
   appearance: none;
   -webkit-appearance: none;
+  -moz-appearance: none;
   display: block;
   height: 36px;
+  min-width: 86px;
   padding: 0 30px 0 14px;
   border-radius: var(--radius-pill);
   background: var(--color-paper-2);
@@ -211,10 +216,16 @@ html[data-theme="dark"] .icon-pill-btn .icon-moon {
   border: 1px solid var(--color-rim);
   font-family: var(--font-body);
   font-size: var(--text-xs);
-  line-height: 34px;
+  line-height: normal;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
   transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+.lang-switch select::picker-icon {
+  display: none;
 }
 
 .lang-switch select:hover {
@@ -1492,9 +1503,7 @@ html[data-theme="dark"] .notice-box.is-error {
   }
 
   .compare-demo-banner {
-    max-width: 90%;
-    white-space: normal;
-    text-align: center;
+    display: none;
   }
 
   .stage-toolbar {
