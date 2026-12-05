@@ -39,18 +39,24 @@ if (/KAKAOTALK|Instagram|NAVER|FBAN|FBAV|Line\//i.test(navigator.userAgent)) {
   $('inapp-notice').hidden = false;
 }
 
-// Color mode toggle
+// Color mode toggle (synced with AI Photo Upscale theme)
 const colorBtn = $('color-mode');
 function applyColorMode(mode, persist = false) {
   const dark = mode === 'dark';
-  document.documentElement.dataset.colorMode = dark ? 'dark' : 'light';
+  const val = dark ? 'dark' : 'light';
+  document.documentElement.dataset.colorMode = val;
   colorBtn.setAttribute('aria-pressed', String(dark));
   colorBtn.textContent = dark ? t().modeLight : t().modeDark;
-  if (persist) { try { localStorage.setItem('lyric-music-web-mode', dark ? 'dark' : 'light'); } catch {} }
+  if (persist) {
+    try {
+      localStorage.setItem('lyric-music-web-mode', val);
+      localStorage.setItem('ai-photo-upscale.theme', val);
+    } catch {}
+  }
 }
 {
   let saved = null;
-  try { saved = localStorage.getItem('lyric-music-web-mode'); } catch {}
+  try { saved = localStorage.getItem('ai-photo-upscale.theme') || localStorage.getItem('lyric-music-web-mode'); } catch {}
   applyColorMode(saved === 'light' ? 'light' : 'dark');
   colorBtn.addEventListener('click', () => applyColorMode(document.documentElement.dataset.colorMode === 'dark' ? 'light' : 'dark', true));
 }
@@ -63,6 +69,8 @@ function applyLang(lang, persist = false) {
   document.documentElement.lang = dict.htmlLang;
   document.title = dict.pageTitle;
   if (langSelect) langSelect.value = state.lang;
+  const backHub = document.querySelector('.back-hub');
+  if (backHub) backHub.href = state.lang === 'ko' ? '/' : `/${state.lang}`;
   if (persist) { try { localStorage.setItem('lyric-music-lang', state.lang); } catch {} }
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.dataset.i18n;
