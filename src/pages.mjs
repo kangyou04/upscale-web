@@ -121,7 +121,7 @@ export function renderHomePage({ lang, origin, env }) {
     lang,
     copy: t,
     paths: LANG_PATHS,
-    demoImageUrl: "/assets/demo-hd.jpg",
+    demoImageUrl: "/assets/demo-hd.jpg?v=2",
     modelUrl: "/models/realesr-general-x4v3.onnx",
     bgModelUrl: "https://huggingface.co/onnx-community/BEN2-ONNX/resolve/main/onnx/model_fp16.onnx",
     ortWasmPath: `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`,
@@ -219,9 +219,9 @@ ${head}
               </div>
 
               <div class="compare-stage" id="compare-stage">
-                <img id="compare-after" class="compare-img compare-img--after" src="/assets/demo-hd.jpg" alt="${escapeHtml(t.demoAfterLabel)}" draggable="false">
+                <img id="compare-after" class="compare-img compare-img--after" src="/assets/demo-hd.jpg?v=2" alt="${escapeHtml(t.demoAfterLabel)}" draggable="false">
                 <div class="compare-before-wrap" id="compare-before-wrap">
-                  <img id="compare-before" class="compare-img compare-img--before compare-img--demo-blur" src="/assets/demo-hd.jpg" alt="${escapeHtml(t.demoBeforeLabel)}" draggable="false">
+                  <img id="compare-before" class="compare-img compare-img--before compare-img--demo-blur" src="/assets/demo-hd.jpg?v=2" alt="${escapeHtml(t.demoBeforeLabel)}" draggable="false">
                 </div>
                 <div class="compare-divider" id="compare-divider" aria-hidden="true">
                   <span class="compare-handle">
