@@ -103,6 +103,27 @@ if (langSelect) {
   langSelect.addEventListener('change', () => applyLang(langSelect.value, true));
 }
 
+// Seamless embed bridge (theme sync + auto-height for parent unified header)
+if (document.documentElement.dataset.embed === '1' && window.parent !== window) {
+  window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
+    if (event.data?.type === 'set-theme' && (event.data.theme === 'dark' || event.data.theme === 'light')) {
+      applyColorMode(event.data.theme, false);
+    }
+    if (event.data?.type === 'set-lang' && event.data.lang) {
+      applyLang(event.data.lang, false);
+    }
+  });
+  const postHeight = () => {
+    const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+    window.parent.postMessage({ type: 'lyric-height', height: h }, window.location.origin);
+  };
+  const ro = new ResizeObserver(postHeight);
+  ro.observe(document.body);
+  window.addEventListener('load', postHeight);
+  setTimeout(postHeight, 120);
+}
+
 function setStatus(text, isError = false) {
   $('status').textContent = text;
   $('status-box').classList.toggle('error', isError);

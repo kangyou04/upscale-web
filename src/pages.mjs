@@ -158,21 +158,26 @@ ${head}
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a class="brand" href="${canonicalPath}">
-        <span class="brand-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
-            <path d="M9 15 15 9"></path>
-            <path d="M11 9h4v4"></path>
-          </svg>
-        </span>
-        <span>${escapeHtml(t.siteName)}</span>
-      </a>
-      <nav class="topnav" aria-label="Primary">
+      <div class="brand-switcher" role="tablist" aria-label="Studio apps">
+        <a class="brand brand-tab is-active" href="${canonicalPath}" data-app-tab="upscale" role="tab" aria-selected="true">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <path d="M9 15 15 9"></path>
+              <path d="M11 9h4v4"></path>
+            </svg>
+          </span>
+          <span>${escapeHtml(t.siteName)}</span>
+        </a>
+        <a class="brand brand-tab" href="/lyric-music/?lang=${lang}" data-app-tab="lyric" role="tab" aria-selected="false">
+          <span class="brand-icon brand-icon--music" aria-hidden="true">♫</span>
+          <span>${lang === "ko" ? "리릭 뮤직" : lang === "ja" ? "リリック動画" : lang === "zh" ? "歌词视频" : "Lyric Music"}</span>
+        </a>
+      </div>
+      <nav class="topnav" id="upscale-topnav" aria-label="Primary">
         <a href="#studio">${escapeHtml(t.navStudio)}</a>
         <a href="#engines">${escapeHtml(t.navEngines)}</a>
         <a href="#guide">${escapeHtml(t.navGuide)}</a>
-        <a href="/lyric-music/?lang=${lang}">${lang === "ko" ? "리릭 뮤직" : lang === "ja" ? "リリックミュージック" : "Lyric Music"}</a>
       </nav>
       <div class="topbar-actions">
         <div class="runtime-pill" id="runtime-pill" aria-live="polite">
@@ -226,7 +231,7 @@ ${head}
     </div>
   </header>
 
-  <main>
+  <main id="upscale-view">
     <section id="studio" class="hero-studio">
       <div class="container">
         <div class="hero-top">
@@ -539,6 +544,10 @@ ${head}
       </div>
     </section>
   </main>
+
+  <section id="lyric-view" class="lyric-embed-section" hidden aria-label="Lyric Music">
+    <iframe id="lyric-frame" class="lyric-embed-frame" title="Lyric Music" loading="lazy"></iframe>
+  </section>
 
   <footer class="mast-footer">
     <div class="container footer-inner">

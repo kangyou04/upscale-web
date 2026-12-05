@@ -698,14 +698,71 @@ function moveLoupePointer(event, overview, idx) {
 }
 
 // Event bindings
+const appTabs = [...document.querySelectorAll("[data-app-tab]")];
+const upscaleView = document.getElementById("upscale-view");
+const upscaleTopnav = document.getElementById("upscale-topnav");
+const lyricView = document.getElementById("lyric-view");
+const lyricFrame = document.getElementById("lyric-frame");
+let activeAppTab = "upscale";
+let lyricLoaded = false;
+
+function setActiveAppTab(tab, updateHistory = true) {
+  const isLyric = tab === "lyric";
+  activeAppTab = isLyric ? "lyric" : "upscale";
+  appTabs.forEach((btn) => {
+    const selected = btn.dataset.appTab === activeAppTab;
+    btn.classList.toggle("is-active", selected);
+    btn.setAttribute("aria-selected", String(selected));
+  });
+  if (upscaleView) upscaleView.hidden = isLyric;
+  if (upscaleTopnav) upscaleTopnav.hidden = isLyric;
+  if (el.navUploadBtn) el.navUploadBtn.hidden = isLyric;
+  if (el.runtimePill) el.runtimePill.hidden = isLyric;
+  if (lyricView) lyricView.hidden = !isLyric;
+
+  if (isLyric && lyricFrame && !lyricLoaded) {
+    lyricFrame.src = `/lyric-music/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
+    lyricLoaded = true;
+  }
+
+  if (updateHistory) {
+    const url = new URL(window.location.href);
+    if (isLyric) url.searchParams.set("app", "lyric");
+    else url.searchParams.delete("app");
+    history.replaceState(null, "", url.pathname + url.search);
+  }
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+appTabs.forEach((btn) => {
+  btn.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setActiveAppTab(btn.dataset.appTab, true);
+  });
+});
+
+window.addEventListener("message", (event) => {
+  if (event.origin !== window.location.origin) return;
+  if (event.data?.type === "lyric-height" && lyricFrame && typeof event.data.height === "number") {
+    lyricFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
+  }
+});
+
+if (new URLSearchParams(window.location.search).get("app") === "lyric") {
+  setActiveAppTab("lyric", false);
+}
+
 el.themeToggleBtn?.addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
   try {
     localStorage.setItem(THEME_STORAGE_KEY, next);
+    localStorage.setItem("lyric-music-web-mode", next);
   } catch {
     // Ignore storage errors.
   }
+  lyricFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
 });
 
 // Multi-platform Share modal
@@ -817,12 +874,17 @@ el.langTrigger?.addEventListener("click", (event) => {
 });
 
 el.langMenu?.querySelectorAll("[data-lang]").forEach((item) => {
-  item.addEventListener("click", () => {
+  item.addEventListener("click", (event) => {
     const targetLang = item.dataset.lang;
     try {
       localStorage.setItem(LANG_STORAGE_KEY, targetLang);
+      localStorage.setItem("lyric-music-lang", targetLang);
     } catch {
       // Ignore.
+    }
+    if (activeAppTab === "lyric") {
+      event.preventDefault();
+      window.location.href = `${item.getAttribute("href")}?app=lyric`;
     }
   });
 });
