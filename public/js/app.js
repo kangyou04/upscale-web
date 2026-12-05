@@ -357,6 +357,11 @@ function syncEngineControls() {
     btn.setAttribute("aria-checked", String(active));
   });
 
+  const remoteTransferNote = document.getElementById("remote-transfer-note");
+  if (remoteTransferNote) {
+    remoteTransferNote.hidden = !isKandinsky;
+  }
+
   if (isKandinsky) {
     const left = getAi20Remaining();
     showNotice(
