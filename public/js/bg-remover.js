@@ -264,7 +264,7 @@ export async function removeBackgroundOnServer({ file, signal, onProgress }) {
 
   if (!res.ok) {
     const err = new Error(`AI 2.0 background removal failed (${res.status})`);
-    err.code = "BG_SERVER_LIMIT";
+    err.code = res.status === 429 ? "AI20_DAILY_LIMIT" : "BG_SERVER_LIMIT";
     throw err;
   }
 

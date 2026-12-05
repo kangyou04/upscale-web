@@ -94,3 +94,104 @@ test("robots.txt, sitemap.xml, privacy, licenses, and health endpoints respond c
   );
   assert.equal(unconfiguredRes.status, 503);
 });
+
+test("server-side per-IP daily AI 2.0 quota enforces 2 runs/day across enhance and remove-bg", async () => {
+  const ai20Env = {
+    ...ENV,
+    KANDINSKY_BACKEND: "cloudrun",
+    KANDINSKY_CLOUDRUN_URL: "https://gpu.example.com",
+    KANDINSKY_API_KEY: "test-secret-key",
+  };
+  const ipA = "203.0.113.10";
+  const ipB = "203.0.113.20";
+
+  // Initial quota for IP A is 2 remaining
+  const q0 = await worker.fetch(
+    new Request("https://upscale.example.com/api/ai20/quota", {
+      headers: { "cf-connecting-ip": ipA },
+    }),
+    ai20Env,
+  );
+  assert.equal(q0.status, 200);
+  const q0Body = await q0.json();
+  assert.equal(q0Body.ok, true);
+  assert.equal(q0Body.limit, 2);
+  assert.equal(q0Body.used, 0);
+  assert.equal(q0Body.remaining, 2);
+
+  let upstreamCalls = 0;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    upstreamCalls += 1;
+    return new Response(new Uint8Array([137, 80, 78, 71]), {
+      status: 200,
+      headers: { "content-type": "image/png" },
+    });
+  };
+
+  try {
+    // 1st call (enhance) succeeds -> remaining 1
+    const r1 = await worker.fetch(
+      new Request("https://upscale.example.com/api/kandinsky/enhance", {
+        method: "POST",
+        headers: { "cf-connecting-ip": ipA, "content-type": "multipart/form-data; boundary=x" },
+        body: "--x--",
+      }),
+      ai20Env,
+    );
+    assert.equal(r1.status, 200);
+    assert.equal(r1.headers.get("x-ai20-remaining"), "1");
+    assert.equal(upstreamCalls, 1);
+
+    // 2nd call (remove-bg, shared quota) succeeds -> remaining 0
+    const r2 = await worker.fetch(
+      new Request("https://upscale.example.com/api/remove-bg", {
+        method: "POST",
+        headers: { "cf-connecting-ip": ipA, "content-type": "multipart/form-data; boundary=x" },
+        body: "--x--",
+      }),
+      ai20Env,
+    );
+    assert.equal(r2.status, 200);
+    assert.equal(r2.headers.get("x-ai20-remaining"), "0");
+    assert.equal(upstreamCalls, 2);
+
+    // 3rd call from same IP A is blocked with HTTP 429 before calling upstream
+    const r3 = await worker.fetch(
+      new Request("https://upscale.example.com/api/kandinsky/enhance", {
+        method: "POST",
+        headers: { "cf-connecting-ip": ipA, "content-type": "multipart/form-data; boundary=x" },
+        body: "--x--",
+      }),
+      ai20Env,
+    );
+    assert.equal(r3.status, 429);
+    const r3Body = await r3.json();
+    assert.equal(r3Body.error, "AI20_DAILY_LIMIT");
+    assert.equal(r3Body.remaining, 0);
+    assert.equal(upstreamCalls, 2);
+
+    // Quota endpoint for IP A reports 0 remaining
+    const qAfter = await worker.fetch(
+      new Request("https://upscale.example.com/api/ai20/quota", {
+        headers: { "cf-connecting-ip": ipA },
+      }),
+      ai20Env,
+    );
+    const qAfterBody = await qAfter.json();
+    assert.equal(qAfterBody.used, 2);
+    assert.equal(qAfterBody.remaining, 0);
+
+    // Different IP B still has full 2 remaining
+    const qB = await worker.fetch(
+      new Request("https://upscale.example.com/api/ai20/quota", {
+        headers: { "cf-connecting-ip": ipB },
+      }),
+      ai20Env,
+    );
+    const qBBody = await qB.json();
+    assert.equal(qBBody.remaining, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

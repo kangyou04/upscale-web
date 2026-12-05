@@ -44,8 +44,34 @@ function incrementAi20UsedToday() {
   return next;
 }
 
+let serverAi20Remaining = null;
+
 function getAi20Remaining() {
-  return Math.max(0, AI20_DAILY_LIMIT - getAi20UsedToday());
+  const localLeft = Math.max(0, AI20_DAILY_LIMIT - getAi20UsedToday());
+  if (typeof serverAi20Remaining === "number") {
+    return Math.min(localLeft, Math.max(0, serverAi20Remaining));
+  }
+  return localLeft;
+}
+
+async function syncServerAi20Quota() {
+  try {
+    const res = await fetch("/api/ai20/quota", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (typeof data?.remaining === "number") {
+      serverAi20Remaining = Math.max(0, data.remaining);
+      if (state.engine === "kandinsky") {
+        const left = getAi20Remaining();
+        showNotice(
+          formatAi20Message(left > 0 ? T.ai20BetaNotice : T.ai20BetaExhausted, left),
+          left <= 0,
+        );
+      }
+    }
+  } catch {
+    // Ignore offline quota probe errors.
+  }
 }
 
 function formatAi20Message(template, left) {
@@ -556,6 +582,10 @@ async function runUpscale() {
 
     if (state.engine === "kandinsky") {
       incrementAi20UsedToday();
+      if (typeof serverAi20Remaining === "number") {
+        serverAi20Remaining = Math.max(0, serverAi20Remaining - 1);
+      }
+      syncServerAi20Quota();
     }
 
     const sec = (outcome.elapsedMs / 1000).toFixed(1);
@@ -565,6 +595,14 @@ async function runUpscale() {
   } catch (err) {
     if (err?.name === "AbortError") {
       showNotice(T.errAborted, false);
+    } else if (err?.code === "AI20_DAILY_LIMIT") {
+      serverAi20Remaining = 0;
+      try {
+        localStorage.setItem(AI20_QUOTA_KEY, JSON.stringify({ date: getTodayKey(), used: AI20_DAILY_LIMIT }));
+      } catch {
+        // Ignore storage errors.
+      }
+      showNotice(formatAi20Message(T.ai20BetaExhausted, 0), true);
     } else if (err?.code === "BG_SERVER_LIMIT") {
       showNotice(T.errBgServerLimit, true);
     } else if (err?.code === "KANDINSKY_LIMIT") {
@@ -689,6 +727,9 @@ el.engineButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     state.engine = btn.dataset.engine;
     syncEngineControls();
+    if (state.engine === "kandinsky") {
+      syncServerAi20Quota();
+    }
   });
 });
 
@@ -933,6 +974,7 @@ el.loupeOverviews.forEach((overview) => loupeResizeObserver.observe(overview));
 
 // Initialize
 syncEngineControls();
+syncServerAi20Quota();
 showDemoShowcase();
 probeBrowserAccelerator().then((mode) => {
   el.runtimeState.textContent = mode === "webgpu" ? T.statusWebGpu : T.statusWasm;

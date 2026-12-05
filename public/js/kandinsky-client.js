@@ -56,7 +56,7 @@ async function upscaleWithCloudRunProxy({ file, scale, creativity, signal, onPro
 
   if (!res.ok) {
     const err = new Error(`Cloud Run Kandinsky request failed (${res.status})`);
-    err.code = "KANDINSKY_LIMIT";
+    err.code = res.status === 429 ? "AI20_DAILY_LIMIT" : "KANDINSKY_LIMIT";
     throw err;
   }
 

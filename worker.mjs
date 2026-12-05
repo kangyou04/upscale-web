@@ -1,6 +1,9 @@
 import { resolveLangFromPath } from "./src/i18n.mjs";
 import { renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml } from "./src/pages.mjs";
 
+const AI20_DAILY_LIMIT = 2;
+const memoryQuotaFallback = new Map();
+
 function htmlResponse(html, status = 200) {
   return new Response(html, {
     status,
@@ -20,6 +23,87 @@ function resolveOrigin(request, env) {
     return url.origin;
   }
   return (configured || url.origin).replace(/\/+$/, "");
+}
+
+function getKstDateKey() {
+  const kstMs = Date.now() + 9 * 60 * 60 * 1000;
+  return new Date(kstMs).toISOString().slice(0, 10);
+}
+
+function getClientIp(request) {
+  const cfIp = request.headers.get("cf-connecting-ip");
+  if (cfIp) return cfIp.trim();
+  const xff = request.headers.get("x-forwarded-for");
+  if (xff) return xff.split(",")[0].trim();
+  return "local";
+}
+
+async function hashIp(ip) {
+  const data = new TextEncoder().encode(`ai20-quota:${ip}`);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)]
+    .slice(0, 16)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function resolveDailyLimit(env) {
+  const parsed = Number(env?.AI20_DAILY_LIMIT);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : AI20_DAILY_LIMIT;
+}
+
+async function buildQuotaKey(request, origin) {
+  const date = getKstDateKey();
+  const ipHash = await hashIp(getClientIp(request));
+  return {
+    date,
+    cacheUrl: `${origin}/__internal/ai20-quota/${date}/${ipHash}`,
+  };
+}
+
+async function readIpQuota(request, env, origin) {
+  const limit = resolveDailyLimit(env);
+  const { date, cacheUrl } = await buildQuotaKey(request, origin);
+  let used = 0;
+
+  try {
+    if (typeof caches !== "undefined" && caches?.default) {
+      const hit = await caches.default.match(new Request(cacheUrl));
+      if (hit) {
+        const body = await hit.json();
+        used = Math.max(0, Number(body?.used) || 0);
+      }
+    } else {
+      used = Math.max(0, Number(memoryQuotaFallback.get(cacheUrl)) || 0);
+    }
+  } catch {
+    used = Math.max(0, Number(memoryQuotaFallback.get(cacheUrl)) || 0);
+  }
+
+  return {
+    date,
+    cacheUrl,
+    limit,
+    used,
+    remaining: Math.max(0, limit - used),
+  };
+}
+
+async function writeIpQuota(cacheUrl, used) {
+  memoryQuotaFallback.set(cacheUrl, used);
+  try {
+    if (typeof caches !== "undefined" && caches?.default) {
+      const res = new Response(JSON.stringify({ used }), {
+        headers: {
+          "content-type": "application/json",
+          "cache-control": "public, max-age=86400",
+        },
+      });
+      await caches.default.put(new Request(cacheUrl), res);
+    }
+  } catch {
+    // Ignore edge cache put errors in non-edge runtimes.
+  }
 }
 
 export default {
@@ -57,8 +141,23 @@ export default {
         ok: true,
         engines: ["webgpu", "kandinsky"],
         kandinskyBackend,
+        ai20DailyLimit: resolveDailyLimit(env),
         kandinskySpaceUrl: (env?.KANDINSKY_SPACE_URL || "https://kangyou04-ai-photo-upscale.hf.space").replace(/\/+$/, ""),
       });
+    }
+
+    if (pathname === "/api/ai20/quota") {
+      const quota = await readIpQuota(request, env, origin);
+      return Response.json(
+        {
+          ok: true,
+          date: quota.date,
+          limit: quota.limit,
+          used: quota.used,
+          remaining: quota.remaining,
+        },
+        { headers: { "cache-control": "no-store" } },
+      );
     }
 
     if (pathname === "/api/kandinsky/enhance" || pathname === "/api/remove-bg") {
@@ -74,6 +173,29 @@ export default {
       if (contentLength > 25 * 1024 * 1024) {
         return Response.json({ error: "Payload too large" }, { status: 413 });
       }
+
+      // Server-side per-IP daily quota enforcement (2/day, KST)
+      const quota = await readIpQuota(request, env, origin);
+      if (quota.used >= quota.limit) {
+        return Response.json(
+          {
+            error: "AI20_DAILY_LIMIT",
+            date: quota.date,
+            limit: quota.limit,
+            used: quota.used,
+            remaining: 0,
+          },
+          {
+            status: 429,
+            headers: {
+              "cache-control": "no-store",
+              "x-ai20-limit": String(quota.limit),
+              "x-ai20-remaining": "0",
+            },
+          },
+        );
+      }
+
       const upstreamHeaders = new Headers();
       const contentType = request.headers.get("content-type");
       if (contentType) upstreamHeaders.set("content-type", contentType);
@@ -86,9 +208,19 @@ export default {
         headers: upstreamHeaders,
         body: request.body,
       });
+
+      let remaining = quota.remaining;
+      if (upstreamRes.ok) {
+        const nextUsed = quota.used + 1;
+        await writeIpQuota(quota.cacheUrl, nextUsed);
+        remaining = Math.max(0, quota.limit - nextUsed);
+      }
+
       const responseHeaders = new Headers();
       responseHeaders.set("content-type", upstreamRes.headers.get("content-type") || "application/octet-stream");
       responseHeaders.set("cache-control", "no-store");
+      responseHeaders.set("x-ai20-limit", String(quota.limit));
+      responseHeaders.set("x-ai20-remaining", String(remaining));
       for (const h of ["x-input-size", "x-output-size", "x-elapsed-ms"]) {
         const v = upstreamRes.headers.get(h);
         if (v) responseHeaders.set(h, v);
