@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko" data-color-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>리릭 뮤직 웹 · 모바일·PC 무료 리릭비디오 제작기</title>
+  <meta name="description" content="설치 없이 폰과 PC 브라우저에서 MP3와 SRT로 무료 리릭비디오·쇼츠 영상을 만드세요. 파일은 외부 서버로 전송되지 않습니다.">
+  <meta property="og:title" content="리릭 뮤직 웹 · 무료 리릭비디오 제작기">
+  <meta property="og:description" content="MP3/WAV/M4A와 SRT 가사로 9:16 쇼츠·16:9 리릭비디오를 브라우저에서 바로 제작하세요.">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<main>
+  <div id="inapp-notice" class="inapp-notice" hidden>
+    카카오톡·인스타그램 내 브라우저에서는 영상 저장이 제한될 수 있습니다. 우측 메뉴에서 <strong>Chrome 또는 Safari로 열기</strong>를 눌러주세요.
+  </div>
+
+  <header>
+    <div class="brand-wrap">
+      <a class="back-hub" href="/" aria-label="AI 사진 업스케일로 돌아가기">← AI 업스케일</a>
+      <a class="brand" href="./" aria-label="리릭 뮤직 웹 홈"><span class="brand-icon">♫</span> 리릭 뮤직 <span class="web-badge">WEB</span></a>
+    </div>
+    <div class="header-actions">
+      <span class="privacy"><i></i> 기기 안에서만 처리</span>
+      <a class="header-dl" href="https://github.com/kangyou04/lyric-music/releases/download/v1.3.1/Lyric-Music-Windows-Public-v1.3.1.zip" download>PC 설치본 ↓</a>
+      <button id="color-mode" class="mode-toggle" type="button" aria-pressed="true" aria-label="테마 전환">라이트 모드</button>
+    </div>
+  </header>
+
+  <section class="intro">
+    <div>
+      <h1 class="music-heading">MY MUSIC, MY VIDEO</h1>
+      <p>폰과 PC 브라우저에서 음원과 SRT 가사로 바로 리릭비디오를 만들어보세요.</p>
+    </div>
+  </section>
+
+  <div class="studio-grid">
+    <div class="stage-column">
+      <section class="preview-wrap" aria-label="실시간 캔버스 미리보기">
+        <div class="canvas-stage" id="canvas-stage" data-aspect="portrait">
+          <canvas id="stage-canvas" width="720" height="1280" aria-label="리릭비디오 미리보기 화면"></canvas>
+          <span class="preview-label" id="preview-badge">9:16 쇼츠 · 720p</span>
+        </div>
+        <div class="player-bar">
+          <button id="play" class="play-btn" type="button" disabled aria-label="음원 재생">▶</button>
+          <button id="back5" class="skip-btn" type="button" disabled aria-label="5초 뒤로">-5s</button>
+          <div class="seek-wrap">
+            <input id="seek" type="range" min="0" max="0" step="0.1" value="0" disabled aria-label="재생 위치">
+            <div class="time-row"><span id="elapsed">00:00</span><span id="duration">00:00</span></div>
+          </div>
+          <button id="forward5" class="skip-btn" type="button" disabled aria-label="5초 앞으로">+5s</button>
+        </div>
+        <audio id="audio" preload="metadata" playsinline></audio>
+      </section>
+
+      <section class="panel-card design-bar" aria-label="디자인 선택">
+        <span class="setting-label">디자인 테마</span>
+        <div id="theme-list" class="theme-list" role="group" aria-label="영상 디자인 선택"></div>
+        <input id="background-file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
+        <div class="background-actions">
+          <button id="background-change" type="button">내 배경 이미지</button>
+          <button id="background-clear" type="button" hidden>배경 해제</button>
+          <span id="background-label">JPG · PNG · WebP</span>
+        </div>
+      </section>
+    </div>
+
+    <aside class="control-column" aria-label="영상 설정 및 제작">
+      <section class="panel-card">
+        <div class="control-grid">
+          <div>
+            <span class="setting-label">화면 비율</span>
+            <div id="aspect-toggle" class="toggle-pair" role="group" aria-label="화면 비율 선택">
+              <button type="button" class="chip-btn" data-aspect="portrait" aria-pressed="true">9:16 쇼츠</button>
+              <button type="button" class="chip-btn" data-aspect="landscape" aria-pressed="false">16:9 가로</button>
+            </div>
+          </div>
+          <div>
+            <span class="setting-label">화질</span>
+            <div id="quality-toggle" class="toggle-pair" role="group" aria-label="화질 선택">
+              <button type="button" class="chip-btn" data-quality="720" aria-pressed="true">720p 모바일</button>
+              <button type="button" class="chip-btn" data-quality="1080" aria-pressed="false">1080p PC</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="inputs" aria-label="영상 재료 선택">
+        <label class="upload audio-upload" id="drop-zone" for="audio-file">
+          <span class="upload-icon">↑</span>
+          <span class="upload-copy"><strong id="audio-label">음원 선택 (MP3 · WAV · M4A)</strong><small>기기 안에서만 처리 · 서버 전송 없음</small></span>
+          <span class="file-action">선택</span>
+          <input id="audio-file" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg">
+        </label>
+        <div class="extras">
+          <label class="upload compact" for="cover-file">
+            <span class="upload-icon">▧</span>
+            <span class="upload-copy"><strong>커버 · 선택</strong><small id="cover-label">생략 시 기본 커버</small></span>
+            <input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+          </label>
+          <label class="upload compact" for="srt-file">
+            <span class="upload-icon">≡</span>
+            <span class="upload-copy"><strong>SRT 가사</strong><small id="srt-label">가사 파일 (.srt)</small></span>
+            <input id="srt-file" type="file">
+          </label>
+        </div>
+        <label class="title-field" for="title-input">
+          <span>영상 제목</span>
+          <input id="title-input" type="text" maxlength="120" placeholder="음원 파일명 자동 입력 · 수정 가능">
+        </label>
+      </section>
+
+      <section class="panel-card action-card">
+        <div class="save-row">
+          <div>
+            <strong id="output-spec">쇼츠 세로 · 720 × 1280 · 30fps</strong>
+            <p id="format-hint">브라우저에서 실시간 인코딩 · 화면을 켜둔 상태로 대기하세요</p>
+          </div>
+          <div class="render-actions">
+            <button id="cancel" class="cancel" type="button" hidden>제작 취소</button>
+            <button id="render" class="primary" disabled type="button">영상 만들기 <span>↗</span></button>
+          </div>
+        </div>
+        <div class="status-box" id="status-box" aria-live="polite">
+          <span id="status">음원과 SRT 가사를 선택하면 영상 만들기 버튼이 켜집니다.</span>
+          <progress id="progress" max="100" value="0" hidden></progress>
+          <video id="result-video" class="result-video" controls playsinline hidden></video>
+          <div class="result-actions" id="result-actions" hidden>
+            <a id="download" class="download" href="#" download>완성된 영상 저장 ↓</a>
+            <button id="share-video" class="share-video-btn" type="button" hidden>공유 / 사진첩 저장</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card pc-banner">
+        <div>
+          <strong>긴 곡 · 초고화질 1080p 작업은 PC 설치본 추천</strong>
+          <p>Windows 설치본은 오프라인 고속 CPU 인코딩(H.264/AAC)을 지원합니다. 클릭하면 설치 파일이 바로 내려받아집니다.</p>
+        </div>
+        <a class="pc-link" href="https://github.com/kangyou04/lyric-music/releases/download/v1.3.1/Lyric-Music-Windows-Public-v1.3.1.zip" download>Windows 설치본 바로 다운로드 (v1.3.1 · ZIP) ↓</a>
+      </section>
+    </aside>
+  </div>
+
+  <section class="share-bar" aria-label="리릭 뮤직 공유하기">
+    <div class="share-copy"><strong>리릭 뮤직 공유하기</strong><span>모바일·PC 무료 리릭비디오 웹 주소 공유</span></div>
+    <div class="share-actions" id="share-actions">
+      <button type="button" class="share-btn" data-share="copy">링크 복사</button>
+      <button type="button" class="share-btn" data-share="x">X</button>
+      <button type="button" class="share-btn" data-share="threads">Threads</button>
+      <button type="button" class="share-btn" data-share="line">LINE</button>
+      <button type="button" class="share-btn" data-share="naver">네이버</button>
+      <button type="button" class="share-btn" data-share="facebook">Facebook</button>
+      <button type="button" class="share-btn" data-share="native">더 공유</button>
+    </div>
+    <span class="share-feedback" id="share-feedback" role="status" aria-live="polite"></span>
+  </section>
+
+  <footer>모든 음원·가사·이미지는 외부 서버로 전송되지 않고 현재 기기 브라우저 안에서만 처리됩니다.</footer>
+</main>
+</body>
+</html>

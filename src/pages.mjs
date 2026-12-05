@@ -167,6 +167,7 @@ ${head}
         <a href="#studio">${escapeHtml(t.navStudio)}</a>
         <a href="#engines">${escapeHtml(t.navEngines)}</a>
         <a href="#guide">${escapeHtml(t.navGuide)}</a>
+        <a href="/lyric-music/">${lang === "ko" ? "리릭 뮤직" : "Lyric Music"}</a>
       </nav>
       <div class="topbar-actions">
         <div class="runtime-pill" id="runtime-pill" aria-live="polite">
@@ -671,7 +672,7 @@ export function renderRobotsTxt(origin) {
 }
 
 export function renderSitemapXml(origin) {
-  const urls = ["/", "/en", "/ja", "/zh", "/privacy", "/licenses"];
+  const urls = ["/", "/en", "/ja", "/zh", "/lyric-music/", "/privacy", "/licenses"];
   const items = urls
     .map((path) => `  <url><loc>${escapeHtml(`${origin}${path}`)}</loc></url>`)
     .join("\n");
