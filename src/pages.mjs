@@ -259,7 +259,10 @@ ${head}
             </div>
 
             <div class="stage-toolbar" id="stage-toolbar">
-              <div class="stage-specs num" id="stage-specs">${escapeHtml(t.demoSpecs)}</div>
+              <div class="stage-meta">
+                <div class="stage-specs num" id="stage-specs">${escapeHtml(t.demoSpecs)}</div>
+                <div class="stage-zoom-hint">${escapeHtml(t.zoomHint)}</div>
+              </div>
               <div class="stage-buttons">
                 <div class="zoom-group" role="group" aria-label="${escapeHtml(t.zoomResetAria)}">
                   <button type="button" class="tool-btn tool-btn--icon" id="zoom-out-btn" aria-label="${escapeHtml(t.zoomOutAria)}" disabled>−</button>
