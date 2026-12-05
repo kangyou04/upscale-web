@@ -1,30 +1,30 @@
+/* Warm Alabaster + Ink Black + Acid Lime Studio System (inspired by Skillry + Krea Pro Canvas)
+ * Includes full Light (default) & Dark ([data-theme="dark"]) studio polarities. */
 :root {
   color-scheme: light;
 
-  /* DESIGN.md Spacing scale (8px base) */
+  /* Spacing scale */
   --space-3xs: 2px;
   --space-2xs: 4px;
   --space-xs: 8px;
   --space-sm: 12px;
   --space-md: 16px;
   --space-lg: 24px;
-  --space-xl: 32px;
-  --space-2xl: 48px;
-  --space-section: 64px;
-  --space-3xl: 96px;
+  --space-xl: 36px;
+  --space-2xl: 56px;
+  --space-3xl: 88px;
 
-  /* DESIGN.md Typography scale */
-  --text-micro: 0.6875rem;   /* 11px */
-  --text-xs: 0.8125rem;      /* 13px meta */
-  --text-sm: 0.875rem;       /* 14px link-sm / button */
-  --text-md: 1rem;           /* 16px body */
-  --text-lg: 1.25rem;        /* 20px subtitle */
-  --text-xl: 1.5rem;         /* 24px heading-sm */
-  --text-2xl: 2.25rem;       /* 36px heading-md */
-  --text-display: clamp(2.25rem, 3.2vw + 0.75rem, 3rem);   /* 48px display */
-  --text-section: clamp(1.75rem, 2vw + 0.75rem, 2.25rem);  /* 36px heading-md */
-  --text-title: 1.5rem;
-  --text-lead: clamp(1rem, 0.6vw + 0.85rem, 1.25rem);
+  /* Typography scale */
+  --text-xs: 0.78rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.15rem;
+  --text-xl: 1.4rem;
+  --text-2xl: 2rem;
+  --text-display: clamp(2rem, 3vw + 0.65rem, 3.1rem);
+  --text-section: clamp(1.65rem, 2vw + 0.6rem, 2.35rem);
+  --text-title: clamp(1.125rem, 0.75vw + 0.85rem, 1.35rem);
+  --text-lead: clamp(0.95rem, 0.35vw + 0.86rem, 1.08rem);
 
   /* Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -33,60 +33,90 @@
   --dur-short: 240ms;
   --dur-long: 420ms;
 
-  /* DESIGN.md Color Palette (Runwai Monochrome Editorial + Photographic Scrim) */
-  --color-primary: #000000;
+  /* Light Mode (Default): Skillry Warm Alabaster + Crisp White Bento + Ink Black + Acid Lime */
+  --color-paper: #f6f5f0;
+  --color-paper-2: #ffffff;
+  --color-paper-3: #efede6;
+  --color-topbar: rgba(246, 245, 240, 0.86);
+  --color-stage-well: #141518;
+  --color-rim: #e6e4dd;
+  --color-rim-strong: #d7d4cb;
+  --color-ink: #111111;
+  --color-ink-2: #4b4a45;
+  --color-muted: #78766e;
+
+  /* Signature Actions & Acid Lime Highlight */
+  --color-primary: #111111;
+  --color-primary-hover: #27272a;
   --color-on-primary: #ffffff;
-  --color-ink: #030303;
-  --color-ink-soft: #1a1a1a;
-  --color-graphite: #404040;
-  --color-slate: #676f7b;
-  --color-slate-soft: #727a85;
-  --color-mute: #6b7280;
-  --color-stone: #939393;
-  --color-ash: #999999;
-  --color-hairline: #e7eaf0;
-  --color-hairline-soft: #c9ccd1;
-  --color-surface-cool: #d0d4d4;
-  --color-canvas: #ffffff;
-  --color-canvas-warm: #fefefe;
-  --color-scrim: #1a1a1a;
-  --color-footer: #030303;
+  --color-lime: #e2f855;
+  --color-lime-hover: #d6ef42;
+  --color-lime-ink: #111111;
+  --color-focus: #111111;
 
-  /* Semantic aliases mapped strictly to DESIGN.md tokens */
-  --color-paper: var(--color-canvas);
-  --color-paper-2: var(--color-canvas-warm);
-  --color-paper-3: var(--color-hairline);
-  --color-stage-well: var(--color-scrim);
-  --color-rim: var(--color-hairline);
-  --color-rim-strong: var(--color-hairline-soft);
-  --color-ink-2: var(--color-graphite);
-  --color-muted: var(--color-slate);
-  --color-accent: var(--color-primary);
-  --color-accent-ink: var(--color-on-primary);
-  --color-focus: var(--color-ink);
-  --color-scrim-veil: rgba(26, 26, 26, 0.72);
-  --color-checker-a: #242424;
-  --color-checker-b: #2e2e2e;
+  /* Skillry Pastel Icon Tiles */
+  --tile-sage-bg: #d9ebd8;
+  --tile-sage-ink: #1f4d2e;
+  --tile-sand-bg: #efe0cb;
+  --tile-sand-ink: #5a3c1a;
 
-  /* Single Editorial Sans Family (DESIGN.md: abcNormal / Inter substitute + Pretendard KR) */
-  --font-display: "abcNormal", "Inter", "Pretendard Variable", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-body: "abcNormal", "Inter", "Pretendard Variable", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "abcNormal", "Inter", "Pretendard Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Stage & Cutout */
+  --color-scrim: rgba(17, 17, 17, 0.72);
+  --color-checker-a: #1e1f23;
+  --color-checker-b: #2a2c31;
+  --color-dot-matrix: rgba(255, 255, 255, 0.06);
+  --color-footer: #141414;
+  --color-footer-ink: #f6f5f0;
+  --color-footer-muted: #9a9890;
 
-  /* DESIGN.md Geometry & Radii */
-  --container: 1280px;
-  --gutter: clamp(16px, 4vw, 48px);
-  --radius-none: 0px;
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 16px;
-  --radius-pill: 9999px;
-  --tracking-display: -0.029em; /* ~-1.4px at 48px for Inter substitute */
-  --display-weight: 400;
+  /* Soft Tactile Shadows */
+  --shadow-card: 0 2px 10px rgba(17, 17, 17, 0.04);
+  --shadow-dock: 0 18px 44px -18px rgba(17, 17, 17, 0.14), 0 2px 8px rgba(17, 17, 17, 0.04);
+  --shadow-stage: 0 22px 54px -24px rgba(17, 17, 17, 0.28);
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", "Pretendard Variable", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-body: "Pretendard Variable", "Plus Jakarta Sans", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Geometry */
+  --container: 1260px;
+  --gutter: clamp(16px, 3vw, 36px);
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+  --tracking-display: -0.036em;
 
   /* Z-index */
   --z-base: 1;
   --z-raised: 10;
   --z-sticky-nav: 300;
+}
+
+/* Dark Studio Mode ([data-theme="dark"]): Obsidian + Acid Lime */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #111215;
+  --color-paper-2: #181a1f;
+  --color-paper-3: #22252c;
+  --color-topbar: rgba(17, 18, 21, 0.86);
+  --color-stage-well: #0c0d10;
+  --color-rim: rgba(255, 255, 255, 0.09);
+  --color-rim-strong: rgba(255, 255, 255, 0.16);
+  --color-ink: #f5f5f2;
+  --color-ink-2: #b8b8b2;
+  --color-muted: #84847e;
+  --color-primary: #e2f855;
+  --color-primary-hover: #ecff70;
+  --color-on-primary: #111111;
+  --color-focus: #e2f855;
+  --tile-sage-bg: rgba(226, 248, 85, 0.14);
+  --tile-sage-ink: #e2f855;
+  --tile-sand-bg: rgba(255, 255, 255, 0.08);
+  --tile-sand-ink: #f5f5f2;
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.28);
+  --shadow-dock: 0 24px 56px -18px rgba(0, 0, 0, 0.65);
+  --shadow-stage: 0 28px 64px -24px rgba(0, 0, 0, 0.72);
 }

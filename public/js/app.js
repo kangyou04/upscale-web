@@ -10,9 +10,22 @@ if (!configEl) {
 const CONFIG = JSON.parse(configEl.textContent);
 const T = CONFIG.copy;
 const LANG_STORAGE_KEY = "ai-photo-upscale.lang";
+const THEME_STORAGE_KEY = "ai-photo-upscale.theme";
+
+(function restoreTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "dark" || saved === "light") {
+      document.documentElement.dataset.theme = saved;
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+})();
 
 const el = {
   langSelect: document.getElementById("lang-select"),
+  themeToggleBtn: document.getElementById("theme-toggle-btn"),
   navUploadBtn: document.getElementById("nav-upload-btn"),
   runtimePill: document.getElementById("runtime-pill"),
   runtimeState: document.getElementById("runtime-state"),
@@ -582,6 +595,16 @@ function moveLoupePointer(event, overview, idx) {
 }
 
 // Event bindings
+el.themeToggleBtn?.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch {
+    // Ignore storage errors.
+  }
+});
+
 el.langSelect.addEventListener("change", () => {
   const targetLang = el.langSelect.value;
   try {
@@ -645,6 +668,22 @@ el.dropzone.addEventListener("dragleave", () => {
 el.dropzone.addEventListener("drop", (event) => {
   event.preventDefault();
   el.dropzone.classList.remove("is-dragover");
+  const file = event.dataTransfer?.files?.[0];
+  if (file) loadImageFile(file);
+});
+
+el.stageFrame.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  el.stageFrame.classList.add("is-dragover");
+});
+
+el.stageFrame.addEventListener("dragleave", () => {
+  el.stageFrame.classList.remove("is-dragover");
+});
+
+el.stageFrame.addEventListener("drop", (event) => {
+  event.preventDefault();
+  el.stageFrame.classList.remove("is-dragover");
   const file = event.dataTransfer?.files?.[0];
   if (file) loadImageFile(file);
 });

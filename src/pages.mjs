@@ -92,7 +92,7 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/app.css">
   <script type="application/ld+json">${jsonLd}</script>
   ${cfBeaconTag}
@@ -169,16 +169,30 @@ ${head}
       </nav>
       <div class="topbar-actions">
         <div class="runtime-pill" id="runtime-pill" aria-live="polite">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
-            <rect x="9" y="9" width="6" height="6"></rect>
-          </svg>
+          <span class="runtime-dot" aria-hidden="true"></span>
           <span id="runtime-state">${escapeHtml(t.statusChecking)}</span>
         </div>
+        <button type="button" class="icon-pill-btn" id="theme-toggle-btn" aria-label="Theme">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
         <label class="lang-switch">
           <span class="visually-hidden">${escapeHtml(t.langLabel)}</span>
           <select id="lang-select" aria-label="${escapeHtml(t.langLabel)}">${langOptions}</select>
         </label>
+        <button type="button" class="btn btn--topbar" id="nav-upload-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span>${escapeHtml(t.navAction)}</span>
+        </button>
       </div>
     </div>
   </header>
@@ -188,103 +202,16 @@ ${head}
       <div class="container">
         <div class="hero-top">
           <div class="hero-copy">
+            <div class="hero-badges">
+              <span class="lime-pill">${escapeHtml(t.engineWebGpuBadge)}</span>
+              <span class="soft-pill">${escapeHtml(t.modeUpscale)} · ${escapeHtml(t.modeRemoveBg)}</span>
+            </div>
             <h1>${escapeHtml(t.heroTitle)}</h1>
             <p class="lead">${escapeHtml(t.heroLead)}</p>
-          </div>
-          <div class="hero-quick-actions">
-            <button type="button" class="btn btn--secondary" id="nav-upload-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-              </svg>
-              <span>${escapeHtml(t.navAction)}</span>
-            </button>
           </div>
         </div>
 
         <div class="workbench" id="workbench">
-          <aside class="control-board" aria-label="${escapeHtml(t.navStudio)}">
-            <div class="control-sections">
-              <div class="control-group">
-                <div class="field-label">${escapeHtml(t.modeSectionLabel)}</div>
-                <div class="mode-track" role="radiogroup" aria-label="${escapeHtml(t.modeSectionLabel)}">
-                  <button type="button" class="mode-pill is-selected" data-mode="upscale" role="radio" aria-checked="true">${escapeHtml(t.modeUpscale)}</button>
-                  <button type="button" class="mode-pill" data-mode="remove-bg" role="radio" aria-checked="false">${escapeHtml(t.modeRemoveBg)}</button>
-                </div>
-              </div>
-
-              <div class="control-group">
-                <div class="field-label">${escapeHtml(t.engineSectionLabel)}</div>
-                <div class="engine-segmented" role="radiogroup" aria-label="${escapeHtml(t.engineSectionLabel)}">
-                  <button type="button" class="choice-cell is-selected" data-engine="webgpu" role="radio" aria-checked="true">
-                    <span class="choice-text">
-                      <span class="choice-title">${escapeHtml(t.engineWebGpuName)}</span>
-                      <span class="choice-note" id="engine-webgpu-note">${escapeHtml(t.engineWebGpuNote)}</span>
-                    </span>
-                    <span class="choice-badge">${escapeHtml(t.engineWebGpuBadge)}</span>
-                  </button>
-                  <button type="button" class="choice-cell" data-engine="kandinsky" role="radio" aria-checked="false">
-                    <span class="choice-text">
-                      <span class="choice-title">${escapeHtml(t.engineKandinskyName)}</span>
-                      <span class="choice-note" id="engine-kandinsky-note">${escapeHtml(t.engineKandinskyNote)}</span>
-                    </span>
-                    <span class="choice-badge" id="engine-kandinsky-badge">${escapeHtml(t.engineKandinskyBadge)}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="control-group" id="scale-group">
-                <div class="field-label">${escapeHtml(t.scaleSectionLabel)}</div>
-                <div class="scale-track" role="radiogroup" aria-label="${escapeHtml(t.scaleSectionLabel)}">
-                  <button type="button" class="scale-pill" data-scale="1" role="radio" aria-checked="false" disabled>${escapeHtml(t.scale1)}</button>
-                  <button type="button" class="scale-pill" data-scale="2" role="radio" aria-checked="false">${escapeHtml(t.scale2)}</button>
-                  <button type="button" class="scale-pill is-selected" data-scale="4" role="radio" aria-checked="true">${escapeHtml(t.scale4)}</button>
-                </div>
-              </div>
-
-              <div class="control-group" id="creativity-group" hidden>
-                <div class="field-head">
-                  <label class="field-label" for="creativity-input">${escapeHtml(t.creativityLabel)}</label>
-                  <output class="num field-value" id="creativity-output">4</output>
-                </div>
-                <input id="creativity-input" class="range-input" type="range" min="0" max="8" step="1" value="4">
-                <div class="field-hint">${escapeHtml(t.creativityHint)}</div>
-              </div>
-
-              <div class="control-group">
-                <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-                <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="${escapeHtml(t.dropTitle)}">
-                  <span class="drop-icon-wrap" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="17 8 12 3 7 8"></polyline>
-                      <line x1="12" y1="3" x2="12" y2="15"></line>
-                    </svg>
-                  </span>
-                  <span class="drop-title">${escapeHtml(t.dropTitle)}</span>
-                  <span class="drop-hint">${escapeHtml(t.dropHint)}</span>
-                </div>
-                <div class="upload-actions">
-                  <button type="button" class="btn btn--secondary" id="pick-file-btn">${escapeHtml(t.pickFileBtn)}</button>
-                  <button type="button" class="btn btn--ghost" id="sample-btn">${escapeHtml(t.sampleBtn)}</button>
-                </div>
-              </div>
-
-              <div id="notice-box" class="notice-box" role="status" aria-live="polite" hidden></div>
-            </div>
-
-            <div class="action-bar">
-              <button type="button" class="btn btn--primary" id="run-btn">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="m12 3 1.9 5.8L20 10.7l-5.2 2.4L12 19l-2.8-5.9L4 10.7l6.1-1.9L12 3Z"></path>
-                </svg>
-                <span id="run-btn-label">${escapeHtml(t.runBtn)}</span>
-              </button>
-              <button type="button" class="btn btn--secondary" id="cancel-btn" hidden>${escapeHtml(t.cancelBtn)}</button>
-            </div>
-          </aside>
-
           <section class="stage-panel" id="stage-panel" aria-label="${escapeHtml(t.afterLabel)}">
             <div class="stage-frame" id="stage-frame">
               <div class="stage-single" id="stage-single" hidden>
@@ -373,6 +300,89 @@ ${head}
               </div>
             </div>
           </section>
+
+          <aside class="control-board command-dock" aria-label="${escapeHtml(t.navStudio)}">
+            <div class="dock-primary-row">
+              <div class="dock-group dock-group--mode">
+                <div class="field-label">${escapeHtml(t.modeSectionLabel)}</div>
+                <div class="mode-track" role="radiogroup" aria-label="${escapeHtml(t.modeSectionLabel)}">
+                  <button type="button" class="mode-pill is-selected" data-mode="upscale" role="radio" aria-checked="true">${escapeHtml(t.modeUpscale)}</button>
+                  <button type="button" class="mode-pill" data-mode="remove-bg" role="radio" aria-checked="false">${escapeHtml(t.modeRemoveBg)}</button>
+                </div>
+              </div>
+
+              <div class="dock-group dock-group--engine">
+                <div class="field-label">${escapeHtml(t.engineSectionLabel)}</div>
+                <div class="engine-segmented" role="radiogroup" aria-label="${escapeHtml(t.engineSectionLabel)}">
+                  <button type="button" class="choice-cell is-selected" data-engine="webgpu" role="radio" aria-checked="true">
+                    <span class="choice-text">
+                      <span class="choice-title">${escapeHtml(t.engineWebGpuName)}</span>
+                      <span class="choice-note" id="engine-webgpu-note">${escapeHtml(t.engineWebGpuNote)}</span>
+                    </span>
+                    <span class="choice-badge choice-badge--lime">${escapeHtml(t.engineWebGpuBadge)}</span>
+                  </button>
+                  <button type="button" class="choice-cell" data-engine="kandinsky" role="radio" aria-checked="false">
+                    <span class="choice-text">
+                      <span class="choice-title">${escapeHtml(t.engineKandinskyName)}</span>
+                      <span class="choice-note" id="engine-kandinsky-note">${escapeHtml(t.engineKandinskyNote)}</span>
+                    </span>
+                    <span class="choice-badge" id="engine-kandinsky-badge">${escapeHtml(t.engineKandinskyBadge)}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="dock-group dock-group--scale" id="scale-group">
+                <div class="field-label">${escapeHtml(t.scaleSectionLabel)}</div>
+                <div class="scale-track" role="radiogroup" aria-label="${escapeHtml(t.scaleSectionLabel)}">
+                  <button type="button" class="scale-pill" data-scale="1" role="radio" aria-checked="false" disabled>${escapeHtml(t.scale1)}</button>
+                  <button type="button" class="scale-pill" data-scale="2" role="radio" aria-checked="false">${escapeHtml(t.scale2)}</button>
+                  <button type="button" class="scale-pill is-selected" data-scale="4" role="radio" aria-checked="true">${escapeHtml(t.scale4)}</button>
+                </div>
+              </div>
+
+              <div class="dock-group dock-group--cta">
+                <button type="button" class="btn btn--primary" id="run-btn">
+                  <svg class="btn-spark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m12 3 1.9 5.8L20 10.7l-5.2 2.4L12 19l-2.8-5.9L4 10.7l6.1-1.9L12 3Z"></path>
+                  </svg>
+                  <span id="run-btn-label">${escapeHtml(t.runBtn)}</span>
+                </button>
+                <button type="button" class="btn btn--secondary" id="cancel-btn" hidden>${escapeHtml(t.cancelBtn)}</button>
+              </div>
+            </div>
+
+            <div class="dock-secondary-row">
+              <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+              <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="${escapeHtml(t.dropTitle)}">
+                <span class="drop-icon-wrap" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                </span>
+                <span class="drop-copy">
+                  <span class="drop-title">${escapeHtml(t.dropTitle)}</span>
+                  <span class="drop-hint">${escapeHtml(t.dropHint)}</span>
+                </span>
+              </div>
+              <div class="upload-actions">
+                <button type="button" class="btn btn--secondary" id="pick-file-btn">${escapeHtml(t.pickFileBtn)}</button>
+                <button type="button" class="btn btn--ghost" id="sample-btn">${escapeHtml(t.sampleBtn)}</button>
+              </div>
+            </div>
+
+            <div class="dock-creativity-row" id="creativity-group" hidden>
+              <div class="field-head">
+                <label class="field-label" for="creativity-input">${escapeHtml(t.creativityLabel)}</label>
+                <span class="field-hint">${escapeHtml(t.creativityHint)}</span>
+                <output class="num field-value" id="creativity-output">4</output>
+              </div>
+              <input id="creativity-input" class="range-input" type="range" min="0" max="8" step="1" value="4">
+            </div>
+
+            <div id="notice-box" class="notice-box" role="status" aria-live="polite" hidden></div>
+          </aside>
         </div>
 
         <section class="loupe-panel" id="loupe-panel" hidden>
@@ -421,8 +431,16 @@ ${head}
         <div class="engine-bento">
           <article class="engine-card engine-card--featured">
             <div class="engine-card-top">
-              <h3>${escapeHtml(t.rowWebGpuEngine)}</h3>
-              <span class="engine-tag">${escapeHtml(t.engineWebGpuBadge)}</span>
+              <div class="engine-title-wrap">
+                <span class="bento-icon bento-icon--sage" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+                    <rect x="9" y="9" width="6" height="6"></rect>
+                  </svg>
+                </span>
+                <h3>${escapeHtml(t.rowWebGpuEngine)}</h3>
+              </div>
+              <span class="engine-tag engine-tag--lime">${escapeHtml(t.engineWebGpuBadge)}</span>
             </div>
             <p>${escapeHtml(t.rowWebGpuDesc)}</p>
             <dl class="engine-specs-list">
@@ -435,7 +453,14 @@ ${head}
 
           <article class="engine-card">
             <div class="engine-card-top">
-              <h3>${escapeHtml(t.rowKandinskyEngine)}</h3>
+              <div class="engine-title-wrap">
+                <span class="bento-icon bento-icon--sand" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m12 3 1.9 5.8L20 10.7l-5.2 2.4L12 19l-2.8-5.9L4 10.7l6.1-1.9L12 3Z"></path>
+                  </svg>
+                </span>
+                <h3>${escapeHtml(t.rowKandinskyEngine)}</h3>
+              </div>
               <span class="engine-tag">${escapeHtml(t.engineKandinskyBadge)}</span>
             </div>
             <p>${escapeHtml(t.rowKandinskyDesc)}</p>
