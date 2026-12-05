@@ -11,6 +11,48 @@ const CONFIG = JSON.parse(configEl.textContent);
 const T = CONFIG.copy;
 const LANG_STORAGE_KEY = "ai-photo-upscale.lang";
 const THEME_STORAGE_KEY = "ai-photo-upscale.theme";
+const AI20_QUOTA_KEY = "ai-photo-upscale.ai20-quota";
+const AI20_DAILY_LIMIT = 2;
+
+function getTodayKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getAi20UsedToday() {
+  try {
+    const raw = localStorage.getItem(AI20_QUOTA_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    if (parsed?.date !== getTodayKey()) return 0;
+    return Math.max(0, Number(parsed.used) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function incrementAi20UsedToday() {
+  const next = getAi20UsedToday() + 1;
+  try {
+    localStorage.setItem(AI20_QUOTA_KEY, JSON.stringify({ date: getTodayKey(), used: next }));
+  } catch {
+    // Ignore storage errors.
+  }
+  return next;
+}
+
+function getAi20Remaining() {
+  return Math.max(0, AI20_DAILY_LIMIT - getAi20UsedToday());
+}
+
+function formatAi20Message(template, left) {
+  return String(template || "")
+    .replaceAll("{limit}", String(AI20_DAILY_LIMIT))
+    .replaceAll("{left}", String(left));
+}
 
 (function restoreTheme() {
   try {
@@ -238,7 +280,7 @@ function updateExpectedSpecs() {
   el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} → ${T.metaOutput} ${outW}×${outH} px (×${state.scale})`;
   if (fitted.resized) {
     showNotice(T.warnResized, false);
-  } else if (!el.noticeBox.classList.contains("is-error")) {
+  } else if (state.engine !== "kandinsky" && !el.noticeBox.classList.contains("is-error")) {
     showNotice("");
   }
 }
@@ -290,6 +332,16 @@ function syncEngineControls() {
     btn.classList.toggle("is-selected", active);
     btn.setAttribute("aria-checked", String(active));
   });
+
+  if (isKandinsky) {
+    const left = getAi20Remaining();
+    showNotice(
+      formatAi20Message(left > 0 ? T.ai20BetaNotice : T.ai20BetaExhausted, left),
+      left <= 0,
+    );
+  } else {
+    showNotice("");
+  }
 
   updateExpectedSpecs();
 }
@@ -400,6 +452,10 @@ async function runUpscale() {
     return;
   }
   const isBg = state.mode === "remove-bg";
+  if (state.engine === "kandinsky" && getAi20Remaining() <= 0) {
+    showNotice(formatAi20Message(T.ai20BetaExhausted, 0), true);
+    return;
+  }
   if (!isBg && state.engine === "webgpu" && state.scale === 1) {
     showNotice(T.errWebGpuScale1, true);
     return;
@@ -497,6 +553,10 @@ async function runUpscale() {
     const outW = outBmp.width;
     const outH = outBmp.height;
     outBmp.close?.();
+
+    if (state.engine === "kandinsky") {
+      incrementAi20UsedToday();
+    }
 
     const sec = (outcome.elapsedMs / 1000).toFixed(1);
     el.stageSpecs.textContent = isBg

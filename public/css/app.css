@@ -378,7 +378,8 @@ html[data-theme="dark"] .btn--primary .btn-spark {
   line-height: 1.08;
   letter-spacing: var(--tracking-display);
   color: var(--color-ink);
-  margin-bottom: 6px;
+  max-width: 100%;
+  margin: 0 auto 6px;
 }
 
 .hero-copy .lead {
@@ -1163,7 +1164,7 @@ html[data-theme="dark"] .notice-box.is-error {
 
 .section-head {
   text-align: center;
-  max-width: 640px;
+  max-width: 680px;
   margin: 0 auto var(--space-xl);
 }
 
@@ -1172,12 +1173,15 @@ html[data-theme="dark"] .notice-box.is-error {
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
-  margin-bottom: var(--space-xs);
+  max-width: 100%;
+  margin: 0 auto var(--space-xs);
 }
 
 .section-head .lead {
   color: var(--color-ink-2);
   font-size: var(--text-md);
+  max-width: 100%;
+  margin: 0 auto;
 }
 
 .engine-bento {
@@ -1314,12 +1318,15 @@ html[data-theme="dark"] .notice-box.is-error {
   font-size: var(--text-section);
   font-weight: 800;
   letter-spacing: -0.03em;
-  margin-bottom: var(--space-xs);
+  max-width: 100%;
+  margin: 0 auto var(--space-xs);
 }
 
 .guide-intro p {
   font-size: var(--text-md);
   color: var(--color-ink-2);
+  max-width: 100%;
+  margin: 0 auto;
 }
 
 .faq-list {
@@ -1379,6 +1386,7 @@ html[data-theme="dark"] .notice-box.is-error {
   font-size: var(--text-sm);
   color: var(--color-ink-2);
   line-height: 1.7;
+  max-width: 100%;
 }
 
 /* Legal pages */
@@ -1430,7 +1438,7 @@ html[data-theme="dark"] .notice-box.is-error {
 .footer-inner {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-lg);
 }

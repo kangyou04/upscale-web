@@ -111,7 +111,7 @@ export const COPY = {
     rowKandinskyDesc:
       "원격 GPU에서 흐린 질감과 디테일을 정교하게 재구성하며, 원본 크기를 유지하는 ×1 보정과 창의성 조절을 지원합니다",
     rowKandinskyWhere: "원격 GPU 서버",
-    rowKandinskyCost: "무료 일일 GPU 한도",
+    rowKandinskyCost: "베타 무료 2회/일 (추후 변경 예정)",
     rowKandinskyScales: "×1, ×2, ×4",
     rowKandinskyBest: "인물 디테일, 저해상도 복원, ×1 화질 개선",
     guideHeading: "자주 묻는 질문",
@@ -136,6 +136,8 @@ export const COPY = {
       "원격 AI 2.0 무료 GPU 한도가 소진되었거나 대기열이 혼잡하므로 무제한 무료인 브라우저 WebGPU 모드로 바로 실행해 보세요",
     errBgServerLimit:
       "원격 AI 2.0 서버가 혼잡하므로 무료 무제한인 브라우저 배경 제거 모드로 바로 실행해 보세요",
+    ai20BetaNotice: "AI 2.0은 현재 베타 운영 중으로 하루 무료 {limit}회까지 체험할 수 있습니다 (남은 횟수 {left}회 · 추후 변경 예정)",
+    ai20BetaExhausted: "오늘 AI 2.0 베타 무료 체험({limit}회)을 모두 사용했습니다 · 추후 이용 정책이 변경될 예정이며 무료 무제한 브라우저 모드는 바로 이용 가능합니다",
     errAborted: "작업을 중단했습니다",
     warnResized: "긴 변을 안전 크기로 맞춘 뒤 업스케일을 진행합니다",
     metaInput: "입력",
@@ -230,7 +232,7 @@ export const COPY = {
     rowKandinskyDesc:
       "High-detail restoration running on remote GPU hardware with ×1 same-size enhancement and adjustable creativity levels",
     rowKandinskyWhere: "Remote GPU server",
-    rowKandinskyCost: "Free daily GPU quota",
+    rowKandinskyCost: "Beta 2 free/day (subject to change)",
     rowKandinskyScales: "×1, ×2, ×4",
     rowKandinskyBest: "Portraits, heavy compression recovery, ×1 enhance",
     guideHeading: "Frequently asked questions",
@@ -255,6 +257,8 @@ export const COPY = {
       "Remote AI 2.0 free GPU quota is exhausted or busy — switch to Browser WebGPU for unlimited free upscaling",
     errBgServerLimit:
       "Remote AI 2.0 server is busy — switch to Browser mode for unlimited free background removal",
+    ai20BetaNotice: "AI 2.0 is currently in beta with up to {limit} free runs per day ({left} left · subject to change)",
+    ai20BetaExhausted: "All {limit} free AI 2.0 beta runs for today have been used · Policy may change later, and unlimited free Browser mode is ready anytime",
     errAborted: "Task cancelled",
     warnResized: "Input will be fitted to a safe size before processing",
     metaInput: "Input",
@@ -349,7 +353,7 @@ export const COPY = {
     rowKandinskyDesc:
       "リモートGPUで細部の質感を精細に再構成し、原寸補正（×1）と創造性スライダーに対応しています",
     rowKandinskyWhere: "リモートGPUサーバー",
-    rowKandinskyCost: "無料日次GPU枠",
+    rowKandinskyCost: "ベータ無料 2回/日（今後変更予定）",
     rowKandinskyScales: "×1, ×2, ×4",
     rowKandinskyBest: "人物ディテール復元、低解像度再構成、×1補正",
     guideHeading: "よくある質問",
@@ -374,6 +378,8 @@ export const COPY = {
       "AI 2.0の無料GPU枠上限または混雑中のため、無制限・無料のブラウザWebGPUモードをお試しください",
     errBgServerLimit:
       "AI 2.0サーバーが混雑中のため、無制限・無料のブラウザ背景透過モードをお試しください",
+    ai20BetaNotice: "AI 2.0は現在ベータ版のため1日{limit}回まで無料体験できます（残り{left}回 · 今後変更予定）",
+    ai20BetaExhausted: "本日のAI 2.0ベータ無料体験（{limit}回）を使い切りました · 今後のポリシーは変更予定で、無料・無制限のブラウザモードはすぐ利用できます",
     errAborted: "処理を中断しました",
     warnResized: "安全サイズに調整してから拡大します",
     metaInput: "入力",
@@ -468,7 +474,7 @@ export const COPY = {
     rowKandinskyDesc:
       "在远程 GPU 上精细修复纹理与细节，支持 ×1 原尺寸画质增强和创意强度调节",
     rowKandinskyWhere: "远程 GPU 服务器",
-    rowKandinskyCost: "每日免费 GPU 额度",
+    rowKandinskyCost: "测试版每日免费 2 次（后续可能调整）",
     rowKandinskyScales: "×1, ×2, ×4",
     rowKandinskyBest: "人像细节恢复、低清重构、×1 画质增强",
     guideHeading: "常见问题",
@@ -491,6 +497,8 @@ export const COPY = {
     errWebGpuScale1: "×1 原尺寸画质增强仅支持 AI 2.0 模式",
     errKandinskyLimit: "远程 AI 2.0 免费额度已用完或排队繁忙，请直接切换至免费无限的浏览器 WebGPU 模式",
     errBgServerLimit: "远程 AI 2.0 服务器繁忙，请切换至免费无限的本地抠图模式",
+    ai20BetaNotice: "AI 2.0 目前处于测试版阶段，每日可免费体验 {limit} 次（剩余 {left} 次 · 后续策略可能调整）",
+    ai20BetaExhausted: "今日 AI 2.0 测试版免费体验（{limit} 次）已用完 · 后续策略可能调整，免费无限的浏览器模式可随时使用",
     errAborted: "已取消任务",
     warnResized: "处理前会自动缩放至安全分辨率再进行放大",
     metaInput: "输入",
