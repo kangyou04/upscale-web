@@ -1,3 +1,5 @@
+import { I18N, detectLang } from './i18n.js';
+
 const THEMES = [
   { id: 'midnight', name: '미드나이트 LP', bg1: '#120e1c', bg2: '#090710', glow1: '#3a2648', glow2: '#1f2347', ink: '#fbf9ff', muted: '#b7adc6', accent: '#f5b5d8', artwork: 'vinyl' },
   { id: 'cream', name: '크림 페이퍼', bg1: '#f5efe2', bg2: '#e6dcc9', glow1: '#fcf9f2', glow2: '#e9decb', ink: '#1e1b16', muted: '#766d60', accent: '#b85735', artwork: 'paper' },
@@ -13,6 +15,7 @@ const audio = $('audio');
 const titleInput = $('title-input');
 
 const state = {
+  lang: detectLang(),
   theme: THEMES[0],
   aspect: 'portrait',
   quality: 720,
@@ -21,7 +24,7 @@ const state = {
   coverImg: null,
   bgImg: null,
   cues: [],
-  title: '당신의 음악이 시작될 자리',
+  title: '',
   recording: false,
   recorder: null,
   downloadUrl: null,
@@ -29,6 +32,7 @@ const state = {
   resultName: '',
   cancelRequested: false
 };
+const t = () => I18N[state.lang] || I18N.ko;
 
 // In-app browser warning (KakaoTalk, Instagram, Naver App)
 if (/KAKAOTALK|Instagram|NAVER|FBAN|FBAV|Line\//i.test(navigator.userAgent)) {
@@ -41,7 +45,7 @@ function applyColorMode(mode, persist = false) {
   const dark = mode === 'dark';
   document.documentElement.dataset.colorMode = dark ? 'dark' : 'light';
   colorBtn.setAttribute('aria-pressed', String(dark));
-  colorBtn.textContent = dark ? '라이트 모드' : '다크 모드';
+  colorBtn.textContent = dark ? t().modeLight : t().modeDark;
   if (persist) { try { localStorage.setItem('lyric-music-web-mode', dark ? 'dark' : 'light'); } catch {} }
 }
 {
@@ -49,6 +53,46 @@ function applyColorMode(mode, persist = false) {
   try { saved = localStorage.getItem('lyric-music-web-mode'); } catch {}
   applyColorMode(saved === 'light' ? 'light' : 'dark');
   colorBtn.addEventListener('click', () => applyColorMode(document.documentElement.dataset.colorMode === 'dark' ? 'light' : 'dark', true));
+}
+
+// Language selector (KO / EN / JA / ZH)
+const langSelect = $('lang-select');
+function applyLang(lang, persist = false) {
+  state.lang = I18N[lang] ? lang : 'ko';
+  const dict = t();
+  document.documentElement.lang = dict.htmlLang;
+  document.title = dict.pageTitle;
+  if (langSelect) langSelect.value = state.lang;
+  if (persist) { try { localStorage.setItem('lyric-music-lang', state.lang); } catch {} }
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    if (key === 'audioTitle' && state.audioFile) return;
+    if (key === 'coverSub' && state.coverImg) return;
+    if (key === 'srtSub' && state.cues.length) return;
+    if (typeof dict[key] === 'string') el.textContent = dict[key];
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => {
+    const key = el.dataset.i18nHtml;
+    if (typeof dict[key] === 'string') el.innerHTML = dict[key];
+  });
+  titleInput.placeholder = dict.titlePlaceholder;
+  if (!state.bgImg) $('background-label').textContent = dict.bgDefault;
+  const dark = document.documentElement.dataset.colorMode === 'dark';
+  colorBtn.textContent = dark ? dict.modeLight : dict.modeDark;
+  document.querySelectorAll('.theme-card').forEach(card => {
+    const nameEl = card.querySelector('.theme-name');
+    if (nameEl && dict.themes[card.dataset.theme]) nameEl.textContent = dict.themes[card.dataset.theme];
+  });
+  if (!state.recording && $('result-actions').hidden) {
+    if (state.audioFile && state.cues.length) setStatus(dict.statusReady);
+    else if (state.audioFile) setStatus(dict.statusNeedSrt);
+    else if (state.cues.length) setStatus(dict.statusNeedAudio);
+    else setStatus(dict.statusIdle);
+  }
+  updateDimensions();
+}
+if (langSelect) {
+  langSelect.addEventListener('change', () => applyLang(langSelect.value, true));
 }
 
 function setStatus(text, isError = false) {
@@ -94,8 +138,8 @@ function updateDimensions() {
   canvas.width = w;
   canvas.height = h;
   $('canvas-stage').dataset.aspect = state.aspect;
-  $('preview-badge').textContent = `${isPortrait ? '9:16 쇼츠' : '16:9 가로'} · ${state.quality}p`;
-  $('output-spec').textContent = `${isPortrait ? '쇼츠 세로' : '가로 HD'} · ${w} × ${h} · 30fps`;
+  $('preview-badge').textContent = isPortrait ? t().badgePortrait(state.quality) : t().badgeLandscape(state.quality);
+  $('output-spec').textContent = isPortrait ? t().specPortrait(w, h) : t().specLandscape(w, h);
   drawFrame();
 }
 
@@ -192,7 +236,7 @@ function handleAudio(file) {
   $('result-actions').hidden = true;
   $('result-video').hidden = true;
   updateReady();
-  setStatus(state.cues.length ? '준비됐습니다. 영상 만들기 버튼을 눌러 제작하세요.' : '음원이 준비됐습니다. 이제 SRT 가사 파일을 선택해주세요.');
+  setStatus(state.cues.length ? t().statusReady : t().statusNeedSrt);
   drawFrame();
 }
 
@@ -233,11 +277,11 @@ $('srt-file').addEventListener('change', async e => {
     const buf = new Uint8Array(await file.arrayBuffer());
     const enc = buf[0] === 0xff && buf[1] === 0xfe ? 'utf-16le' : buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : 'utf-8';
     state.cues = parseSrt(new TextDecoder(enc, { fatal: true }).decode(buf));
-    $('srt-label').textContent = `${file.name} · ${state.cues.length}구간`;
+    $('srt-label').textContent = t().cuesLoaded(file.name, state.cues.length);
     $('result-actions').hidden = true;
     $('result-video').hidden = true;
     updateReady();
-    setStatus(state.audioFile ? '준비됐습니다. 영상 만들기 버튼을 눌러 제작하세요.' : '가사가 준비됐습니다. 음원 파일을 선택해주세요.');
+    setStatus(state.audioFile ? t().statusReady : t().statusNeedAudio);
     drawFrame();
   } catch (err) {
     state.cues = [];
@@ -247,7 +291,7 @@ $('srt-file').addEventListener('change', async e => {
 });
 
 titleInput.addEventListener('input', () => {
-  state.title = titleInput.value.trim() || (state.audioFile ? state.audioFile.name.replace(/\.[^.]+$/, '') : '당신의 음악이 시작될 자리');
+  state.title = titleInput.value.trim() || (state.audioFile ? state.audioFile.name.replace(/\.[^.]+$/, '') : '');
   drawFrame();
 });
 
@@ -266,7 +310,7 @@ audio.addEventListener('timeupdate', () => {
   if (state.recording && audio.duration) {
     const pct = Math.min(99, Math.round((audio.currentTime / audio.duration) * 100));
     $('progress').value = pct;
-    setStatus(`영상 녹화·인코딩 중 · ${pct}% (화면을 켜둔 채 잠시 기다려주세요)`);
+    setStatus(t().statusRecording(pct));
   }
 });
 $('seek').addEventListener('input', e => {
@@ -337,17 +381,17 @@ function wrapLines(text, maxWidth) {
 function drawFrame() {
   const W = canvas.width, H = canvas.height;
   const isPortrait = state.aspect === 'portrait';
-  const t = state.theme;
-  const ink = state.bgImg ? '#ffffff' : t.ink;
-  const muted = state.bgImg ? '#dddddd' : t.muted;
+  const th = state.theme;
+  const ink = state.bgImg ? '#ffffff' : th.ink;
+  const muted = state.bgImg ? '#dddddd' : th.muted;
   const now = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
   const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 1;
   const progress = Math.min(1, Math.max(0, now / dur));
 
   // Background
   const grad = ctx.createLinearGradient(0, 0, W, H);
-  grad.addColorStop(0, t.bg1);
-  grad.addColorStop(1, t.bg2);
+  grad.addColorStop(0, th.bg1);
+  grad.addColorStop(1, th.bg2);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
@@ -357,13 +401,13 @@ function drawFrame() {
     ctx.fillRect(0, 0, W, H);
   } else {
     const g1 = ctx.createRadialGradient(W * 0.22, H * 0.2, 0, W * 0.22, H * 0.2, Math.max(W, H) * 0.6);
-    g1.addColorStop(0, t.glow1 + 'aa');
+    g1.addColorStop(0, th.glow1 + 'aa');
     g1.addColorStop(1, 'transparent');
     ctx.fillStyle = g1;
     ctx.fillRect(0, 0, W, H);
 
     const g2 = ctx.createRadialGradient(W * 0.82, H * 0.84, 0, W * 0.82, H * 0.84, Math.max(W, H) * 0.55);
-    g2.addColorStop(0, t.glow2 + '99');
+    g2.addColorStop(0, th.glow2 + '99');
     g2.addColorStop(1, 'transparent');
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, W, H);
@@ -371,10 +415,10 @@ function drawFrame() {
 
   // Cover & Vinyl
   const artSize = isPortrait ? W * 0.42 : H * 0.46;
-  const artX = isPortrait ? (t.artwork === 'vinyl' ? W * 0.2 : (W - artSize) / 2) : W * 0.07;
+  const artX = isPortrait ? (th.artwork === 'vinyl' ? W * 0.2 : (W - artSize) / 2) : W * 0.07;
   const artY = isPortrait ? H * 0.08 : H * 0.09;
 
-  if (t.artwork === 'vinyl') {
+  if (th.artwork === 'vinyl') {
     const discR = artSize * 0.48;
     const discCx = artX + artSize * 0.92;
     const discCy = artY + artSize * 0.5;
@@ -390,7 +434,7 @@ function drawFrame() {
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(0, 0, discR * 0.36, 0, Math.PI * 2);
-    ctx.fillStyle = t.accent;
+    ctx.fillStyle = th.accent;
     ctx.fill();
     ctx.beginPath();
     ctx.arc(0, 0, discR * 0.08, 0, Math.PI * 2);
@@ -399,15 +443,15 @@ function drawFrame() {
     ctx.restore();
   }
 
-  const radius = t.artwork === 'round' ? artSize / 2 : t.artwork === 'paper' ? 4 : artSize * 0.06;
+  const radius = th.artwork === 'round' ? artSize / 2 : th.artwork === 'paper' ? 4 : artSize * 0.06;
   if (state.coverImg) {
     drawCoverImage(state.coverImg, artX, artY, artSize, artSize, radius);
   } else {
     ctx.save();
     drawRoundedRect(artX, artY, artSize, artSize, radius);
     const cg = ctx.createLinearGradient(artX, artY, artX + artSize, artY + artSize);
-    cg.addColorStop(0, t.accent + 'cc');
-    cg.addColorStop(1, t.glow1);
+    cg.addColorStop(0, th.accent + 'cc');
+    cg.addColorStop(1, th.glow1);
     ctx.fillStyle = cg;
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.28)';
@@ -430,14 +474,16 @@ function drawFrame() {
   ctx.textBaseline = 'top';
   const titleX = isPortrait ? W / 2 : artX;
   const titleY = isPortrait ? artY + artSize + H * 0.035 : artY + artSize + H * 0.045;
-  ctx.fillText(state.title.slice(0, 32), titleX, titleY, isPortrait ? W * 0.84 : W * 0.34);
+  const displayTitle = state.title || t().defaultTitle;
+  ctx.fillText(displayTitle.slice(0, 32), titleX, titleY, isPortrait ? W * 0.84 : W * 0.34);
   ctx.restore();
 
   // Lyrics
+  const demo = t().demoLyrics;
   const cues = state.cues.length ? state.cues : [
-    { start: 0, end: 1, text: '한 줄의 가사가' },
-    { start: 1, end: 2, text: '하나의 장면이 되도록' },
-    { start: 2, end: 3, text: '당신의 이야기를 담아보세요' }
+    { start: 0, end: 1, text: demo[0] },
+    { start: 1, end: 2, text: demo[1] },
+    { start: 2, end: 3, text: demo[2] }
   ];
   const activeIdx = state.cues.length ? cues.findIndex(c => now >= c.start && now <= c.end) : 1;
   const current = activeIdx !== -1 ? activeIdx : Math.max(0, cues.findLastIndex(c => c.start <= now));
@@ -459,8 +505,8 @@ function drawFrame() {
     ctx.font = `${isActive ? 700 : 400} ${fontSize}px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif`;
     ctx.fillStyle = isActive ? ink : muted;
     ctx.globalAlpha = isActive ? 1 : 0.5;
-    if (isActive && t.artwork !== 'paper') {
-      ctx.shadowColor = t.accent + '66';
+    if (isActive && th.artwork !== 'paper') {
+      ctx.shadowColor = th.accent + '66';
       ctx.shadowBlur = 18;
     } else {
       ctx.shadowBlur = 0;
@@ -488,7 +534,7 @@ function drawFrame() {
       energy = Math.max(0.1, (freqData[idx] / 255) ** 1.35);
     }
     const bh = vizH * energy;
-    ctx.fillStyle = i < 10 ? t.accent : ink + 'cc';
+    ctx.fillStyle = i < 10 ? th.accent : ink + 'cc';
     drawRoundedRect(vizX + i * slotW, vizY + vizH - bh, barW, bh, 99);
     ctx.fill();
   }
@@ -498,7 +544,7 @@ function drawFrame() {
   ctx.fillStyle = ink + '38';
   drawRoundedRect(vizX, barY, vizW, 5, 99);
   ctx.fill();
-  ctx.fillStyle = t.accent;
+  ctx.fillStyle = th.accent;
   drawRoundedRect(vizX, barY, vizW * progress, 5, 99);
   ctx.fill();
 
@@ -542,7 +588,7 @@ function createBestRecorder(stream, videoBitsPerSecond) {
 $('render').addEventListener('click', async () => {
   if (!state.audioFile || !state.cues.length || state.recording) return;
   if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') {
-    setStatus('현재 브라우저는 영상 녹화를 지원하지 않습니다. 최신 Chrome 또는 Safari에서 열어주세요.', true);
+    setStatus(t().statusUnsupported, true);
     return;
   }
   state.recording = true;
@@ -551,7 +597,7 @@ $('render').addEventListener('click', async () => {
   $('result-video').hidden = true;
   $('progress').hidden = false;
   $('progress').value = 0;
-  $('render').textContent = '녹화·인코딩 중…';
+  $('render-text').textContent = t().renderingBtn;
   updateReady();
 
   let videoStream = null;
@@ -592,7 +638,7 @@ $('render').addEventListener('click', async () => {
     // Keep drawing frames steadily even if rAF slows on mobile
     drawTimer = setInterval(drawFrame, 33);
     recorder.start();
-    setStatus('영상 녹화·인코딩 중 · 0% (화면을 켜둔 채 잠시 기다려주세요)');
+    setStatus(t().statusRecording(0));
 
     await audio.play();
     loop();
@@ -615,16 +661,17 @@ $('render').addEventListener('click', async () => {
     await stopped;
 
     if (state.cancelRequested) {
-      setStatus('영상 제작을 취소했습니다.');
+      setStatus(t().statusCancelled);
       return;
     }
 
     const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' });
     if (!blob.size) {
-      throw new Error('영상 데이터가 비어 있습니다. 외부 브라우저(Chrome/Safari)에서 다시 시도하거나 화질을 720p로 낮춰주세요.');
+      throw new Error(t().statusEmptyBlob);
     }
     const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
-    const fileName = `${state.title.replace(/[\\/:*?"<>|]/g, '_')}_${state.aspect}.${ext}`;
+    const baseName = (state.title || 'lyric_music').replace(/[\\/:*?"<>|]/g, '_');
+    const fileName = `${baseName}_${state.aspect}.${ext}`;
     if (state.downloadUrl) URL.revokeObjectURL(state.downloadUrl);
     state.downloadUrl = URL.createObjectURL(blob);
     state.resultBlob = blob;
@@ -637,7 +684,7 @@ $('render').addEventListener('click', async () => {
     const dl = $('download');
     dl.href = state.downloadUrl;
     dl.download = fileName;
-    dl.textContent = `완성된 영상 저장 (.${ext.toUpperCase()}) ↓`;
+    dl.textContent = t().downloadBtn(ext.toUpperCase());
 
     const shareVideoBtn = $('share-video');
     try {
@@ -649,16 +696,16 @@ $('render').addEventListener('click', async () => {
 
     $('result-actions').hidden = false;
     $('progress').value = 100;
-    setStatus(`완성됐습니다! (${(blob.size / 1024 / 1024).toFixed(1)}MB · .${ext.toUpperCase()}) 아래 버튼으로 저장하세요.`);
+    setStatus(t().statusDone((blob.size / 1024 / 1024).toFixed(1), ext.toUpperCase()));
   } catch (err) {
-    setStatus(`생성 실패: ${err?.message || '알 수 없는 오류'} (Chrome/Safari에서 다시 시도해보세요)`, true);
+    setStatus(t().statusFail(err?.message || 'Error'), true);
   } finally {
     if (cancelTimer) clearInterval(cancelTimer);
     if (drawTimer) clearInterval(drawTimer);
     if (videoStream) videoStream.getTracks().forEach(tr => tr.stop());
     state.recording = false;
     state.recorder = null;
-    $('render').innerHTML = '영상 만들기 <span>↗</span>';
+    $('render-text').textContent = t().renderBtn;
     $('progress').hidden = true;
     updateReady();
   }
@@ -680,8 +727,7 @@ $('cancel').addEventListener('click', () => {
 });
 
 // Share bar
-const SHARE_URL = `${window.location.origin}/lyric-music/`;
-const SHARE_TITLE = '리릭 뮤직 웹 · 폰·PC에서 무료로 만드는 리릭비디오 제작기';
+const SHARE_URL = `${window.location.origin}${window.location.pathname}`;
 let shareTimer;
 function showShareFeedback(text) {
   $('share-feedback').textContent = text;
@@ -692,28 +738,29 @@ async function copyLink() {
   try {
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(SHARE_URL);
     else { const a = document.createElement('textarea'); a.value = SHARE_URL; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
-    showShareFeedback('웹 주소를 복사했습니다.');
-  } catch { showShareFeedback('복사에 실패했습니다. 주소창에서 복사해주세요.'); }
+    showShareFeedback(t().shareCopied);
+  } catch { showShareFeedback(t().shareCopyFail); }
 }
 $('share-actions').addEventListener('click', async e => {
   const btn = e.target.closest('button[data-share]');
   if (!btn) return;
   const kind = btn.dataset.share;
-  const u = encodeURIComponent(SHARE_URL), t = encodeURIComponent(SHARE_TITLE);
+  const shareTitle = t().shareMessage;
+  const u = encodeURIComponent(SHARE_URL), titleEnc = encodeURIComponent(shareTitle);
   if (kind === 'copy') return copyLink();
   if (kind === 'native') {
-    if (navigator.share) { try { await navigator.share({ title: SHARE_TITLE, text: SHARE_TITLE, url: SHARE_URL }); return; } catch { return; } }
+    if (navigator.share) { try { await navigator.share({ title: shareTitle, text: shareTitle, url: SHARE_URL }); return; } catch { return; } }
     return copyLink();
   }
   const map = {
-    x: `https://twitter.com/intent/tweet?text=${t}&url=${u}`,
-    threads: `https://www.threads.net/intent/post?text=${encodeURIComponent(SHARE_TITLE + ' ' + SHARE_URL)}`,
+    x: `https://twitter.com/intent/tweet?text=${titleEnc}&url=${u}`,
+    threads: `https://www.threads.net/intent/post?text=${encodeURIComponent(shareTitle + ' ' + SHARE_URL)}`,
     line: `https://social-plugins.line.me/lineit/share?url=${u}`,
-    naver: `https://share.naver.com/web/shareView?url=${u}&title=${t}`,
+    naver: `https://share.naver.com/web/shareView?url=${u}&title=${titleEnc}`,
     facebook: `https://www.facebook.com/sharer/sharer.php?u=${u}`
   };
-  if (map[kind]) { window.open(map[kind], '_blank', 'noopener,noreferrer'); showShareFeedback(`${btn.textContent} 공유 창을 열었습니다.`); }
+  if (map[kind]) { window.open(map[kind], '_blank', 'noopener,noreferrer'); showShareFeedback(t().shareOpened(btn.textContent)); }
 });
 
-updateDimensions();
+applyLang(state.lang);
 updateReady();

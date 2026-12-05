@@ -172,7 +172,7 @@ ${head}
         <a href="#studio">${escapeHtml(t.navStudio)}</a>
         <a href="#engines">${escapeHtml(t.navEngines)}</a>
         <a href="#guide">${escapeHtml(t.navGuide)}</a>
-        <a href="/lyric-music/">${lang === "ko" ? "리릭 뮤직" : "Lyric Music"}</a>
+        <a href="/lyric-music/?lang=${lang}">${lang === "ko" ? "리릭 뮤직" : lang === "ja" ? "リリックミュージック" : "Lyric Music"}</a>
       </nav>
       <div class="topbar-actions">
         <div class="runtime-pill" id="runtime-pill" aria-live="polite">
