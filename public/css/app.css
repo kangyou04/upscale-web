@@ -181,25 +181,44 @@ html[data-theme="dark"] .icon-pill-btn .icon-moon {
 }
 
 .lang-switch {
+  position: relative;
   display: inline-flex;
   align-items: center;
 }
 
+.lang-switch::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.75px solid var(--color-ink-2);
+  border-bottom: 1.75px solid var(--color-ink-2);
+  transform: translateY(-65%) rotate(45deg);
+  pointer-events: none;
+}
+
 .lang-switch select {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
   height: 36px;
-  padding: 0 var(--space-sm);
+  padding: 0 30px 0 14px;
   border-radius: var(--radius-pill);
   background: var(--color-paper-2);
   color: var(--color-ink);
   border: 1px solid var(--color-rim);
   font-family: var(--font-body);
   font-size: var(--text-xs);
-  line-height: 1;
+  line-height: 34px;
   font-weight: 600;
   cursor: pointer;
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
 }
 
 .lang-switch select:hover {
+  background: var(--color-paper-3);
   border-color: var(--color-rim-strong);
 }
 
@@ -392,7 +411,7 @@ html[data-theme="dark"] .btn--primary .btn-spark {
 
 .stage-frame {
   position: relative;
-  height: clamp(320px, 42vh, 390px);
+  height: clamp(304px, 40vh, 372px);
   background-color: var(--color-stage-well);
   background-image: radial-gradient(var(--color-dot-matrix) 1px, transparent 1px);
   background-size: 20px 20px;
