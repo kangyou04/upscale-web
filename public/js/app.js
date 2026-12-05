@@ -90,7 +90,9 @@ function formatAi20Message(template, left) {
 })();
 
 const el = {
-  langSelect: document.getElementById("lang-select"),
+  langDropdown: document.getElementById("lang-dropdown"),
+  langTrigger: document.getElementById("lang-trigger"),
+  langMenu: document.getElementById("lang-menu"),
   themeToggleBtn: document.getElementById("theme-toggle-btn"),
   navUploadBtn: document.getElementById("nav-upload-btn"),
   runtimePill: document.getElementById("runtime-pill"),
@@ -799,16 +801,40 @@ shareNativeBtn?.addEventListener("click", async () => {
   }
 });
 
-el.langSelect.addEventListener("change", () => {
-  const targetLang = el.langSelect.value;
-  try {
-    localStorage.setItem(LANG_STORAGE_KEY, targetLang);
-  } catch {
-    // Ignore.
+// Topbar downward language dropdown
+function closeLangMenu() {
+  if (!el.langMenu || !el.langTrigger) return;
+  el.langMenu.hidden = true;
+  el.langTrigger.setAttribute("aria-expanded", "false");
+}
+
+el.langTrigger?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (!el.langMenu) return;
+  const willOpen = el.langMenu.hidden;
+  el.langMenu.hidden = !willOpen;
+  el.langTrigger.setAttribute("aria-expanded", String(willOpen));
+});
+
+el.langMenu?.querySelectorAll("[data-lang]").forEach((item) => {
+  item.addEventListener("click", () => {
+    const targetLang = item.dataset.lang;
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, targetLang);
+    } catch {
+      // Ignore.
+    }
+  });
+});
+
+document.addEventListener("click", (event) => {
+  if (el.langDropdown && !el.langDropdown.contains(event.target)) {
+    closeLangMenu();
   }
-  if (CONFIG.paths[targetLang]) {
-    window.location.href = CONFIG.paths[targetLang];
-  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeLangMenu();
 });
 
 el.modeButtons.forEach((btn) => {

@@ -138,13 +138,18 @@ export function renderHomePage({ lang, origin, env }) {
     maxKandinskyOutputSide: 8192,
   }).replace(/</g, "\\u003c");
 
-  const langOptions = [
+  const langItems = [
     ["ko", "한국어"],
     ["en", "English"],
     ["ja", "日本語"],
     ["zh", "简体中文"],
-  ]
-    .map(([code, label]) => `<option value="${code}"${code === lang ? " selected" : ""}>${label}</option>`)
+  ];
+  const currentLangLabel = langItems.find(([code]) => code === lang)?.[1] || "한국어";
+  const langMenuHtml = langItems
+    .map(([code, label]) => {
+      const active = code === lang;
+      return `<a class="lang-option${active ? " is-active" : ""}" href="${LANG_PATHS[code]}" data-lang="${code}" role="menuitemradio" aria-checked="${active}"><span>${label}</span>${active ? '<span class="lang-check" aria-hidden="true">✓</span>' : ""}</a>`;
+    })
     .join("");
 
   return `<!doctype html>
@@ -193,10 +198,22 @@ ${head}
           </svg>
           <span>${escapeHtml(t.shareBtn)}</span>
         </button>
-        <label class="lang-switch">
-          <span class="visually-hidden">${escapeHtml(t.langLabel)}</span>
-          <select id="lang-select" aria-label="${escapeHtml(t.langLabel)}">${langOptions}</select>
-        </label>
+        <div class="lang-dropdown" id="lang-dropdown">
+          <button type="button" class="lang-trigger" id="lang-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="${escapeHtml(t.langLabel)}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            <span>${escapeHtml(currentLangLabel)}</span>
+            <svg class="lang-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div class="lang-menu" id="lang-menu" role="menu" aria-label="${escapeHtml(t.langLabel)}" hidden>
+            ${langMenuHtml}
+          </div>
+        </div>
         <button type="button" class="btn btn--topbar" id="nav-upload-btn" aria-label="${escapeHtml(t.navAction)}">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -330,18 +347,18 @@ ${head}
                 <div class="field-label">${escapeHtml(t.engineSectionLabel)}</div>
                 <div class="engine-segmented" role="radiogroup" aria-label="${escapeHtml(t.engineSectionLabel)}">
                   <button type="button" class="choice-cell is-selected" data-engine="webgpu" role="radio" aria-checked="true">
-                    <span class="choice-text">
+                    <span class="choice-head">
                       <span class="choice-title">${escapeHtml(t.engineWebGpuName)}</span>
-                      <span class="choice-note" id="engine-webgpu-note">${escapeHtml(t.engineWebGpuNote)}</span>
+                      <span class="choice-badge choice-badge--lime">${escapeHtml(t.engineWebGpuBadge)}</span>
                     </span>
-                    <span class="choice-badge choice-badge--lime">${escapeHtml(t.engineWebGpuBadge)}</span>
+                    <span class="choice-note" id="engine-webgpu-note">${escapeHtml(t.engineWebGpuNote)}</span>
                   </button>
                   <button type="button" class="choice-cell" data-engine="kandinsky" role="radio" aria-checked="false">
-                    <span class="choice-text">
+                    <span class="choice-head">
                       <span class="choice-title">${escapeHtml(t.engineKandinskyName)}</span>
-                      <span class="choice-note" id="engine-kandinsky-note">${escapeHtml(t.engineKandinskyNote)}</span>
+                      <span class="choice-badge" id="engine-kandinsky-badge">${escapeHtml(t.engineKandinskyBadge)}</span>
                     </span>
-                    <span class="choice-badge" id="engine-kandinsky-badge">${escapeHtml(t.engineKandinskyBadge)}</span>
+                    <span class="choice-note" id="engine-kandinsky-note">${escapeHtml(t.engineKandinskyNote)}</span>
                   </button>
                 </div>
               </div>

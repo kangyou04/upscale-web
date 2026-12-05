@@ -180,57 +180,89 @@ html[data-theme="dark"] .icon-pill-btn .icon-moon {
   display: none;
 }
 
-.lang-switch {
+.lang-dropdown {
   position: relative;
   display: inline-flex;
   align-items: center;
-  height: 36px;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
 }
 
-.lang-switch::after {
-  content: "";
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  border-right: 1.75px solid var(--color-ink-2);
-  border-bottom: 1.75px solid var(--color-ink-2);
-  transform: translateY(-65%) rotate(45deg);
-  pointer-events: none;
-}
-
-.lang-switch select {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  display: block;
+.lang-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 36px;
-  min-width: 86px;
-  padding: 0 30px 0 14px;
+  padding: 0 12px;
   border-radius: var(--radius-pill);
   background: var(--color-paper-2);
   color: var(--color-ink);
   border: 1px solid var(--color-rim);
   font-family: var(--font-body);
   font-size: var(--text-xs);
-  line-height: 34px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
-  overflow: hidden;
   cursor: pointer;
   transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
 }
 
-.lang-switch select::picker-icon {
-  display: none;
-}
-
-.lang-switch select:hover {
+.lang-trigger:hover,
+.lang-trigger[aria-expanded="true"] {
   background: var(--color-paper-3);
   border-color: var(--color-rim-strong);
+}
+
+.lang-chevron {
+  transition: transform var(--dur-micro) var(--ease-out);
+  color: var(--color-ink-2);
+}
+
+.lang-trigger[aria-expanded="true"] .lang-chevron {
+  transform: rotate(180deg);
+}
+
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 148px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-rim-strong);
+  box-shadow: var(--shadow-dock);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 420;
+}
+
+.lang-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.lang-option:hover {
+  background: var(--color-paper-3);
+}
+
+.lang-option.is-active {
+  background: var(--color-paper-3);
+  color: var(--color-ink);
+  font-weight: 800;
+}
+
+.lang-check {
+  color: var(--color-primary);
+  font-weight: 800;
 }
 
 /* Buttons */
@@ -922,11 +954,13 @@ html[data-theme="dark"] .remote-transfer-banner svg {
 
 .choice-cell {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs);
-  min-height: 48px;
-  padding: 6px var(--space-sm);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  min-height: 52px;
+  min-width: 0;
+  padding: 7px 12px;
   border-radius: var(--radius-md);
   background: var(--color-paper-3);
   border: 1.5px solid transparent;
@@ -951,11 +985,13 @@ html[data-theme="dark"] .remote-transfer-banner svg {
   cursor: not-allowed;
 }
 
-.choice-text {
+.choice-head {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   min-width: 0;
+  width: 100%;
 }
 
 .choice-title {
@@ -963,6 +999,9 @@ html[data-theme="dark"] .remote-transfer-banner svg {
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .choice-note {
@@ -971,14 +1010,16 @@ html[data-theme="dark"] .remote-transfer-banner svg {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  width: 100%;
 }
 
 .choice-badge {
   flex: none;
-  padding: 3px 8px;
+  padding: 2px 8px;
   border-radius: var(--radius-pill);
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 800;
+  white-space: nowrap;
   background: var(--color-paper-2);
   border: 1px solid var(--color-rim);
   color: var(--color-ink-2);
@@ -1729,7 +1770,7 @@ html[data-theme="dark"] .notice-box.is-error {
 }
 
 /* Responsive Breakpoints */
-@media (max-width: 68rem) {
+@media (max-width: 72rem) {
   .topnav {
     display: none;
   }
