@@ -62,7 +62,7 @@ html[lang="ko"] body {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  min-height: 64px;
+  min-height: 58px;
 }
 
 .brand {
@@ -180,6 +180,11 @@ html[data-theme="dark"] .icon-pill-btn .icon-moon {
   display: none;
 }
 
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+}
+
 .lang-switch select {
   height: 36px;
   padding: 0 var(--space-sm);
@@ -187,7 +192,9 @@ html[data-theme="dark"] .icon-pill-btn .icon-moon {
   background: var(--color-paper-2);
   color: var(--color-ink);
   border: 1px solid var(--color-rim);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
+  line-height: 1;
   font-weight: 600;
   cursor: pointer;
 }
@@ -291,7 +298,7 @@ html[data-theme="dark"] .btn--primary .btn-spark {
 
 /* Compact Editorial Studio Hero */
 .hero-studio {
-  padding-block: var(--space-lg) var(--space-2xl);
+  padding-block: var(--space-md) var(--space-2xl);
 }
 
 .hero-top {
@@ -299,7 +306,7 @@ html[data-theme="dark"] .btn--primary .btn-spark {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  margin-bottom: var(--space-lg);
+  margin-bottom: var(--space-md);
   animation: studioFade var(--dur-long) var(--ease-out) both;
 }
 
@@ -307,13 +314,13 @@ html[data-theme="dark"] .btn--primary .btn-spark {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--space-xs);
 }
 
 .lime-pill {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
+  padding: 4px 11px;
   border-radius: var(--radius-pill);
   background: var(--color-lime);
   color: var(--color-lime-ink);
@@ -325,7 +332,7 @@ html[data-theme="dark"] .btn--primary .btn-spark {
 .soft-pill {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
+  padding: 4px 11px;
   border-radius: var(--radius-pill);
   background: var(--color-paper-3);
   border: 1px solid var(--color-rim);
@@ -336,20 +343,20 @@ html[data-theme="dark"] .btn--primary .btn-spark {
 
 .hero-copy h1 {
   font-family: var(--font-display);
-  font-size: var(--text-display);
+  font-size: clamp(1.85rem, 2.5vw + 0.6rem, 2.65rem);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: var(--tracking-display);
   color: var(--color-ink);
-  margin-bottom: var(--space-xs);
+  margin-bottom: 6px;
 }
 
 .hero-copy .lead {
-  font-size: var(--text-lead);
+  font-size: var(--text-sm);
   color: var(--color-ink-2);
-  max-width: 58ch;
+  max-width: 76ch;
   margin: 0 auto;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 /* CANVAS-FIRST STUDIO WORKBENCH (Full-Width Stage + Floating Command Dock) */
@@ -385,7 +392,7 @@ html[data-theme="dark"] .btn--primary .btn-spark {
 
 .stage-frame {
   position: relative;
-  height: clamp(420px, 56vh, 580px);
+  height: clamp(320px, 42vh, 390px);
   background-color: var(--color-stage-well);
   background-image: radial-gradient(var(--color-dot-matrix) 1px, transparent 1px);
   background-size: 20px 20px;
@@ -705,6 +712,13 @@ html[data-theme="dark"] .btn--primary .btn-spark {
 .tool-btn--save:hover:not(:disabled) {
   background: var(--color-lime-hover);
   border-color: var(--color-lime-hover);
+}
+
+.tool-btn--save:disabled {
+  background: var(--color-paper-3);
+  border-color: var(--color-rim);
+  color: var(--color-muted);
+  opacity: 0.6;
 }
 
 .tool-btn:disabled {
