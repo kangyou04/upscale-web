@@ -725,6 +725,14 @@ function setActiveAppTab(tab, updateHistory = true) {
     lyricLoaded = true;
   }
 
+  const lyricTitleMap = {
+    ko: "리릭 뮤직 | Zero Work Studio",
+    en: "Lyric Music | Zero Work Studio",
+    ja: "リリック動画 | Zero Work Studio",
+    zh: "歌词视频 | Zero Work Studio",
+  };
+  document.title = isLyric ? lyricTitleMap[CONFIG.lang] || lyricTitleMap.en : T.pageTitle;
+
   if (updateHistory) {
     const url = new URL(window.location.href);
     if (isLyric) url.searchParams.set("app", "lyric");

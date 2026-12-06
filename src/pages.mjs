@@ -552,7 +552,7 @@ ${head}
   <footer class="mast-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <span class="footer-title">${escapeHtml(t.siteName)}</span>
+        <span class="footer-title">Zero Work Studio</span>
         <p class="footer-note">${escapeHtml(t.footerRights)}</p>
         <p class="footer-contact">
           <span>${escapeHtml(t.footerContactLabel)}</span>
