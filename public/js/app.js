@@ -780,14 +780,35 @@ const footerShareBtn = document.getElementById("footer-share-btn");
 const shareCloseBtn = document.getElementById("share-close-btn");
 const shareUrlInput = document.getElementById("share-url-input");
 const shareCopyBtn = document.getElementById("share-copy-btn");
-const shareNativeBtn = document.getElementById("share-native-btn");
+const shareToast = document.getElementById("share-toast");
 const sharePlatformLinks = [...document.querySelectorAll("[data-share-platform]")];
+const shareAppButtons = [...document.querySelectorAll("[data-share-app]")];
 
 function getSharePayload() {
-  const url = `${window.location.origin}${window.location.pathname}`;
-  const title = T.pageTitle || document.title;
+  const url = `${window.location.origin}${window.location.pathname}${window.location.search}`;
+  const title = document.title || T.pageTitle;
   const text = T.shareText || title;
   return { url, title, text };
+}
+
+async function copyShareText(value) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // Fallback below.
+  }
+  if (shareUrlInput) {
+    const prev = shareUrlInput.value;
+    shareUrlInput.value = value;
+    shareUrlInput.select();
+    document.execCommand("copy");
+    shareUrlInput.value = prev;
+    return true;
+  }
+  return false;
 }
 
 function openShareModal() {
@@ -811,7 +832,10 @@ function openShareModal() {
   });
   if (shareUrlInput) shareUrlInput.value = url;
   if (shareCopyBtn) shareCopyBtn.textContent = T.shareCopy || "Copy link";
-  if (shareNativeBtn) shareNativeBtn.hidden = typeof navigator.share !== "function";
+  if (shareToast) {
+    shareToast.hidden = true;
+    shareToast.textContent = "";
+  }
   shareModal.hidden = false;
 }
 
@@ -833,20 +857,7 @@ document.addEventListener("keydown", (event) => {
 
 shareCopyBtn?.addEventListener("click", async () => {
   const { url } = getSharePayload();
-  let copied = false;
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url);
-      copied = true;
-    }
-  } catch {
-    copied = false;
-  }
-  if (!copied && shareUrlInput) {
-    shareUrlInput.select();
-    document.execCommand("copy");
-    copied = true;
-  }
+  const copied = await copyShareText(url);
   if (copied && shareCopyBtn) {
     shareCopyBtn.textContent = T.shareCopied || "Copied";
     setTimeout(() => {
@@ -855,15 +866,31 @@ shareCopyBtn?.addEventListener("click", async () => {
   }
 });
 
-shareNativeBtn?.addEventListener("click", async () => {
-  if (typeof navigator.share !== "function") return;
-  const { url, title, text } = getSharePayload();
-  try {
-    await navigator.share({ title, text, url });
-    closeShareModal();
-  } catch {
-    // User cancelled native share sheet.
-  }
+shareAppButtons.forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const appKey = btn.dataset.shareApp;
+    const appLabel = btn.dataset.shareLabel || appKey;
+    const { url, title, text } = getSharePayload();
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, text, url });
+        closeShareModal();
+        return;
+      } catch {
+        // User cancelled or unsupported desktop share; fall back to copy + guidance.
+      }
+    }
+    await copyShareText(url);
+    if (shareToast) {
+      shareToast.textContent = (T.sharePasteHint || "Link copied for {app}").replaceAll("{app}", appLabel);
+      shareToast.hidden = false;
+    }
+    if (appKey === "instagram") {
+      window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
+    } else if (appKey === "tiktok") {
+      window.open("https://www.tiktok.com/", "_blank", "noopener,noreferrer");
+    }
+  });
 });
 
 // Topbar downward language dropdown

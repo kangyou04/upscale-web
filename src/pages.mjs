@@ -576,6 +576,18 @@ ${head}
         <button type="button" class="share-close-btn" id="share-close-btn" aria-label="${escapeHtml(t.shareClose)}">×</button>
       </div>
       <div class="share-grid">
+        <button type="button" class="share-platform-btn" data-share-app="kakao" data-share-label="${lang === "ko" ? "카카오톡" : "KakaoTalk"}">
+          <span class="share-platform-icon share-platform-icon--kakao" aria-hidden="true">K</span>
+          <span>${lang === "ko" ? "카카오톡" : "KakaoTalk"}</span>
+        </button>
+        <button type="button" class="share-platform-btn" data-share-app="instagram" data-share-label="Instagram">
+          <span class="share-platform-icon share-platform-icon--ig" aria-hidden="true">IG</span>
+          <span>Instagram</span>
+        </button>
+        <button type="button" class="share-platform-btn" data-share-app="tiktok" data-share-label="TikTok">
+          <span class="share-platform-icon share-platform-icon--tt" aria-hidden="true">♪</span>
+          <span>TikTok</span>
+        </button>
         <a class="share-platform-btn" data-share-platform="x" href="#" target="_blank" rel="noopener noreferrer">
           <span class="share-platform-icon share-platform-icon--x" aria-hidden="true">𝕏</span>
           <span>X</span>
@@ -584,23 +596,20 @@ ${head}
           <span class="share-platform-icon share-platform-icon--naver" aria-hidden="true">N</span>
           <span>Naver</span>
         </a>
-        <a class="share-platform-btn" data-share-platform="facebook" href="#" target="_blank" rel="noopener noreferrer">
-          <span class="share-platform-icon share-platform-icon--fb" aria-hidden="true">f</span>
-          <span>Facebook</span>
-        </a>
         <a class="share-platform-btn" data-share-platform="threads" href="#" target="_blank" rel="noopener noreferrer">
           <span class="share-platform-icon share-platform-icon--threads" aria-hidden="true">@</span>
           <span>Threads</span>
+        </a>
+        <a class="share-platform-btn" data-share-platform="facebook" href="#" target="_blank" rel="noopener noreferrer">
+          <span class="share-platform-icon share-platform-icon--fb" aria-hidden="true">f</span>
+          <span>Facebook</span>
         </a>
         <a class="share-platform-btn" data-share-platform="line" href="#" target="_blank" rel="noopener noreferrer">
           <span class="share-platform-icon share-platform-icon--line" aria-hidden="true">L</span>
           <span>LINE</span>
         </a>
-        <button type="button" class="share-platform-btn" id="share-native-btn">
-          <span class="share-platform-icon share-platform-icon--native" aria-hidden="true">↗</span>
-          <span>${escapeHtml(t.shareNative)}</span>
-        </button>
       </div>
+      <p class="share-toast" id="share-toast" role="status" aria-live="polite" hidden></p>
       <div class="share-url-row">
         <input type="text" class="share-url-input" id="share-url-input" readonly value="${escapeHtml(`${origin}${canonicalPath}`)}">
         <button type="button" class="share-copy-btn" id="share-copy-btn">${escapeHtml(t.shareCopy)}</button>

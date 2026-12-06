@@ -70,7 +70,8 @@ a { color: inherit; }
 
 main { max-width: 1260px; margin: 0 auto; padding: 18px 24px 24px; }
 html[data-embed="1"] header,
-html[data-embed="1"] .share-bar { display: none !important; }
+html[data-embed="1"] .share-bar,
+html[data-embed="1"] footer { display: none !important; }
 html[data-embed="1"] main { padding-top: 8px; }
 
 .inapp-notice {
@@ -563,6 +564,220 @@ header {
 
 .share-btn:hover { border-color: var(--ui-accent); color: var(--ui-accent); }
 .share-feedback { font-size: 11px; color: var(--ui-accent); font-weight: 600; min-height: 1em; }
+
+/* Below-the-fold Guide & FAQ (matched to Upscale Studio) */
+.guide-section {
+  margin-top: 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+.section-head {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 24px;
+}
+
+.section-head h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2vw + 0.5rem, 2.1rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ui-text);
+}
+
+.section-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ui-text-2);
+  line-height: 1.55;
+}
+
+.feature-bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.feature-card {
+  padding: 28px;
+  border-radius: 22px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.feature-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.feature-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bento-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 800;
+  flex: none;
+}
+
+.bento-icon--lime {
+  background: rgba(226, 248, 85, 0.16);
+  color: var(--ui-lime);
+}
+
+html:not([data-color-mode=dark]) .bento-icon--lime {
+  background: #d9ebd8;
+  color: #1f4d2e;
+}
+
+.bento-icon--neutral {
+  background: var(--ui-surface-2);
+  color: var(--ui-text);
+}
+
+.feature-card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.feature-tag {
+  flex: none;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--ui-surface-2);
+  color: var(--ui-text-2);
+}
+
+.feature-tag--lime {
+  background: var(--ui-lime);
+  color: var(--ui-lime-ink);
+}
+
+.feature-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ui-text-2);
+  line-height: 1.65;
+}
+
+.feature-specs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--ui-border);
+}
+
+.feature-specs div {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ui-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.feature-specs dt {
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+.feature-specs dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ui-text);
+}
+
+.faq-wrap {
+  max-width: 860px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.faq-item {
+  border-radius: 18px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow-card);
+  padding: 0 22px;
+}
+
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-block: 16px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ui-text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-item summary::-webkit-details-marker { display: none; }
+
+.faq-item summary::after {
+  content: "+";
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ui-surface-2);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  color: var(--ui-text);
+  flex: none;
+}
+
+.faq-item[open] summary::after {
+  content: "×";
+  background: var(--ui-lime);
+  color: var(--ui-lime-ink);
+}
+
+.faq-item p {
+  margin: 0;
+  padding-bottom: 16px;
+  font-size: 13.5px;
+  color: var(--ui-text-2);
+  line-height: 1.7;
+}
+
+@media (max-width: 900px) {
+  .feature-bento, .feature-specs { grid-template-columns: minmax(0, 1fr); }
+}
 
 footer {
   margin-top: 18px;
