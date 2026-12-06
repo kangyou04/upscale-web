@@ -560,11 +560,6 @@ ${head}
         </p>
       </div>
       <div class="footer-links">
-        <button type="button" class="footer-share-link" id="footer-share-btn">${escapeHtml(t.shareBtn)}</button>
-        <a href="/">한국어</a>
-        <a href="/en">English</a>
-        <a href="/ja">日本語</a>
-        <a href="/zh">简体中文</a>
         <a href="/privacy">${escapeHtml(t.footerPrivacy)}</a>
         <a href="/licenses">${escapeHtml(t.footerLicenses)}</a>
       </div>
