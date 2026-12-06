@@ -554,6 +554,10 @@ ${head}
       <div class="footer-brand">
         <span class="footer-title">${escapeHtml(t.siteName)}</span>
         <p class="footer-note">${escapeHtml(t.footerRights)}</p>
+        <p class="footer-contact">
+          <span>${escapeHtml(t.footerContactLabel)}</span>
+          <a href="mailto:kangyou04@naver.com">kangyou04@naver.com</a>
+        </p>
       </div>
       <div class="footer-links">
         <button type="button" class="footer-share-link" id="footer-share-btn">${escapeHtml(t.shareBtn)}</button>

@@ -1576,6 +1576,27 @@ html[data-theme="dark"] .notice-box.is-error {
   color: var(--color-footer-muted);
 }
 
+.footer-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: var(--text-xs);
+  color: var(--color-footer-muted);
+}
+
+.footer-contact a {
+  color: var(--color-lime);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.footer-contact a:hover {
+  text-decoration: underline;
+}
+
 .footer-links {
   display: flex;
   flex-wrap: wrap;
