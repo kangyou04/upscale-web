@@ -576,68 +576,68 @@ function drawFrame() {
   }
   ctx.restore();
 
-  // Dynamic Symmetric Audio Visualizer (center-out punch + peak caps + gradient glow)
-  const barCount = 40;
-  if (!state.vizPeaks || state.vizPeaks.length !== barCount) {
-    state.vizPeaks = new Float32Array(barCount);
+  // Refined Mirrored Waveform Equalizer (Apple Music / Studio-grade pill wave)
+  const barCount = isPortrait ? 25 : 29;
+  if (!state.vizLevels || state.vizLevels.length !== barCount) {
+    state.vizLevels = new Float32Array(barCount);
   }
-  const vizX = isPortrait ? W * 0.11 : artX;
-  const vizW = isPortrait ? W * 0.78 : W * 0.34;
-  const vizH = isPortrait ? H * 0.088 : H * 0.115;
-  const vizY = isPortrait ? H * 0.745 : H * 0.675;
+  const vizX = isPortrait ? W * 0.14 : artX;
+  const vizW = isPortrait ? W * 0.72 : W * 0.34;
+  const vizH = isPortrait ? H * 0.068 : H * 0.092;
+  const vizY = isPortrait ? H * 0.758 : H * 0.692;
+  const midY = vizY + vizH / 2;
   const isPlaying = Boolean(analyser && freqData && !audio.paused);
   if (isPlaying) analyser.getByteFrequencyData(freqData);
   const slotW = vizW / barCount;
-  const barW = Math.max(3, slotW * 0.58);
+  const barW = Math.max(3, Math.min(7, slotW * 0.42));
   const half = (barCount - 1) / 2;
 
   ctx.save();
+  // Subtle horizontal center baseline
+  ctx.fillStyle = ink + '1c';
+  drawRoundedRect(vizX, midY - 0.75, vizW, 1.5, 99);
+  ctx.fill();
+
   for (let i = 0; i < barCount; i++) {
-    const distNorm = Math.abs(i - half) / half; // 0 at center, 1 at edges
-    let energy;
+    const distNorm = Math.abs(i - half) / half; // 0 center -> 1 edge
+    const envelope = Math.cos(distNorm * Math.PI * 0.46); // graceful taper at edges
+    let target;
     if (isPlaying) {
-      // Map low/mid punch toward center, crisp highs toward edges
-      const freqPos = Math.pow(distNorm, 1.35) * 0.52;
+      const freqPos = Math.pow(distNorm, 1.25) * 0.48;
       const idx = Math.min(freqData.length - 1, Math.floor(freqPos * freqData.length));
-      const idxNext = Math.min(freqData.length - 1, idx + 1);
-      const raw = ((freqData[idx] + freqData[idxNext]) * 0.5) / 255;
-      const centerBoost = 1.24 - distNorm * 0.28;
-      energy = Math.min(1, Math.max(0.08, Math.pow(raw, 0.78) * centerBoost));
+      const raw = freqData[idx] / 255;
+      target = Math.min(1, Math.max(0.08, Math.pow(raw, 0.85) * (0.45 + 0.72 * envelope)));
     } else {
-      // Sculpted dynamic wave silhouette when idle/paused
-      const wave = 0.5 + 0.5 * Math.sin(i * 0.55 + 0.8);
-      energy = Math.max(0.12, (0.22 + 0.42 * (1 - distNorm * 0.72)) * (0.65 + 0.35 * wave));
+      const wave = 0.5 + 0.5 * Math.cos(distNorm * Math.PI * 2.2);
+      target = Math.max(0.09, (0.14 + 0.32 * envelope) * (0.62 + 0.38 * wave));
     }
 
-    // Smooth peak-cap decay
-    if (energy > state.vizPeaks[i]) state.vizPeaks[i] = energy;
-    else state.vizPeaks[i] = Math.max(energy, state.vizPeaks[i] - (isPlaying ? 0.022 : 0.01));
+    // Smooth fluid glide
+    const prev = state.vizLevels[i] || target;
+    const level = isPlaying ? prev + (target - prev) * 0.36 : target;
+    state.vizLevels[i] = level;
 
-    const bh = Math.max(4, vizH * energy);
+    const bh = Math.max(barW, vizH * level);
     const bx = vizX + i * slotW + (slotW - barW) / 2;
-    const by = vizY + vizH - bh;
+    const by = midY - bh / 2;
 
-    const grad = ctx.createLinearGradient(bx, vizY + vizH, bx, by);
-    grad.addColorStop(0, th.accent);
-    grad.addColorStop(1, ink);
-    ctx.fillStyle = grad;
-    if (energy > 0.55 && th.artwork !== 'paper') {
-      ctx.shadowColor = th.accent + '88';
-      ctx.shadowBlur = 10;
-    } else {
-      ctx.shadowBlur = 0;
-    }
-    drawRoundedRect(bx, by, barW, bh, 99);
-    ctx.fill();
-
-    // Floating peak cap dot
-    if (isPlaying && state.vizPeaks[i] > 0.18) {
-      const py = vizY + vizH - vizH * state.vizPeaks[i] - 5;
-      ctx.shadowBlur = 0;
+    // Soft ambient halo on strong beats
+    if (isPlaying && level > 0.48 && th.artwork !== 'paper') {
       ctx.fillStyle = th.accent;
-      drawRoundedRect(bx, Math.max(vizY - 6, py), barW, 3, 99);
+      ctx.globalAlpha = 0.22;
+      drawRoundedRect(bx - 1.5, by - 2, barW + 3, bh + 4, 99);
       ctx.fill();
     }
+
+    // Crisp mirrored pill bar
+    const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
+    grad.addColorStop(0, th.accent);
+    grad.addColorStop(0.5, ink);
+    grad.addColorStop(1, th.accent);
+    ctx.globalAlpha = 0.55 + 0.45 * envelope;
+    ctx.fillStyle = grad;
+    drawRoundedRect(bx, by, barW, bh, 99);
+    ctx.fill();
   }
   ctx.restore();
 

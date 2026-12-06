@@ -287,10 +287,18 @@ header {
 }
 
 .player-bar {
-  margin-top: 12px;
+  margin-top: 10px;
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.preview-drop-hint {
+  margin: 10px 2px 0;
+  font-size: 11.5px;
+  color: var(--ui-muted);
+  text-align: center;
+  line-height: 1.4;
 }
 
 .play-btn, .skip-btn {
