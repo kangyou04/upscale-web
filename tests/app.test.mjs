@@ -75,8 +75,10 @@ test("robots.txt, sitemap.xml, privacy, licenses, and health endpoints respond c
   assert.equal(licensesRes.status, 200);
   const licensesHtml = await licensesRes.text();
   assert.ok(licensesHtml.includes("BSD-3-Clause"));
-  assert.ok(licensesHtml.includes("Apache License 2.0"));
   assert.ok(licensesHtml.includes("MIT License"));
+  assert.ok(!licensesHtml.includes("Kandinsky"));
+  assert.ok(!licensesHtml.includes("BiRefNet"));
+  assert.ok(!licensesHtml.includes("FLUX"));
 
   const healthRes = await worker.fetch(new Request("https://upscale.example.com/api/health"), ENV);
   assert.equal(healthRes.status, 200);

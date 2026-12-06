@@ -650,27 +650,19 @@ export function renderLegalPage({ kind, origin, env }) {
       </div>`
     : `
       <h1>오픈소스 라이선스 고지</h1>
-      <p class="lead">본 서비스는 상업적 배포가 허용된 아래 오픈소스 소프트웨어 및 모델을 사용합니다.</p>
+      <p class="lead">본 서비스의 브라우저 실행 기능에 포함된 오픈소스 소프트웨어 및 모델의 라이선스를 고지합니다.</p>
       <div class="legal-rows">
         <article class="legal-card">
           <h3>Real-ESRGAN (realesr-general-x4v3) — BSD-3-Clause</h3>
-          <p>Copyright (c) 2021, Xintao Wang. 공식 Real-ESRGAN v0.2.5.0 가중치의 ONNX 변환본(CoderViking/realesr-general-x4v3-onnx)을 브라우저 내 추론에 사용합니다.</p>
+          <p>Copyright (c) 2021, Xintao Wang. 공식 Real-ESRGAN v0.2.5.0 가중치의 ONNX 변환본(CoderViking/realesr-general-x4v3-onnx)을 브라우저 내 업스케일 추론에 사용합니다.</p>
         </article>
         <article class="legal-card">
           <h3>ONNX Runtime Web — MIT License</h3>
           <p>Copyright (c) Microsoft Corporation. 브라우저 WebGPU 및 WebAssembly 추론 런타임으로 사용합니다.</p>
         </article>
         <article class="legal-card">
-          <h3>Kandinsky ImageSR 2.0 — MIT License</h3>
-          <p>Copyright (c) 2026 kandinskylab, gen-ai-team. 고화질 서버 모드 추론 백엔드에 사용됩니다.</p>
-        </article>
-        <article class="legal-card">
-          <h3>FLUX.1-schnell VAE — Apache License 2.0</h3>
-          <p>Kandinsky ImageSR 2.0 모델 번들에 포함된 VAE 인코더·디코더는 Black Forest Labs의 FLUX.1-schnell(Apache 2.0)에 기반합니다.</p>
-        </article>
-        <article class="legal-card">
-          <h3>BiRefNet &amp; BEN2 — MIT License</h3>
-          <p>Copyright (c) 2024 ZhengPeng7 / PramaLLC. 브라우저 무료 배경 제거(BEN2 FP16 ONNX)와 초정밀 원격 GPU 배경 제거(BiRefNet)에 사용됩니다.</p>
+          <h3>BEN2 — MIT License</h3>
+          <p>Copyright (c) 2024 PramaLLC. 브라우저 무료 배경 제거(BEN2 FP16 ONNX) 추론에 사용합니다.</p>
         </article>
       </div>`;
 
