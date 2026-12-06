@@ -325,14 +325,23 @@ ${head}
                   </svg>
                   <span id="fullscreen-label">${escapeHtml(t.btnFullscreen)}</span>
                 </button>
-                <button type="button" class="tool-btn tool-btn--save" id="download-btn" disabled>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                  </svg>
-                  <span>${escapeHtml(t.btnDownload)}</span>
-                </button>
+                <div class="save-group" id="save-group">
+                  <span class="save-format-wrap">
+                    <select id="save-format-select" class="save-format-select" aria-label="Format">
+                      <option value="png" selected>PNG</option>
+                      <option value="jpg">JPG</option>
+                      <option value="webp">WebP</option>
+                    </select>
+                  </span>
+                  <button type="button" class="tool-btn tool-btn--save" id="download-btn" disabled>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="7 10 12 15 17 10"></polyline>
+                      <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span id="download-btn-label">${escapeHtml(t.btnDownload)}</span>
+                  </button>
+                </div>
                 <button type="button" class="tool-btn" id="clear-btn" disabled>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>

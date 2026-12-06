@@ -1238,15 +1238,70 @@ document.addEventListener("fullscreenchange", () => {
   el.fullscreenLabel.textContent = active ? T.btnExitFullscreen : T.btnFullscreen;
 });
 
-el.downloadBtn.addEventListener("click", () => {
-  if (!state.resultUrl) return;
-  const link = document.createElement("a");
+const saveFormatSelect = document.getElementById("save-format-select");
+const downloadBtnLabel = document.getElementById("download-btn-label");
+
+function syncDownloadLabel() {
+  if (!downloadBtnLabel || !saveFormatSelect) return;
+  const fmt = saveFormatSelect.value.toUpperCase();
+  downloadBtnLabel.textContent = String(T.btnDownload || "Save PNG").replace(/PNG/i, fmt);
+}
+
+saveFormatSelect?.addEventListener("change", syncDownloadLabel);
+syncDownloadLabel();
+
+async function convertBlobFormat(blob, format) {
+  if (format === "png") return { blob, ext: "png" };
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    if (format === "jpg") {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.drawImage(bitmap, 0, 0);
+    const mime = format === "jpg" ? "image/jpeg" : "image/webp";
+    const quality = format === "jpg" ? 0.94 : 0.92;
+    const converted = await new Promise((resolve, reject) => {
+      canvas.toBlob((out) => (out ? resolve(out) : reject(new Error("Export failed"))), mime, quality);
+    });
+    return { blob: converted, ext: format };
+  } finally {
+    bitmap.close();
+  }
+}
+
+el.downloadBtn.addEventListener("click", async () => {
+  if (!state.resultUrl || !state.resultBlob) return;
+  const fmt = saveFormatSelect?.value || "png";
   const baseName = (state.sourceFile?.name || "photo").replace(/\.[^.]+$/, "");
-  link.href = state.resultUrl;
-  link.download = state.lastResultMode === "remove-bg" ? `${baseName}-nobg.png` : `${baseName}-upscale-x${state.scale}.png`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  const suffix = state.lastResultMode === "remove-bg" ? "nobg" : `upscale-x${state.scale}`;
+  if (fmt === "png") {
+    const link = document.createElement("a");
+    link.href = state.resultUrl;
+    link.download = `${baseName}-${suffix}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    return;
+  }
+  el.downloadBtn.disabled = true;
+  try {
+    const { blob, ext } = await convertBlobFormat(state.resultBlob, fmt);
+    const tempUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = tempUrl;
+    link.download = `${baseName}-${suffix}.${ext}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(tempUrl), 1500);
+  } finally {
+    el.downloadBtn.disabled = false;
+  }
 });
 
 el.clearBtn.addEventListener("click", resetAll);

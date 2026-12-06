@@ -826,6 +826,68 @@ html[data-theme="dark"] .btn--primary .btn-spark {
   color: var(--color-lime-ink);
 }
 
+.save-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-3);
+  border: 1px solid var(--color-rim);
+}
+
+.save-format-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+}
+
+.save-format-wrap::after {
+  content: "";
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-right: 1.75px solid var(--color-ink);
+  border-bottom: 1.75px solid var(--color-ink);
+  transform: translateY(-65%) rotate(45deg);
+  pointer-events: none;
+}
+
+.save-format-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  display: block;
+  height: 34px;
+  line-height: 34px;
+  padding: 0 22px 0 11px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+}
+
+.save-format-select::picker-icon {
+  display: none;
+}
+
+.save-format-select option {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
+
+.save-group .tool-btn--save {
+  min-height: 34px;
+}
+
 .tool-btn--save:hover:not(:disabled) {
   background: var(--color-lime-hover);
   border-color: var(--color-lime-hover);
@@ -1927,7 +1989,7 @@ html[data-theme="dark"] .notice-box.is-error {
 }
 
 /* Responsive Breakpoints */
-@media (max-width: 72rem) {
+@media (max-width: 60rem) {
   .topnav {
     display: none;
   }
