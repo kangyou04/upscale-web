@@ -2,7 +2,8 @@ const $ = (id) => document.getElementById(id);
 
 const TRANSFORMERS_CDN = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
 const WHISPER_MODEL = "onnx-community/whisper-large-v3-turbo";
-const SUPERTONIC_MODEL = "onnx-community/Supertonic-TTS-2-ONNX";
+const SUPERTONIC_MODEL = "open-world-group/Supertonic-3-ONNX";
+const EXPR_TAG_RE = /<(?:laugh|breath|sigh)>/gi;
 
 // Known Korean & English Whisper silence/interlude hallucinations to strip automatically
 const KO_HALLUCINATION_RE =
@@ -180,7 +181,26 @@ if (VOICE_I18N[pageLang]) {
     if (dict[key]) el.textContent = dict[key];
   });
   if (pageLang === "en" && $("tts-lang")) $("tts-lang").value = "en";
+  if (pageLang === "ja" && $("tts-lang")) $("tts-lang").value = "ja";
 }
+
+document.querySelectorAll(".expr-chip[data-tag]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (!ttsText) return;
+    const tag = btn.dataset.tag;
+    const start = ttsText.selectionStart ?? ttsText.value.length;
+    const end = ttsText.selectionEnd ?? start;
+    const before = ttsText.value.slice(0, start);
+    const after = ttsText.value.slice(end);
+    const padL = before && !/\s$/.test(before) ? " " : "";
+    const padR = after && !/^\s/.test(after) ? " " : "";
+    const insert = `${padL}${tag}${padR}`;
+    ttsText.value = `${before}${insert}${after}`;
+    const pos = start + insert.length;
+    ttsText.focus();
+    ttsText.setSelectionRange(pos, pos);
+  });
+});
 
 if (isEmbedded) {
   window.addEventListener("message", (event) => {
@@ -415,6 +435,7 @@ async function ensureTtsPipeline() {
   setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, `AI 성우 엔진 불러오는 중 (${device.toUpperCase()})...`, 10);
   ttsPipeline = await pipeline("text-to-speech", SUPERTONIC_MODEL, {
     device,
+    dtype: device === "webgpu" ? "fp16" : "fp32",
     progress_callback: (p) => {
       if (p?.status === "progress" && typeof p.progress === "number") {
         setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, "AI 성우 엔진 불러오는 중...", 10 + p.progress * 0.55);
@@ -516,11 +537,16 @@ previewVoiceBtn?.addEventListener("click", async () => {
   setPreviewBtnState("loading");
   try {
     const pipe = await ensureTtsPipeline();
-    const sampleText = lang === "en"
-      ? "Hello, this is a quick preview of my voice."
-      : lang === "ko-en"
-        ? "안녕하세요, Zero Work Studio입니다."
-        : "안녕하세요, 이 목소리로 자연스럽게 읽어드립니다.";
+    const sampleMap = {
+      ko: "안녕하세요, 이 목소리로 자연스럽게 읽어드립니다.",
+      "ko-en": "안녕하세요, Zero Work Studio입니다.",
+      en: "Hello, this is a quick preview of my voice.",
+      ja: "こんにちは、この声で自然に読み上げます。",
+      es: "Hola, esta es una vista previa rápida de mi voz.",
+      fr: "Bonjour, voici un aperçu rapide de ma voix.",
+      de: "Hallo, dies ist eine kurze Vorschau meiner Stimme.",
+    };
+    const sampleText = sampleMap[lang] || sampleMap.ko;
     const voiceUrl = `https://huggingface.co/${SUPERTONIC_MODEL}/resolve/main/voices/${voice}.bin`;
     setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, `성우(${voice}) 미리듣기 생성 중...`, 78);
     const { audio: arr, sampleRate } = await synthesizeLineAudio(pipe, sampleText, lang, voiceUrl, 5, speed);
@@ -583,7 +609,8 @@ runTtsBtn.addEventListener("click", async () => {
       sampleRate = sr;
       const dur = arr.length / sampleRate;
       chunks.push(arr);
-      generatedCues.push({ start: cursorSec, end: cursorSec + dur, text: line });
+      const cleanSubText = line.replace(EXPR_TAG_RE, "").replace(/\s{2,}/g, " ").trim() || line;
+      generatedCues.push({ start: cursorSec, end: cursorSec + dur, text: cleanSubText });
       cursorSec += dur;
       if (i < lines.length - 1) {
         chunks.push(new Float32Array(Math.round(gapSec * sampleRate)));
@@ -964,7 +991,7 @@ retranscribeBtn.addEventListener("click", async () => {
   if (!activeAudioBlob) return;
   retranscribeBtn.disabled = true;
   try {
-    const langMap = { ko: "korean", en: "english", "ko-en": "auto" };
+    const langMap = { ko: "korean", en: "english", ja: "japanese", "ko-en": "auto", es: "auto", fr: "auto", de: "auto" };
     await runWhisperOnBlob(activeAudioBlob, langMap[ttsLang.value] || "korean", {
       wrap: ttsProgressWrap,
       textEl: ttsStatusText,

@@ -719,7 +719,7 @@ export function renderLegalPage({ kind, origin, env }) {
           <p>Copyright (c) 2024 PramaLLC. 브라우저 무료 배경 제거(BEN2 FP16 ONNX) 추론에 사용합니다.</p>
         </article>
         <article class="legal-card">
-          <h3>Supertonic 2 (Supertone) — MIT / Open RAIL-M</h3>
+          <h3>Supertonic 3 (Supertone) — MIT / Open RAIL-M</h3>
           <p>Copyright (c) Supertone Inc. 브라우저 무료 AI 성우 음성 합성에 사용합니다 (코드 MIT, 가중치 Open RAIL-M).</p>
         </article>
         <article class="legal-card">

@@ -117,6 +117,14 @@ html[data-embed="1"] .studio-main { padding-top: 16px; }
 .source-pane { display: flex; flex-direction: column; gap: 14px; }
 
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.expr-tags { display: inline-flex; align-items: center; gap: 4px; }
+.expr-chip {
+  height: 22px; padding: 0 8px; border-radius: 999px;
+  border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink-2);
+  font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.expr-chip:hover { border-color: var(--lime); color: var(--ink); }
 .field select, .readonly-input {
   height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border-strong);
   background: var(--bg); color: var(--ink); font: inherit; font-size: 13px;
