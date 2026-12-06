@@ -893,6 +893,103 @@ shareAppButtons.forEach((btn) => {
   });
 });
 
+// Private Feedback modal
+const feedbackBtn = document.getElementById("feedback-btn");
+const feedbackModal = document.getElementById("feedback-modal");
+const feedbackCloseBtn = document.getElementById("feedback-close-btn");
+const feedbackForm = document.getElementById("feedback-form");
+const feedbackMessage = document.getElementById("feedback-message");
+const feedbackContact = document.getElementById("feedback-contact");
+const feedbackHp = document.getElementById("feedback-hp");
+const feedbackStatus = document.getElementById("feedback-status");
+const feedbackSubmitBtn = document.getElementById("feedback-submit-btn");
+const feedbackCatButtons = [...document.querySelectorAll("[data-fb-cat]")];
+let feedbackCategory = "bug";
+
+function setFeedbackStatus(msg, isError = false) {
+  if (!feedbackStatus) return;
+  feedbackStatus.hidden = !msg;
+  feedbackStatus.textContent = msg || "";
+  feedbackStatus.classList.toggle("is-error", isError);
+}
+
+function openFeedbackModal() {
+  if (!feedbackModal) return;
+  setFeedbackStatus("");
+  feedbackModal.hidden = false;
+  setTimeout(() => feedbackMessage?.focus(), 40);
+}
+
+function closeFeedbackModal() {
+  if (feedbackModal) feedbackModal.hidden = true;
+}
+
+feedbackBtn?.addEventListener("click", openFeedbackModal);
+feedbackCloseBtn?.addEventListener("click", closeFeedbackModal);
+feedbackModal?.addEventListener("click", (event) => {
+  if (event.target === feedbackModal) closeFeedbackModal();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && feedbackModal && !feedbackModal.hidden) {
+    closeFeedbackModal();
+  }
+});
+
+feedbackCatButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    feedbackCategory = btn.dataset.fbCat || "other";
+    feedbackCatButtons.forEach((b) => {
+      const selected = b === btn;
+      b.classList.toggle("is-selected", selected);
+      b.setAttribute("aria-checked", String(selected));
+    });
+  });
+});
+
+feedbackForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = (feedbackMessage?.value || "").trim();
+  if (message.length < 3) {
+    setFeedbackStatus(T.feedbackErrShort || "Please enter at least 3 characters", true);
+    return;
+  }
+  if (feedbackSubmitBtn) {
+    feedbackSubmitBtn.disabled = true;
+    feedbackSubmitBtn.textContent = T.feedbackSending || "Sending";
+  }
+  setFeedbackStatus("");
+  try {
+    const res = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        category: feedbackCategory,
+        message,
+        contact: (feedbackContact?.value || "").trim(),
+        website: feedbackHp?.value || "",
+        app: activeAppTab,
+        lang: CONFIG.lang,
+      }),
+    });
+    if (res.status === 429) {
+      setFeedbackStatus(T.feedbackErrLimit || "Daily limit reached", true);
+    } else if (!res.ok) {
+      setFeedbackStatus(T.feedbackErrFail || "Failed to send", true);
+    } else {
+      if (feedbackMessage) feedbackMessage.value = "";
+      if (feedbackContact) feedbackContact.value = "";
+      setFeedbackStatus(T.feedbackSuccess || "Sent privately", false);
+    }
+  } catch {
+    setFeedbackStatus(T.feedbackErrFail || "Failed to send", true);
+  } finally {
+    if (feedbackSubmitBtn) {
+      feedbackSubmitBtn.disabled = false;
+      feedbackSubmitBtn.textContent = T.feedbackSubmit || "Send privately";
+    }
+  }
+});
+
 // Topbar downward language dropdown
 function closeLangMenu() {
   if (!el.langMenu || !el.langTrigger) return;

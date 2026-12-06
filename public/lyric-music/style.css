@@ -227,6 +227,12 @@ header {
   border-radius: 22px;
   padding: 16px;
   box-shadow: var(--ui-shadow-stage);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.preview-wrap.dragover {
+  border-color: var(--ui-lime);
+  box-shadow: 0 0 0 3px rgba(226, 248, 85, 0.25), var(--ui-shadow-stage);
 }
 
 .canvas-well {

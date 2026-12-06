@@ -219,6 +219,12 @@ ${head}
             ${langMenuHtml}
           </div>
         </div>
+        <button type="button" class="share-pill-btn" id="feedback-btn" title="${escapeHtml(t.feedbackTitle)}" aria-label="${escapeHtml(t.feedbackTitle)}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>${escapeHtml(t.feedbackBtn)}</span>
+        </button>
         <button type="button" class="btn btn--topbar" id="nav-upload-btn" aria-label="${escapeHtml(t.navAction)}">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -617,6 +623,30 @@ ${head}
     </div>
   </div>
 
+  <div class="share-backdrop" id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title" hidden>
+    <div class="share-dialog">
+      <div class="share-dialog-head">
+        <div>
+          <h2 id="feedback-modal-title">${escapeHtml(t.feedbackTitle)}</h2>
+          <p>${escapeHtml(t.feedbackDesc)}</p>
+        </div>
+        <button type="button" class="share-close-btn" id="feedback-close-btn" aria-label="${escapeHtml(t.shareClose)}">×</button>
+      </div>
+      <form class="feedback-form" id="feedback-form">
+        <div class="feedback-cats" role="radiogroup" aria-label="${escapeHtml(t.feedbackTitle)}">
+          <button type="button" class="feedback-cat-btn is-selected" data-fb-cat="bug" role="radio" aria-checked="true">${escapeHtml(t.feedbackCatBug)}</button>
+          <button type="button" class="feedback-cat-btn" data-fb-cat="idea" role="radio" aria-checked="false">${escapeHtml(t.feedbackCatIdea)}</button>
+          <button type="button" class="feedback-cat-btn" data-fb-cat="other" role="radio" aria-checked="false">${escapeHtml(t.feedbackCatOther)}</button>
+        </div>
+        <textarea class="feedback-textarea" id="feedback-message" rows="4" maxlength="2000" required placeholder="${escapeHtml(t.feedbackPlaceholder)}"></textarea>
+        <input type="text" class="feedback-input" id="feedback-contact" maxlength="120" placeholder="${escapeHtml(t.feedbackContactPlaceholder)}">
+        <input type="text" id="feedback-hp" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;pointer-events:none" aria-hidden="true">
+        <p class="feedback-status" id="feedback-status" role="status" aria-live="polite" hidden></p>
+        <button type="submit" class="btn btn--primary feedback-submit-btn" id="feedback-submit-btn">${escapeHtml(t.feedbackSubmit)}</button>
+      </form>
+    </div>
+  </div>
+
   <script id="boot-config" type="application/json">${bootConfig}</script>
   <script type="module" src="/js/app.js"></script>
 </body>
@@ -703,4 +733,134 @@ export function renderSitemapXml(origin) {
     .map((path) => `  <url><loc>${escapeHtml(`${origin}${path}`)}</loc></url>`)
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</urlset>\n`;
+}
+
+export function renderFeedbackAdminPage({ origin, env }) {
+  const head = buildHead({
+    lang: "ko",
+    origin,
+    title: "비밀 피드백 관리 | Zero Work Studio",
+    description: "운영자 전용 비공개 피드백 게시판",
+    canonicalPath: "/admin/feedback",
+    env,
+  });
+  return `<!doctype html>
+<html lang="ko">
+${head}
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand brand-tab is-active" href="/"><span class="brand-icon" aria-hidden="true">Z</span><span>Zero Work Studio · 비밀 피드백함</span></a>
+      <a class="btn btn--secondary" href="/">스튜디오로 돌아가기</a>
+    </div>
+  </header>
+  <main class="legal-main">
+    <div class="container" style="max-width:860px">
+      <h1>운영자 전용 비밀 피드백함</h1>
+      <p class="lead">사용자가 남긴 비공개 개선 요청·오류 제보를 비밀번호 인증 후 확인하고 관리합니다</p>
+      <form id="admin-auth-form" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px">
+        <input id="admin-key-input" type="password" class="feedback-input" style="flex:1;min-width:220px" placeholder="관리자 비밀번호 입력" required>
+        <button type="submit" class="btn btn--primary" style="min-height:42px">잠금 해제</button>
+        <button type="button" id="admin-refresh-btn" class="btn btn--secondary" hidden>새로고침</button>
+      </form>
+      <p id="admin-status" class="feedback-status" hidden></p>
+      <div id="admin-list" style="display:flex;flex-direction:column;gap:12px"></div>
+    </div>
+  </main>
+  <script>
+    (function () {
+      const form = document.getElementById("admin-auth-form");
+      const input = document.getElementById("admin-key-input");
+      const refreshBtn = document.getElementById("admin-refresh-btn");
+      const statusEl = document.getElementById("admin-status");
+      const listEl = document.getElementById("admin-list");
+      const STORE_KEY = "zws.feedback.adminKey";
+      const catNames = { bug: "불편·오류", idea: "기능 제안", other: "기타 문의" };
+
+      function showStatus(msg, isError) {
+        statusEl.hidden = !msg;
+        statusEl.textContent = msg || "";
+        statusEl.classList.toggle("is-error", Boolean(isError));
+      }
+
+      async function loadItems(key) {
+        showStatus("불러오는 중...", false);
+        const res = await fetch("/api/admin/feedback", {
+          headers: { authorization: "Bearer " + key },
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          sessionStorage.removeItem(STORE_KEY);
+          refreshBtn.hidden = true;
+          listEl.innerHTML = "";
+          showStatus(res.status === 401 ? "비밀번호가 올바르지 않습니다" : "서버 설정을 확인해 주세요 (HTTP " + res.status + ")", true);
+          return;
+        }
+        sessionStorage.setItem(STORE_KEY, key);
+        refreshBtn.hidden = false;
+        const data = await res.json();
+        const items = data.items || [];
+        listEl.innerHTML = "";
+        if (!items.length) {
+          showStatus("아직 등록된 비밀 피드백이 없습니다", false);
+          return;
+        }
+        showStatus("총 " + items.length + "건의 비밀 피드백", false);
+        for (const item of items) {
+          const card = document.createElement("article");
+          card.className = "legal-card";
+          const head = document.createElement("div");
+          head.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap";
+          const meta = document.createElement("div");
+          meta.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.78rem;color:var(--color-muted)";
+          const badge = document.createElement("span");
+          badge.className = "lime-pill";
+          badge.textContent = catNames[item.category] || item.category;
+          const info = document.createElement("span");
+          info.textContent = (item.app === "lyric" ? "리릭 뮤직" : "AI 업스케일") + " · " + (item.lang || "ko").toUpperCase() + " · " + (item.createdAt || "");
+          meta.append(badge, info);
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "tool-btn";
+          del.textContent = "삭제";
+          del.addEventListener("click", async () => {
+            const dRes = await fetch("/api/admin/feedback?key=" + encodeURIComponent(item.key), {
+              method: "DELETE",
+              headers: { authorization: "Bearer " + key },
+            });
+            if (dRes.ok) loadItems(key);
+          });
+          head.append(meta, del);
+          const body = document.createElement("p");
+          body.style.cssText = "white-space:pre-wrap;color:var(--color-ink);font-size:0.95rem;line-height:1.65;margin-bottom:8px";
+          body.textContent = item.message || "";
+          card.append(head, body);
+          if (item.contact) {
+            const contact = document.createElement("p");
+            contact.style.cssText = "font-size:0.8rem;color:var(--color-muted)";
+            contact.textContent = "회신 연락처: " + item.contact;
+            card.append(contact);
+          }
+          listEl.append(card);
+        }
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const key = input.value.trim();
+        if (key) loadItems(key);
+      });
+      refreshBtn.addEventListener("click", () => {
+        const key = sessionStorage.getItem(STORE_KEY) || input.value.trim();
+        if (key) loadItems(key);
+      });
+      const saved = sessionStorage.getItem(STORE_KEY);
+      if (saved) {
+        input.value = saved;
+        loadItems(saved);
+      }
+    })();
+  </script>
+</body>
+</html>`;
 }

@@ -224,7 +224,7 @@ async function ensureAudioGraph() {
     const source = audioCtx.createMediaElementSource(audio);
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 1024;
-    analyser.smoothingTimeConstant = 0.72;
+    analyser.smoothingTimeConstant = 0.56;
     freqData = new Uint8Array(analyser.frequencyBinCount);
     mediaDest = audioCtx.createMediaStreamDestination();
     source.connect(analyser);
@@ -244,11 +244,66 @@ function loadImage(file) {
   });
 }
 
-// File inputs
+// File inputs + multi-file drag-and-drop onto preview & drop-zone
+async function handleSrt(file) {
+  if (!file || state.recording) return;
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const enc = buf[0] === 0xff && buf[1] === 0xfe ? 'utf-16le' : buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : 'utf-8';
+    state.cues = parseSrt(new TextDecoder(enc, { fatal: true }).decode(buf));
+    $('srt-label').textContent = t().cuesLoaded(file.name, state.cues.length);
+    $('result-actions').hidden = true;
+    $('result-video').hidden = true;
+    updateReady();
+    setStatus(state.audioFile ? t().statusReady : t().statusNeedAudio);
+    drawFrame();
+  } catch (err) {
+    state.cues = [];
+    updateReady();
+    setStatus(err.message, true);
+  }
+}
+
+async function handleCover(file) {
+  if (!file || state.recording) return;
+  try {
+    state.coverImg = await loadImage(file);
+    $('cover-label').textContent = file.name;
+    drawFrame();
+  } catch (err) { setStatus(err.message, true); }
+}
+
+async function handleDroppedFiles(fileList) {
+  if (!fileList || !fileList.length || state.recording) return;
+  for (const file of [...fileList]) {
+    const lower = (file.name || '').toLowerCase();
+    if (lower.endsWith('.srt')) {
+      await handleSrt(file);
+    } else if (file.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|flac|aac)$/i.test(lower)) {
+      handleAudio(file);
+    } else if (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(lower)) {
+      await handleCover(file);
+    }
+  }
+}
+
 $('audio-file').addEventListener('change', e => handleAudio(e.target.files[0]));
 $('drop-zone').addEventListener('dragover', e => { e.preventDefault(); $('drop-zone').classList.add('dragover'); });
 $('drop-zone').addEventListener('dragleave', () => $('drop-zone').classList.remove('dragover'));
-$('drop-zone').addEventListener('drop', e => { e.preventDefault(); $('drop-zone').classList.remove('dragover'); handleAudio(e.dataTransfer.files[0]); });
+$('drop-zone').addEventListener('drop', e => { e.preventDefault(); $('drop-zone').classList.remove('dragover'); handleDroppedFiles(e.dataTransfer.files); });
+
+const previewDrop = document.querySelector('.preview-wrap');
+if (previewDrop) {
+  previewDrop.addEventListener('dragover', e => { e.preventDefault(); previewDrop.classList.add('dragover'); });
+  previewDrop.addEventListener('dragleave', e => {
+    if (!previewDrop.contains(e.relatedTarget)) previewDrop.classList.remove('dragover');
+  });
+  previewDrop.addEventListener('drop', e => {
+    e.preventDefault();
+    previewDrop.classList.remove('dragover');
+    handleDroppedFiles(e.dataTransfer.files);
+  });
+}
 
 function handleAudio(file) {
   if (!file || state.recording) return;
@@ -269,15 +324,7 @@ function handleAudio(file) {
   drawFrame();
 }
 
-$('cover-file').addEventListener('change', async e => {
-  const file = e.target.files[0];
-  if (!file || state.recording) return;
-  try {
-    state.coverImg = await loadImage(file);
-    $('cover-label').textContent = file.name;
-    drawFrame();
-  } catch (err) { setStatus(err.message, true); }
-});
+$('cover-file').addEventListener('change', e => handleCover(e.target.files[0]));
 
 $('background-change').addEventListener('click', () => $('background-file').click());
 $('background-file').addEventListener('change', async e => {
@@ -299,25 +346,7 @@ $('background-clear').addEventListener('click', () => {
   drawFrame();
 });
 
-$('srt-file').addEventListener('change', async e => {
-  const file = e.target.files[0];
-  if (!file || state.recording) return;
-  try {
-    const buf = new Uint8Array(await file.arrayBuffer());
-    const enc = buf[0] === 0xff && buf[1] === 0xfe ? 'utf-16le' : buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : 'utf-8';
-    state.cues = parseSrt(new TextDecoder(enc, { fatal: true }).decode(buf));
-    $('srt-label').textContent = t().cuesLoaded(file.name, state.cues.length);
-    $('result-actions').hidden = true;
-    $('result-video').hidden = true;
-    updateReady();
-    setStatus(state.audioFile ? t().statusReady : t().statusNeedAudio);
-    drawFrame();
-  } catch (err) {
-    state.cues = [];
-    updateReady();
-    setStatus(err.message, true);
-  }
-});
+$('srt-file').addEventListener('change', e => handleSrt(e.target.files[0]));
 
 titleInput.addEventListener('input', () => {
   state.title = titleInput.value.trim() || (state.audioFile ? state.audioFile.name.replace(/\.[^.]+$/, '') : '');
@@ -547,26 +576,70 @@ function drawFrame() {
   }
   ctx.restore();
 
-  // Audio Visualizer
-  const barCount = 44;
-  const vizX = isPortrait ? W * 0.12 : artX;
-  const vizW = isPortrait ? W * 0.76 : W * 0.34;
-  const vizY = isPortrait ? H * 0.79 : H * 0.73;
-  const vizH = isPortrait ? H * 0.048 : H * 0.065;
-  if (analyser && !audio.paused) analyser.getByteFrequencyData(freqData);
-  const slotW = vizW / barCount;
-  const barW = Math.max(2, slotW * 0.56);
-  for (let i = 0; i < barCount; i++) {
-    let energy = 0.12;
-    if (freqData && !audio.paused) {
-      const idx = Math.min(freqData.length - 1, Math.floor((i / barCount) * freqData.length * 0.55));
-      energy = Math.max(0.1, (freqData[idx] / 255) ** 1.35);
-    }
-    const bh = vizH * energy;
-    ctx.fillStyle = i < 10 ? th.accent : ink + 'cc';
-    drawRoundedRect(vizX + i * slotW, vizY + vizH - bh, barW, bh, 99);
-    ctx.fill();
+  // Dynamic Symmetric Audio Visualizer (center-out punch + peak caps + gradient glow)
+  const barCount = 40;
+  if (!state.vizPeaks || state.vizPeaks.length !== barCount) {
+    state.vizPeaks = new Float32Array(barCount);
   }
+  const vizX = isPortrait ? W * 0.11 : artX;
+  const vizW = isPortrait ? W * 0.78 : W * 0.34;
+  const vizH = isPortrait ? H * 0.088 : H * 0.115;
+  const vizY = isPortrait ? H * 0.745 : H * 0.675;
+  const isPlaying = Boolean(analyser && freqData && !audio.paused);
+  if (isPlaying) analyser.getByteFrequencyData(freqData);
+  const slotW = vizW / barCount;
+  const barW = Math.max(3, slotW * 0.58);
+  const half = (barCount - 1) / 2;
+
+  ctx.save();
+  for (let i = 0; i < barCount; i++) {
+    const distNorm = Math.abs(i - half) / half; // 0 at center, 1 at edges
+    let energy;
+    if (isPlaying) {
+      // Map low/mid punch toward center, crisp highs toward edges
+      const freqPos = Math.pow(distNorm, 1.35) * 0.52;
+      const idx = Math.min(freqData.length - 1, Math.floor(freqPos * freqData.length));
+      const idxNext = Math.min(freqData.length - 1, idx + 1);
+      const raw = ((freqData[idx] + freqData[idxNext]) * 0.5) / 255;
+      const centerBoost = 1.24 - distNorm * 0.28;
+      energy = Math.min(1, Math.max(0.08, Math.pow(raw, 0.78) * centerBoost));
+    } else {
+      // Sculpted dynamic wave silhouette when idle/paused
+      const wave = 0.5 + 0.5 * Math.sin(i * 0.55 + 0.8);
+      energy = Math.max(0.12, (0.22 + 0.42 * (1 - distNorm * 0.72)) * (0.65 + 0.35 * wave));
+    }
+
+    // Smooth peak-cap decay
+    if (energy > state.vizPeaks[i]) state.vizPeaks[i] = energy;
+    else state.vizPeaks[i] = Math.max(energy, state.vizPeaks[i] - (isPlaying ? 0.022 : 0.01));
+
+    const bh = Math.max(4, vizH * energy);
+    const bx = vizX + i * slotW + (slotW - barW) / 2;
+    const by = vizY + vizH - bh;
+
+    const grad = ctx.createLinearGradient(bx, vizY + vizH, bx, by);
+    grad.addColorStop(0, th.accent);
+    grad.addColorStop(1, ink);
+    ctx.fillStyle = grad;
+    if (energy > 0.55 && th.artwork !== 'paper') {
+      ctx.shadowColor = th.accent + '88';
+      ctx.shadowBlur = 10;
+    } else {
+      ctx.shadowBlur = 0;
+    }
+    drawRoundedRect(bx, by, barW, bh, 99);
+    ctx.fill();
+
+    // Floating peak cap dot
+    if (isPlaying && state.vizPeaks[i] > 0.18) {
+      const py = vizY + vizH - vizH * state.vizPeaks[i] - 5;
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = th.accent;
+      drawRoundedRect(bx, Math.max(vizY - 6, py), barW, 3, 99);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 
   // Timeline bar + clock
   const barY = vizY + vizH + H * 0.025;

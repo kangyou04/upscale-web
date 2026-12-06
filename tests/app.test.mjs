@@ -197,3 +197,61 @@ test("server-side per-IP daily AI 2.0 quota enforces 2 runs/day across enhance a
     globalThis.fetch = origFetch;
   }
 });
+
+test("private feedback API stores messages privately and enforces admin auth", async () => {
+  const fbEnv = { ...ENV, FEEDBACK_ADMIN_KEY: "secret-admin-pass-123" };
+
+  // Unauthorized admin read is blocked
+  const unauth = await worker.fetch(new Request("https://upscale.example.com/api/admin/feedback"), fbEnv);
+  assert.equal(unauth.status, 401);
+
+  // Too-short message rejected
+  const bad = await worker.fetch(
+    new Request("https://upscale.example.com/api/feedback", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.5" },
+      body: JSON.stringify({ message: "hi" }),
+    }),
+    fbEnv,
+  );
+  assert.equal(bad.status, 400);
+
+  // Valid submission succeeds
+  const postRes = await worker.fetch(
+    new Request("https://upscale.example.com/api/feedback", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.5" },
+      body: JSON.stringify({ category: "idea", app: "lyric", lang: "ko", contact: "test@example.com", message: "가사 폰트 크기 옵션도 있으면 좋겠어요" }),
+    }),
+    fbEnv,
+  );
+  assert.equal(postRes.status, 201);
+
+  // Authorized admin reads the private message
+  const listRes = await worker.fetch(
+    new Request("https://upscale.example.com/api/admin/feedback", {
+      headers: { authorization: "Bearer secret-admin-pass-123" },
+    }),
+    fbEnv,
+  );
+  assert.equal(listRes.status, 200);
+  const listData = await listRes.json();
+  assert.equal(listData.ok, true);
+  assert.equal(listData.items.length, 1);
+  assert.equal(listData.items[0].message, "가사 폰트 크기 옵션도 있으면 좋겠어요");
+
+  // Authorized admin deletes the message
+  const delRes = await worker.fetch(
+    new Request(`https://upscale.example.com/api/admin/feedback?key=${encodeURIComponent(listData.items[0].key)}`, {
+      method: "DELETE",
+      headers: { authorization: "Bearer secret-admin-pass-123" },
+    }),
+    fbEnv,
+  );
+  assert.equal(delRes.status, 200);
+
+  // Admin HTML page renders with noindex header
+  const adminPage = await worker.fetch(new Request("https://upscale.example.com/admin/feedback"), fbEnv);
+  assert.equal(adminPage.status, 200);
+  assert.equal(adminPage.headers.get("x-robots-tag"), "noindex, nofollow");
+});

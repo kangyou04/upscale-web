@@ -1,10 +1,12 @@
 import { resolveLangFromPath } from "./src/i18n.mjs";
-import { renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml } from "./src/pages.mjs";
+import { renderFeedbackAdminPage, renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml } from "./src/pages.mjs";
 
 const AI20_DAILY_LIMIT = 2;
+const FEEDBACK_DAILY_LIMIT = 5;
 const memoryQuotaFallback = new Map();
+const memoryFeedbackFallback = new Map();
 
-function htmlResponse(html, status = 200) {
+function htmlResponse(html, status = 200, extraHeaders = {}) {
   return new Response(html, {
     status,
     headers: {
@@ -12,8 +14,49 @@ function htmlResponse(html, status = 200) {
       "cache-control": "public, max-age=300",
       "x-content-type-options": "nosniff",
       "referrer-policy": "strict-origin-when-cross-origin",
+      "content-security-policy": "frame-ancestors 'self'",
+      ...extraHeaders,
     },
   });
+}
+
+function timingSafeEqualStr(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const maxLen = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < maxLen; i += 1) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+function verifyFeedbackAdmin(request, env) {
+  const expected = env?.FEEDBACK_ADMIN_KEY?.trim();
+  if (!expected) return { ok: false, status: 503, error: "Admin passcode not configured" };
+  const auth = request.headers.get("authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!token || !timingSafeEqualStr(token, expected)) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+  return { ok: true };
+}
+
+async function readFeedbackRate(request, origin) {
+  const date = getKstDateKey();
+  const ipHash = await hashIp(`fb:${getClientIp(request)}`);
+  const cacheUrl = `${origin}/__internal/fb-quota/${date}/${ipHash}`;
+  let used = 0;
+  try {
+    if (typeof caches !== "undefined" && caches?.default) {
+      const hit = await caches.default.match(new Request(cacheUrl));
+      if (hit) used = Math.max(0, Number((await hit.json())?.used) || 0);
+    } else {
+      used = Math.max(0, Number(memoryQuotaFallback.get(cacheUrl)) || 0);
+    }
+  } catch {
+    used = Math.max(0, Number(memoryQuotaFallback.get(cacheUrl)) || 0);
+  }
+  return { cacheUrl, used };
 }
 
 function resolveOrigin(request, env) {
@@ -130,6 +173,95 @@ export default {
 
     if (pathname === "/licenses") {
       return htmlResponse(renderLegalPage({ kind: "licenses", origin, env }));
+    }
+
+    if (pathname === "/admin/feedback") {
+      return htmlResponse(renderFeedbackAdminPage({ origin, env }), 200, {
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+      });
+    }
+
+    if (pathname === "/api/feedback") {
+      if (request.method !== "POST") {
+        return Response.json({ error: "Method Not Allowed" }, { status: 405 });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return Response.json({ error: "Invalid JSON" }, { status: 400 });
+      }
+      // Silent honeypot trap for bots
+      if (typeof body?.website === "string" && body.website.trim().length > 0) {
+        return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+      }
+      const message = String(body?.message || "").trim();
+      if (message.length < 3 || message.length > 2000) {
+        return Response.json({ error: "INVALID_MESSAGE" }, { status: 400 });
+      }
+      const rate = await readFeedbackRate(request, origin);
+      if (rate.used >= FEEDBACK_DAILY_LIMIT) {
+        return Response.json({ error: "FEEDBACK_DAILY_LIMIT" }, { status: 429, headers: { "cache-control": "no-store" } });
+      }
+      const allowedCats = new Set(["bug", "idea", "other"]);
+      const category = allowedCats.has(body?.category) ? body.category : "other";
+      const contact = String(body?.contact || "").trim().slice(0, 120);
+      const app = body?.app === "lyric" ? "lyric" : "upscale";
+      const lang = ["ko", "en", "ja", "zh"].includes(body?.lang) ? body.lang : "ko";
+      const now = Date.now();
+      const rand = Math.random().toString(36).slice(2, 8);
+      const reverseTs = String(9999999999999 - now).padStart(13, "0");
+      const key = `fb:${reverseTs}:${rand}`;
+      const record = {
+        key,
+        createdAt: new Date(now + 9 * 60 * 60 * 1000).toISOString().replace("T", " ").slice(0, 19) + " KST",
+        category,
+        app,
+        lang,
+        contact,
+        message,
+      };
+      if (env?.FEEDBACK_KV) {
+        await env.FEEDBACK_KV.put(key, JSON.stringify(record));
+      } else {
+        memoryFeedbackFallback.set(key, record);
+      }
+      await writeIpQuota(rate.cacheUrl, rate.used + 1);
+      return Response.json({ ok: true }, { status: 201, headers: { "cache-control": "no-store" } });
+    }
+
+    if (pathname === "/api/admin/feedback") {
+      const auth = verifyFeedbackAdmin(request, env);
+      if (!auth.ok) {
+        return Response.json({ error: auth.error }, { status: auth.status, headers: { "cache-control": "no-store" } });
+      }
+      if (request.method === "GET") {
+        let items = [];
+        if (env?.FEEDBACK_KV) {
+          const list = await env.FEEDBACK_KV.list({ prefix: "fb:", limit: 100 });
+          const values = await Promise.all(list.keys.map((k) => env.FEEDBACK_KV.get(k.name, "json")));
+          items = values.filter(Boolean);
+        } else {
+          items = [...memoryFeedbackFallback.entries()]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([, v]) => v);
+        }
+        return Response.json({ ok: true, items }, { headers: { "cache-control": "no-store" } });
+      }
+      if (request.method === "DELETE") {
+        const key = url.searchParams.get("key") || "";
+        if (!key.startsWith("fb:")) {
+          return Response.json({ error: "Invalid key" }, { status: 400 });
+        }
+        if (env?.FEEDBACK_KV) {
+          await env.FEEDBACK_KV.delete(key);
+        } else {
+          memoryFeedbackFallback.delete(key);
+        }
+        return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+      }
+      return Response.json({ error: "Method Not Allowed" }, { status: 405 });
     }
 
     if (pathname === "/api/health") {
