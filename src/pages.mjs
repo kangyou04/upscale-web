@@ -175,7 +175,6 @@ ${head}
         </a>
       </div>
       <nav class="topnav" id="upscale-topnav" aria-label="Primary">
-        <a href="#studio">${escapeHtml(t.navStudio)}</a>
         <a href="#engines">${escapeHtml(t.navEngines)}</a>
         <a href="#guide">${escapeHtml(t.navGuide)}</a>
       </nav>

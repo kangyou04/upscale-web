@@ -69,7 +69,7 @@ html[lang="ko"] body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
+  flex: none;
 }
 
 .brand {
@@ -136,6 +136,7 @@ html[lang="ko"] body {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+  flex: none;
 }
 
 .topnav a {
@@ -1989,11 +1990,13 @@ html[data-theme="dark"] .notice-box.is-error {
 }
 
 /* Responsive Breakpoints */
-@media (max-width: 60rem) {
+@media (max-width: 72rem) {
   .topnav {
     display: none;
   }
+}
 
+@media (max-width: 60rem) {
   .dock-primary-row {
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
