@@ -703,26 +703,38 @@ const upscaleView = document.getElementById("upscale-view");
 const upscaleTopnav = document.getElementById("upscale-topnav");
 const lyricView = document.getElementById("lyric-view");
 const lyricFrame = document.getElementById("lyric-frame");
+const voiceView = document.getElementById("voice-view");
+const voiceFrame = document.getElementById("voice-frame");
 let activeAppTab = "upscale";
 let lyricLoaded = false;
+let voiceLoaded = false;
+let pendingLyricPayload = null;
 
 function setActiveAppTab(tab, updateHistory = true) {
   const isLyric = tab === "lyric";
-  activeAppTab = isLyric ? "lyric" : "upscale";
+  const isVoice = tab === "voice";
+  activeAppTab = isLyric ? "lyric" : isVoice ? "voice" : "upscale";
+  const isUpscale = activeAppTab === "upscale";
+
   appTabs.forEach((btn) => {
     const selected = btn.dataset.appTab === activeAppTab;
     btn.classList.toggle("is-active", selected);
     btn.setAttribute("aria-selected", String(selected));
   });
-  if (upscaleView) upscaleView.hidden = isLyric;
-  if (upscaleTopnav) upscaleTopnav.hidden = isLyric;
-  if (el.navUploadBtn) el.navUploadBtn.hidden = isLyric;
-  if (el.runtimePill) el.runtimePill.hidden = isLyric;
+  if (upscaleView) upscaleView.hidden = !isUpscale;
+  if (upscaleTopnav) upscaleTopnav.hidden = !isUpscale;
+  if (el.navUploadBtn) el.navUploadBtn.hidden = !isUpscale;
+  if (el.runtimePill) el.runtimePill.hidden = !isUpscale;
   if (lyricView) lyricView.hidden = !isLyric;
+  if (voiceView) voiceView.hidden = !isVoice;
 
   if (isLyric && lyricFrame && !lyricLoaded) {
     lyricFrame.src = `/lyric-music/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
     lyricLoaded = true;
+  }
+  if (isVoice && voiceFrame && !voiceLoaded) {
+    voiceFrame.src = `/srt-studio/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
+    voiceLoaded = true;
   }
 
   const lyricTitleMap = {
@@ -731,11 +743,22 @@ function setActiveAppTab(tab, updateHistory = true) {
     ja: "リリック動画 | Zero Work Studio",
     zh: "歌词视频 | Zero Work Studio",
   };
-  document.title = isLyric ? lyricTitleMap[CONFIG.lang] || lyricTitleMap.en : T.pageTitle;
+  const voiceTitleMap = {
+    ko: "AI 성우·자막 | Zero Work Studio",
+    en: "AI Voice & SRT | Zero Work Studio",
+    ja: "AI音声・字幕 | Zero Work Studio",
+    zh: "AI 配音·字幕 | Zero Work Studio",
+  };
+  document.title = isLyric
+    ? lyricTitleMap[CONFIG.lang] || lyricTitleMap.en
+    : isVoice
+      ? voiceTitleMap[CONFIG.lang] || voiceTitleMap.en
+      : T.pageTitle;
 
   if (updateHistory) {
     const url = new URL(window.location.href);
     if (isLyric) url.searchParams.set("app", "lyric");
+    else if (isVoice) url.searchParams.set("app", "voice");
     else url.searchParams.delete("app");
     history.replaceState(null, "", url.pathname + url.search);
   }
@@ -750,15 +773,68 @@ appTabs.forEach((btn) => {
   });
 });
 
+let pendingVoicePayload = null;
+
+lyricFrame?.addEventListener("load", () => {
+  if (pendingLyricPayload && lyricFrame?.contentWindow) {
+    const payload = pendingLyricPayload;
+    pendingLyricPayload = null;
+    setTimeout(() => {
+      lyricFrame.contentWindow?.postMessage({ type: "load-from-voice", ...payload }, window.location.origin);
+    }, 220);
+  }
+});
+
+voiceFrame?.addEventListener("load", () => {
+  if (pendingVoicePayload && voiceFrame?.contentWindow) {
+    const payload = pendingVoicePayload;
+    pendingVoicePayload = null;
+    setTimeout(() => {
+      voiceFrame.contentWindow?.postMessage({ type: "load-from-lyric", ...payload }, window.location.origin);
+    }, 220);
+  }
+});
+
 window.addEventListener("message", (event) => {
   if (event.origin !== window.location.origin) return;
   if (event.data?.type === "lyric-height" && lyricFrame && typeof event.data.height === "number") {
     lyricFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
   }
+  if (event.data?.type === "voice-height" && voiceFrame && typeof event.data.height === "number") {
+    voiceFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
+  }
+  if (event.data?.type === "send-to-lyric" && event.data.audioBlob) {
+    const payload = {
+      audioBlob: event.data.audioBlob,
+      audioName: event.data.audioName || "ai-voice.wav",
+      srtText: event.data.srtText || "",
+    };
+    const wasLoaded = lyricLoaded;
+    setActiveAppTab("lyric", true);
+    if (wasLoaded && lyricFrame?.contentWindow) {
+      lyricFrame.contentWindow.postMessage({ type: "load-from-voice", ...payload }, window.location.origin);
+    } else {
+      pendingLyricPayload = payload;
+    }
+  }
+  if (event.data?.type === "open-voice-sync") {
+    const payload = {
+      audioBlob: event.data.audioBlob || null,
+      audioName: event.data.audioName || "",
+    };
+    const wasLoaded = voiceLoaded;
+    setActiveAppTab("voice", true);
+    if (wasLoaded && voiceFrame?.contentWindow) {
+      voiceFrame.contentWindow.postMessage({ type: "load-from-lyric", ...payload }, window.location.origin);
+    } else {
+      pendingVoicePayload = payload;
+    }
+  }
 });
 
-if (new URLSearchParams(window.location.search).get("app") === "lyric") {
-  setActiveAppTab("lyric", false);
+const initialAppParam = new URLSearchParams(window.location.search).get("app");
+if (initialAppParam === "lyric" || initialAppParam === "voice") {
+  setActiveAppTab(initialAppParam, false);
 }
 
 el.themeToggleBtn?.addEventListener("click", () => {
@@ -771,6 +847,7 @@ el.themeToggleBtn?.addEventListener("click", () => {
     // Ignore storage errors.
   }
   lyricFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
+  voiceFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
 });
 
 // Multi-platform Share modal
@@ -1014,9 +1091,9 @@ el.langMenu?.querySelectorAll("[data-lang]").forEach((item) => {
     } catch {
       // Ignore.
     }
-    if (activeAppTab === "lyric") {
+    if (activeAppTab === "lyric" || activeAppTab === "voice") {
       event.preventDefault();
-      window.location.href = `${item.getAttribute("href")}?app=lyric`;
+      window.location.href = `${item.getAttribute("href")}?app=${activeAppTab}`;
     }
   });
 });

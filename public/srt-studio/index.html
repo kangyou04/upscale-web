@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AI 성우 · 자막 스튜디오 (로컬 테스트) | Zero Work Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <script>(function(){try{var p=new URLSearchParams(location.search);if(p.get("embed")==="1")document.documentElement.dataset.embed="1";var t=localStorage.getItem("ai-photo-upscale.theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-wrap">
+        <a class="brand" href="/">← 스튜디오</a>
+        <span class="title-chip"><span class="icon-box">AI</span> 성우 · 자막 원스텝 <span class="badge-lime">LOCAL</span></span>
+      </div>
+      <div class="header-meta">
+        <span class="status-pill"><i class="dot"></i> 기기 내 100% 로컬 WebGPU 처리</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container studio-main">
+    <section class="hero">
+      <h1 data-i18n="heroTitle">AI 성우 음성과 SRT 자막을 한 화면에서 바로</h1>
+      <p data-i18n="heroDesc">대본을 입력하면 한국어 AI 성우(WAV)와 싱크 맞춘 자막(SRT)이 한 번에 완성되고, 기존 음원·영상에서도 바로 자막을 뽑을 수 있습니다</p>
+    </section>
+
+    <div class="unified-grid">
+      <!-- LEFT: Source (AI Voice Generator OR External Audio Upload) -->
+      <section class="panel source-panel">
+        <div class="source-tabs" role="tablist" aria-label="입력 방식">
+          <button type="button" class="source-tab is-active" data-source="tts" data-i18n="tabTts" role="tab" aria-selected="true">AI 성우 + 자막 원스텝</button>
+          <button type="button" class="source-tab" data-source="upload" data-i18n="tabUpload" role="tab" aria-selected="false">내 음원·영상 자막 추출</button>
+        </div>
+
+        <!-- Source A: Supertonic 2 One-Step Voice + Exact SRT -->
+        <div id="pane-tts" class="source-pane">
+          <label class="field">
+            <span>대본 입력 (줄바꿈마다 자막 1줄로 자동 분리)</span>
+            <textarea id="tts-text" rows="6" class="lyrics-input" placeholder="한 줄씩 입력하면 음성과 정확한 SRT 자막이 동시에 생성됩니다">안녕하세요, 제로 워크 스튜디오입니다.
+설치 없이 브라우저에서 바로 자연스러운 한국어 AI 성우를 만들 수 있습니다.
+음성 파일과 싱크가 딱 맞는 SRT 자막까지 한 번에 완성해 보세요.</textarea>
+          </label>
+
+          <div class="tts-options">
+            <label class="field">
+              <span>언어</span>
+              <select id="tts-lang">
+                <option value="ko" selected>한국어 (ko)</option>
+                <option value="ko-en">한국어 + 영어 (혼합)</option>
+                <option value="en">English (en)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>성우 목소리 (10종)</span>
+              <div class="voice-select-row">
+                <select id="tts-voice">
+                  <option value="F1" selected>여성 1 (F1 · 차분/표준)</option>
+                  <option value="F2">여성 2 (F2 · 밝음)</option>
+                  <option value="F3">여성 3 (F3 · 부드러움)</option>
+                  <option value="F4">여성 4 (F4 · 또렷함)</option>
+                  <option value="F5">여성 5 (F5 · 내레이션)</option>
+                  <option value="M1">남성 1 (M1 · 표준)</option>
+                  <option value="M2">남성 2 (M2 · 중저음)</option>
+                  <option value="M3">남성 3 (M3 · 활기참)</option>
+                  <option value="M4">남성 4 (M4 · 다큐/안정)</option>
+                  <option value="M5">남성 5 (M5 · 내레이션)</option>
+                </select>
+                <button type="button" id="preview-voice-btn" class="btn-preview" title="선택한 성우 목소리 미리듣기">▶ <span data-i18n="previewBtn">미리듣기</span></button>
+              </div>
+            </label>
+            <label class="field">
+              <span>품질 단계</span>
+              <select id="tts-steps">
+                <option value="5">빠름 (5 steps)</option>
+                <option value="10" selected>표준 추천 (10 steps)</option>
+                <option value="15">고품질 (15 steps)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>속도 (<span id="tts-speed-val" class="mono">1.05x</span>)</span>
+              <input id="tts-speed" type="range" min="0.8" max="1.25" step="0.05" value="1.05">
+            </label>
+          </div>
+
+          <button type="button" id="run-tts-btn" class="btn-primary btn-full">음성 + SRT 자막 한 번에 생성</button>
+
+          <div class="progress-wrap" id="tts-progress-wrap" hidden>
+            <div class="progress-head">
+              <span id="tts-status-text">AI 성우 엔진 준비 중...</span>
+              <span id="tts-progress-pct" class="mono">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="tts-progress-fill"></div></div>
+          </div>
+          <p class="hint-text hint-friendly" data-i18n="ttsHint">첫 실행 시에만 AI 엔진이 브라우저에 1회 다운로드되며(약 10~30초), 다음부터는 추가 다운로드 없이 바로 실행됩니다 · 문장별로 오타 0% SRT가 함께 생성됩니다</p>
+        </div>
+
+        <!-- Source B: Upload Audio/Video -> Local AI Subtitle Extraction -->
+        <div id="pane-upload" class="source-pane" hidden>
+          <div class="drop-box" id="drop-zone">
+            <label class="file-btn" for="media-file">
+              <span class="icon-box">↑</span>
+              <span>
+                <strong id="file-name">음원 또는 영상 선택 (MP3 · WAV · M4A · MP4)</strong>
+                <small>여기에 끌어놓거나 클릭해서 선택 · 서버 전송 없음</small>
+              </span>
+              <input id="media-file" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.mp4,.webm" hidden>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>추출 언어</span>
+            <select id="ai-lang">
+              <option value="korean" selected>한국어 · 한영 혼합 (추천)</option>
+              <option value="english">영어 (English)</option>
+              <option value="japanese">일본어 (Japanese)</option>
+              <option value="chinese">중국어 (Chinese)</option>
+              <option value="auto">자동 감지 (다국어)</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span data-i18n="lyricsPasteLabel">원본 가사 붙여넣기 (선택 · 입력 시 오타 0% 자동 싱크)</span>
+            <textarea id="ai-lyrics" rows="4" class="lyrics-input lyrics-input--compact" placeholder="인터넷에서 복사한 가사를 붙여넣으면 AI가 보컬 시간에 맞춰 오타 0%로 싱크합니다 (비워두면 자동 받아쓰기)"></textarea>
+          </label>
+
+          <div class="upload-actions">
+            <button type="button" id="run-ai-btn" class="btn-primary btn-full" disabled>AI 자막 자동 추출 시작</button>
+            <button type="button" id="align-lyrics-btn" class="btn-ghost btn-full" data-i18n="alignLyricsBtn" hidden>붙여넣은 가사로 즉시 싱크 다시 맞추기</button>
+          </div>
+
+          <div class="progress-wrap" id="ai-progress-wrap" hidden>
+            <div class="progress-head">
+              <span id="ai-status-text">AI 자막 엔진 준비 중...</span>
+              <span id="ai-progress-pct" class="mono">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="ai-progress-fill"></div></div>
+          </div>
+          <p class="hint-text hint-friendly" data-i18n="uploadHint">첫 실행 시에만 AI 엔진이 브라우저에 1회 다운로드되며, 다음부터는 다운로드 없이 바로 실행됩니다
+권장: 음성 최대 30분 · 100MB 이하</p>
+          <p class="hint-text" data-i18n="uploadCaveat">참고: 반주가 큰 노래나 발음이 흐릿한 구간은 오인식·누락될 수 있으니, 추출 후 오른쪽 편집 창에서 문장과 시간을 직접 다듬어 주세요</p>
+        </div>
+      </section>
+
+      <!-- RIGHT: Live Audio Preview + Inline SRT Editor + Downloads -->
+      <section class="panel output-panel">
+        <div class="panel-head">
+          <h2 data-i18n="outHeading">결과 미리듣기 · 자막 편집</h2>
+          <div class="editor-actions">
+            <button type="button" id="send-lyric-btn" class="btn-ghost" data-i18n="sendLyricBtn" disabled hidden>리릭 뮤직으로 보내기 →</button>
+            <button type="button" id="download-wav-btn" class="btn-ghost" data-i18n="dlWav" disabled>.wav 저장 ↓</button>
+            <button type="button" id="copy-srt-btn" class="btn-ghost" data-i18n="copySrt" disabled>SRT 복사</button>
+            <button type="button" id="download-srt-btn" class="btn-lime" data-i18n="dlSrt" disabled>.srt 저장 ↓</button>
+          </div>
+        </div>
+
+        <div class="player-card" id="player-card" hidden>
+          <audio id="main-audio" controls class="audio-player"></audio>
+          <div class="player-meta-row">
+            <span id="audio-meta" class="mono meta-text"></span>
+            <button type="button" id="retranscribe-btn" class="btn-mini" hidden>AI로 자막 재추출</button>
+          </div>
+        </div>
+
+        <div id="cue-list" class="cue-list">
+          <div class="empty-state" data-i18n="emptyState">왼쪽에서 대본으로 음성 + SRT 한 번에 생성하거나, 음원·영상을 올려 자막을 추출해 보세요</div>
+        </div>
+      </section>
+    </div>
+
+    <section class="guide-section" aria-label="안내">
+      <div class="section-head">
+        <h2 data-i18n="aboutHeading">AI 성우·자막은 어떤 도구인가요?</h2>
+        <p data-i18n="aboutLead">가입·설치 없이 브라우저 안에서 한국어 내레이션 음성과 SRT 자막을 무료 무제한으로 만드는 스튜디오입니다</p>
+      </div>
+      <div class="feature-bento">
+        <article class="feature-card">
+          <div class="feature-card-top">
+            <div class="feature-title-wrap">
+              <span class="bento-icon bento-icon--lime" aria-hidden="true">🎙</span>
+              <h3 data-i18n="card1Title">AI 성우 + 자막 원스텝</h3>
+            </div>
+            <span class="feature-tag feature-tag--lime" data-i18n="card1Badge">오타 0%</span>
+          </div>
+          <p data-i18n="card1Desc">대본을 줄바꿈으로 입력하면 10가지 한국어·영어 성우 목소리로 음성을 합성하면서 각 문장의 정확한 길이에 맞춘 SRT 자막까지 동시에 완성합니다</p>
+          <dl class="feature-specs">
+            <div><dt data-i18n="card1K1">실행 위치</dt><dd data-i18n="card1V1">방문자 기기 내부 (미전송)</dd></div>
+            <div><dt data-i18n="card1K2">출력 결과</dt><dd data-i18n="card1V2">고음질 WAV + 정확 싱크 SRT</dd></div>
+          </dl>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card-top">
+            <div class="feature-title-wrap">
+              <span class="bento-icon bento-icon--neutral" aria-hidden="true">CC</span>
+              <h3 data-i18n="card2Title">내 음원·영상 자막 추출</h3>
+            </div>
+            <span class="feature-tag" data-i18n="card2Badge">무료 무제한</span>
+          </div>
+          <p data-i18n="card2Desc">MP3·WAV·M4A·MP4 파일을 끌어놓으면 브라우저 AI가 한국어·영어·일본어·중국어 자막을 추출하며, 화면에서 바로 수정해 캡컷이나 리릭 뮤직으로 넘길 수 있습니다</p>
+          <dl class="feature-specs">
+            <div><dt data-i18n="card2K1">권장 길이</dt><dd data-i18n="card2V1">최대 30분 · 100MB 이하</dd></div>
+            <div><dt data-i18n="card2K2">바로 연동</dt><dd data-i18n="card2V2">리릭 뮤직 1클릭 전송</dd></div>
+          </dl>
+        </article>
+      </div>
+
+      <div class="faq-wrap">
+        <div class="section-head">
+          <h2 data-i18n="faqHeading">자주 묻는 질문</h2>
+          <p data-i18n="faqLead">개인정보 보호 방식과 브라우저 실행 안내를 확인하세요</p>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary data-i18n="faqQ1">올린 음원이나 대본이 외부 서버로 전송되나요?</summary>
+            <p data-i18n="faqA1">아니요. 모든 대본·음성·자막 처리는 외부 서버로 전송되지 않고 현재 브라우저 안에서만 로컬로 실행됩니다</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faqQ2">첫 실행 때 잠깐 기다리는 이유가 무엇인가요?</summary>
+            <p data-i18n="faqA2">서버 없이 기기 안에서 무료 무제한으로 돌리기 위해 첫 1회만 AI 엔진을 브라우저 캐시에 불러오며, 두 번째부터는 즉시 실행됩니다</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faqQ3">만든 음성과 자막을 리릭 뮤직에 바로 쓸 수 있나요?</summary>
+            <p data-i18n="faqA3">네. 결과 상단의 '리릭 뮤직으로 보내기' 버튼을 누르면 다운로드·재업로드 없이 방금 만든 음성과 자막이 리릭 뮤직에 바로 입력됩니다</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

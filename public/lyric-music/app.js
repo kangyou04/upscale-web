@@ -113,6 +113,14 @@ if (document.documentElement.dataset.embed === '1' && window.parent !== window) 
     if (event.data?.type === 'set-lang' && event.data.lang) {
       applyLang(event.data.lang, false);
     }
+    if (event.data?.type === 'load-from-voice' && event.data.audioBlob) {
+      const audioFile = new File([event.data.audioBlob], event.data.audioName || 'ai-voice.wav', { type: event.data.audioBlob.type || 'audio/wav' });
+      handleAudio(audioFile);
+      if (event.data.srtText) {
+        const srtFile = new File([event.data.srtText], 'ai-subtitles.srt', { type: 'text/plain;charset=utf-8' });
+        handleSrt(srtFile);
+      }
+    }
   });
   const postHeight = () => {
     const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
@@ -123,6 +131,21 @@ if (document.documentElement.dataset.embed === '1' && window.parent !== window) 
   window.addEventListener('load', postHeight);
   setTimeout(postHeight, 120);
 }
+
+$('open-voice-sync')?.addEventListener('click', () => {
+  if (document.documentElement.dataset.embed === '1' && window.parent !== window) {
+    window.parent.postMessage(
+      {
+        type: 'open-voice-sync',
+        audioBlob: state.audioFile || null,
+        audioName: state.audioFile?.name || '',
+      },
+      window.location.origin,
+    );
+  } else {
+    window.location.href = `/srt-studio/?lang=${encodeURIComponent(state.lang)}`;
+  }
+});
 
 function setStatus(text, isError = false) {
   $('status').textContent = text;
