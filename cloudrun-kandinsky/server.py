@@ -1,6 +1,7 @@
-"""Cloud Run GPU (NVIDIA L4) inference API for Kandinsky ImageSR 2.0."""
-
-from __future__ import annotations
+"""Cloud Run GPU (NVIDIA L4) inference API for:
+1. AI 2.0 Super Resolution (Kandinsky ImageSR 2.0, MIT) -> POST /v1/enhance
+2. AI 2.0 Background Removal (BiRefNet, MIT)            -> POST /v1/remove-bg
+"""
 
 import asyncio
 import hmac
@@ -10,12 +11,14 @@ import os
 import time
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Optional, Tuple
 
 import torch
-from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from huggingface_hub import snapshot_download
 from PIL import Image
+from torchvision import transforms
 
 from kandinsky_image_sr import KandinskyImageSRPipeline
 from kandinsky_image_sr.image_processor import to_srgb
@@ -25,14 +28,26 @@ from kandinsky_image_sr.png import save_png
 MODEL_ID = "kandinskylab/Kandinsky-ImageSR-2.0"
 DEFAULT_MODEL_REVISION = "44f95143faaac940723baba66e82ad01e8f0cba7"
 DEFAULT_MODEL_PATH = "/models/kandinsky-imagesr"
+BIREFNET_MODEL_ID = "ZhengPeng7/BiRefNet"
 MAX_OUTPUT_SIDE = int(os.getenv("ISR_MAX_OUTPUT_SIDE", "8192"))
+MAX_RMBG_SIDE = int(os.getenv("ISR_MAX_RMBG_SIDE", "4096"))
 MAX_UPLOAD_BYTES = int(os.getenv("ISR_MAX_UPLOAD_BYTES", str(20 * 1024 * 1024)))
 API_KEY = os.getenv("KANDINSKY_API_KEY", "").strip()
 
-app = FastAPI(title="Kandinsky ImageSR 2.0 Cloud Run API", docs_url=None, redoc_url=None)
-_pipeline: KandinskyImageSRPipeline | None = None
+app = FastAPI(title="AI 2.0 Studio Cloud Run GPU API", docs_url=None, redoc_url=None)
+_pipeline: Optional[KandinskyImageSRPipeline] = None
+_birefnet = None
 _load_lock = asyncio.Lock()
+_birefnet_lock = asyncio.Lock()
 _infer_semaphore = asyncio.Semaphore(1)
+
+_rmbg_transform = transforms.Compose(
+    [
+        transforms.Resize((1024, 1024)),
+        transforms.ToTensor(),
+        transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+    ]
+)
 
 
 def _resolve_device() -> str:
@@ -83,7 +98,31 @@ async def _get_pipeline() -> KandinskyImageSRPipeline:
     return _pipeline
 
 
-def _fit_input_size(size: tuple[int, int], scale: int) -> tuple[int, int]:
+def _load_birefnet_sync():
+    from transformers import AutoModelForImageSegmentation
+
+    device = _resolve_device()
+    dtype = torch.float16 if device == "cuda" else torch.float32
+    model = AutoModelForImageSegmentation.from_pretrained(
+        BIREFNET_MODEL_ID,
+        trust_remote_code=True,
+    )
+    model.to(device=device, dtype=dtype)
+    model.eval()
+    return model
+
+
+async def _get_birefnet():
+    global _birefnet
+    if _birefnet is not None:
+        return _birefnet
+    async with _birefnet_lock:
+        if _birefnet is None:
+            _birefnet = await asyncio.to_thread(_load_birefnet_sync)
+    return _birefnet
+
+
+def _fit_input_size(size: Tuple[int, int], scale: int) -> Tuple[int, int]:
     max_input_side = MAX_OUTPUT_SIDE // scale
     longest = max(size)
     if longest <= max_input_side:
@@ -93,9 +132,19 @@ def _fit_input_size(size: tuple[int, int], scale: int) -> tuple[int, int]:
     return max(1, round(width * ratio)), max(1, round(height * ratio))
 
 
-def _verify_auth(authorization: str | None) -> None:
+def _fit_max_side(size: Tuple[int, int], max_side: int) -> Tuple[int, int]:
+    longest = max(size)
+    if longest <= max_side:
+        return size
+    width, height = size
+    ratio = max_side / longest
+    return max(1, round(width * ratio)), max(1, round(height * ratio))
+
+
+def _verify_auth(request: Request) -> None:
     if not API_KEY:
         return
+    authorization = request.headers.get("authorization")
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Unauthorized")
     provided = authorization.removeprefix("Bearer ").strip()
@@ -103,7 +152,9 @@ def _verify_auth(authorization: str | None) -> None:
         raise HTTPException(status_code=403, detail="Forbidden")
 
 
-def _run_inference_sync(pipeline: KandinskyImageSRPipeline, raw_bytes: bytes, scale: int, creativity: int) -> tuple[bytes, tuple[int, int], tuple[int, int]]:
+def _run_inference_sync(
+    pipeline: KandinskyImageSRPipeline, raw_bytes: bytes, scale: int, creativity: int
+) -> Tuple[bytes, Tuple[int, int], Tuple[int, int]]:
     with Image.open(io.BytesIO(raw_bytes)) as opened:
         image = to_srgb(opened)
     original_size = image.size
@@ -125,11 +176,38 @@ def _run_inference_sync(pipeline: KandinskyImageSRPipeline, raw_bytes: bytes, sc
     return png_bytes, fitted_size, result.size
 
 
+def _run_remove_bg_sync(birefnet, raw_bytes: bytes) -> Tuple[bytes, Tuple[int, int], Tuple[int, int]]:
+    with Image.open(io.BytesIO(raw_bytes)) as opened:
+        img = to_srgb(opened)
+    fitted = _fit_max_side(img.size, MAX_RMBG_SIDE)
+    if fitted != img.size:
+        img = img.resize(fitted, resample=Image.Resampling.LANCZOS)
+
+    device = _resolve_device()
+    dtype = torch.float16 if device == "cuda" else torch.float32
+    input_tensor = _rmbg_transform(img).unsqueeze(0).to(device=device, dtype=dtype)
+
+    with torch.inference_mode():
+        preds = birefnet(input_tensor)[-1].sigmoid().cpu()
+
+    pred = preds[0].squeeze().float().clamp(0.0, 1.0)
+    mask = transforms.ToPILImage()(pred).resize(img.size, resample=Image.Resampling.LANCZOS)
+    rgba = img.convert("RGBA")
+    rgba.putalpha(mask)
+
+    buf = io.BytesIO()
+    rgba.save(buf, format="PNG", optimize=True)
+    return buf.getvalue(), fitted, rgba.size
+
+
 @app.get("/healthz")
 async def healthz() -> JSONResponse:
     return JSONResponse(
         {
             "ok": True,
+            "gpu": "L4",
+            "backend": "cloudrun-asia-southeast1",
+            "features": ["enhance", "remove-bg"],
             "model_loaded": _pipeline is not None,
             "cuda_available": torch.cuda.is_available(),
         }
@@ -137,13 +215,18 @@ async def healthz() -> JSONResponse:
 
 
 @app.post("/v1/enhance")
-async def enhance(
-    file: UploadFile = File(...),
-    scale: int = Form(4),
-    creativity: int = Form(4),
-    authorization: str | None = Header(default=None),
-) -> Response:
-    _verify_auth(authorization)
+async def enhance(request: Request) -> Response:
+    _verify_auth(request)
+    form = await request.form()
+    file = form.get("file")
+    if file is None or not hasattr(file, "read"):
+        raise HTTPException(status_code=400, detail="Missing file")
+
+    try:
+        scale = int(form.get("scale", 4))
+        creativity = int(form.get("creativity", 4))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid scale or creativity") from exc
 
     if scale not in (1, 2, 4):
         raise HTTPException(status_code=400, detail="scale must be 1, 2, or 4")
@@ -166,6 +249,44 @@ async def enhance(
             )
         except Exception as exc:
             raise HTTPException(status_code=422, detail=f"Image processing failed: {exc}") from exc
+
+    elapsed_ms = int((time.perf_counter() - started) * 1000)
+    return Response(
+        content=png_bytes,
+        media_type="image/png",
+        headers={
+            "X-Input-Size": f"{input_size[0]}x{input_size[1]}",
+            "X-Output-Size": f"{output_size[0]}x{output_size[1]}",
+            "X-Elapsed-Ms": str(elapsed_ms),
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@app.post("/v1/remove-bg")
+async def remove_bg(request: Request) -> Response:
+    _verify_auth(request)
+    form = await request.form()
+    file = form.get("file")
+    if file is None or not hasattr(file, "read"):
+        raise HTTPException(status_code=400, detail="Missing file")
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Empty file")
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File exceeds size limit")
+
+    started = time.perf_counter()
+    birefnet = await _get_birefnet()
+
+    async with _infer_semaphore:
+        try:
+            png_bytes, input_size, output_size = await asyncio.to_thread(
+                _run_remove_bg_sync, birefnet, raw_bytes
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"Background removal failed: {exc}") from exc
 
     elapsed_ms = int((time.perf_counter() - started) * 1000)
     return Response(

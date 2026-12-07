@@ -103,6 +103,7 @@ test("server-side per-IP daily AI 2.0 quota enforces 2 runs/day across enhance a
     KANDINSKY_BACKEND: "cloudrun",
     KANDINSKY_CLOUDRUN_URL: "https://gpu.example.com",
     KANDINSKY_API_KEY: "test-secret-key",
+    AI20_DAILY_LIMIT: "2",
   };
   const ipA = "203.0.113.10";
   const ipB = "203.0.113.20";

@@ -12,7 +12,7 @@ const T = CONFIG.copy;
 const LANG_STORAGE_KEY = "ai-photo-upscale.lang";
 const THEME_STORAGE_KEY = "ai-photo-upscale.theme";
 const AI20_QUOTA_KEY = "ai-photo-upscale.ai20-quota";
-const AI20_DAILY_LIMIT = 2;
+const AI20_DAILY_LIMIT = 0; // 0 = unlimited
 
 function getTodayKey() {
   const now = new Date();
@@ -47,6 +47,7 @@ function incrementAi20UsedToday() {
 let serverAi20Remaining = null;
 
 function getAi20Remaining() {
+  if (AI20_DAILY_LIMIT <= 0) return Infinity;
   const localLeft = Math.max(0, AI20_DAILY_LIMIT - getAi20UsedToday());
   if (typeof serverAi20Remaining === "number") {
     return Math.min(localLeft, Math.max(0, serverAi20Remaining));
@@ -55,6 +56,7 @@ function getAi20Remaining() {
 }
 
 async function syncServerAi20Quota() {
+  if (AI20_DAILY_LIMIT <= 0) return;
   try {
     const res = await fetch("/api/ai20/quota", { cache: "no-store" });
     if (!res.ok) return;
@@ -364,7 +366,7 @@ function syncEngineControls() {
     remoteTransferNote.hidden = !isKandinsky;
   }
 
-  if (isKandinsky) {
+  if (isKandinsky && AI20_DAILY_LIMIT > 0) {
     const left = getAi20Remaining();
     showNotice(
       formatAi20Message(left > 0 ? T.ai20BetaNotice : T.ai20BetaExhausted, left),
@@ -483,7 +485,7 @@ async function runUpscale() {
     return;
   }
   const isBg = state.mode === "remove-bg";
-  if (state.engine === "kandinsky" && getAi20Remaining() <= 0) {
+  if (state.engine === "kandinsky" && AI20_DAILY_LIMIT > 0 && getAi20Remaining() <= 0) {
     showNotice(formatAi20Message(T.ai20BetaExhausted, 0), true);
     return;
   }

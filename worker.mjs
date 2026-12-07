@@ -1,7 +1,7 @@
 import { resolveLangFromPath } from "./src/i18n.mjs";
 import { renderFeedbackAdminPage, renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml } from "./src/pages.mjs";
 
-const AI20_DAILY_LIMIT = 2;
+const AI20_DAILY_LIMIT = 0; // 0 = unlimited (override via env.AI20_DAILY_LIMIT)
 const FEEDBACK_DAILY_LIMIT = 5;
 const memoryQuotaFallback = new Map();
 const memoryFeedbackFallback = new Map();
@@ -91,8 +91,11 @@ async function hashIp(ip) {
 }
 
 function resolveDailyLimit(env) {
-  const parsed = Number(env?.AI20_DAILY_LIMIT);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : AI20_DAILY_LIMIT;
+  if (env?.AI20_DAILY_LIMIT !== undefined && env?.AI20_DAILY_LIMIT !== "") {
+    const parsed = Number(env.AI20_DAILY_LIMIT);
+    if (Number.isInteger(parsed) && parsed >= 0) return parsed;
+  }
+  return AI20_DAILY_LIMIT;
 }
 
 async function buildQuotaKey(request, origin) {
@@ -128,7 +131,8 @@ async function readIpQuota(request, env, origin) {
     cacheUrl,
     limit,
     used,
-    remaining: Math.max(0, limit - used),
+    unlimited: limit === 0,
+    remaining: limit === 0 ? null : Math.max(0, limit - used),
   };
 }
 
@@ -296,9 +300,17 @@ export default {
       if (request.method !== "POST") {
         return Response.json({ error: "Method Not Allowed" }, { status: 405 });
       }
-      const defaultGpuUrl = "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run";
-      const cloudrunBase = (env?.KANDINSKY_CLOUDRUN_URL || defaultGpuUrl).trim().replace(/\/+$/, "");
-      if ((env?.KANDINSKY_BACKEND || "cloudrun") !== "cloudrun" || !cloudrunBase || !env?.KANDINSKY_API_KEY) {
+      const defaultModalUrl = "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run";
+      const defaultSgCloudRunUrl = "https://kandinsky-imagesr-api-834912043365.asia-southeast1.run.app";
+      const isEnhance = pathname === "/api/kandinsky/enhance";
+      const useSgCloudRun = isEnhance && Boolean(env?.CLOUDRUN_API_KEY);
+      const cloudrunBase = (
+        useSgCloudRun
+          ? (env?.CLOUDRUN_ENHANCE_URL || defaultSgCloudRunUrl)
+          : (env?.KANDINSKY_CLOUDRUN_URL || defaultModalUrl)
+      ).trim().replace(/\/+$/, "");
+      const activeApiKey = (useSgCloudRun ? env.CLOUDRUN_API_KEY : env?.KANDINSKY_API_KEY || "").trim();
+      if ((env?.KANDINSKY_BACKEND || "cloudrun") !== "cloudrun" || !cloudrunBase || !activeApiKey) {
         return Response.json({ error: "Dedicated AI 2.0 GPU backend is not configured." }, { status: 503 });
       }
       const contentLength = Number(request.headers.get("content-length") || "0");
@@ -306,9 +318,9 @@ export default {
         return Response.json({ error: "Payload too large" }, { status: 413 });
       }
 
-      // Server-side per-IP daily quota enforcement (2/day, KST)
+      // Server-side per-IP daily quota enforcement (active only when limit > 0)
       const quota = await readIpQuota(request, env, origin);
-      if (quota.used >= quota.limit) {
+      if (quota.limit > 0 && quota.used >= quota.limit) {
         return Response.json(
           {
             error: "AI20_DAILY_LIMIT",
@@ -331,8 +343,8 @@ export default {
       const upstreamHeaders = new Headers();
       const contentType = request.headers.get("content-type");
       if (contentType) upstreamHeaders.set("content-type", contentType);
-      if (env?.KANDINSKY_API_KEY) {
-        upstreamHeaders.set("authorization", `Bearer ${env.KANDINSKY_API_KEY}`);
+      if (activeApiKey) {
+        upstreamHeaders.set("authorization", `Bearer ${activeApiKey}`);
       }
       const targetEndpoint = pathname === "/api/remove-bg" ? "/v1/remove-bg" : "/v1/enhance";
       const upstreamRes = await fetch(`${cloudrunBase}${targetEndpoint}`, {
@@ -342,7 +354,7 @@ export default {
       });
 
       let remaining = quota.remaining;
-      if (upstreamRes.ok) {
+      if (upstreamRes.ok && quota.limit > 0) {
         const nextUsed = quota.used + 1;
         await writeIpQuota(quota.cacheUrl, nextUsed);
         remaining = Math.max(0, quota.limit - nextUsed);
@@ -351,8 +363,10 @@ export default {
       const responseHeaders = new Headers();
       responseHeaders.set("content-type", upstreamRes.headers.get("content-type") || "application/octet-stream");
       responseHeaders.set("cache-control", "no-store");
-      responseHeaders.set("x-ai20-limit", String(quota.limit));
-      responseHeaders.set("x-ai20-remaining", String(remaining));
+      if (quota.limit > 0) {
+        responseHeaders.set("x-ai20-limit", String(quota.limit));
+        responseHeaders.set("x-ai20-remaining", String(remaining));
+      }
       for (const h of ["x-input-size", "x-output-size", "x-elapsed-ms"]) {
         const v = upstreamRes.headers.get(h);
         if (v) responseHeaders.set(h, v);
