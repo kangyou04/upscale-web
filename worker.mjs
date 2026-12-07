@@ -380,7 +380,8 @@ export default {
 
     if (pathname === "/" || pathname === "/en" || pathname === "/ja" || pathname === "/zh") {
       const lang = resolveLangFromPath(pathname);
-      return htmlResponse(renderHomePage({ lang, origin, env }));
+      const appParam = url.searchParams.get("app") || "";
+      return htmlResponse(renderHomePage({ lang, origin, env, appParam }));
     }
 
     if (env?.ASSETS) {

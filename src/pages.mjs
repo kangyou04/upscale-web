@@ -88,6 +88,7 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${escapeHtml(`${origin}/assets/demo-hd.jpg`)}">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -100,14 +101,36 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
 </head>`;
 }
 
-export function renderHomePage({ lang, origin, env }) {
+const APP_OG_META = {
+  lyric: {
+    ko: { title: "무료 리릭 뮤직 비디오 메이커 | Zero Work Studio", desc: "브라우저에서 음원과 SRT 가사·커버 이미지로 쇼츠·유튜브 리릭비디오를 무료 제작하세요" },
+    en: { title: "Free Browser Lyric Video Maker | Zero Work Studio", desc: "Create music lyric videos directly in your browser from audio, SRT lyrics, and cover art" },
+    ja: { title: "無料リリック動画メーカー | Zero Work Studio", desc: "ブラウザだけで音源とSRT歌詞からショート・YouTube用リリック動画を無料作成" },
+    zh: { title: "免费在线歌词视频制作 | Zero Work Studio", desc: "在浏览器中直接用音频、SRT 歌词与封面图片免费制作歌词视频" },
+  },
+  voice: {
+    ko: { title: "무료 AI 성우 · 자막(SRT) 생성기 | Zero Work Studio", desc: "브라우저에서 한국어·다국어 AI 성우 음성과 오타 0% 싱크 자막(SRT)을 무료로 한 번에 완성하세요" },
+    en: { title: "Free AI Voiceover & Exact SRT Generator | Zero Work Studio", desc: "Generate natural AI voiceovers and exact-sync SRT subtitles locally in your browser" },
+    ja: { title: "無料AIナレーション・SRT字幕生成 | Zero Work Studio", desc: "ブラウザ内でAI音声ナレーションと高精度SRT字幕を無料・一括作成" },
+    zh: { title: "免费 AI 配音与 SRT 字幕生成器 | Zero Work Studio", desc: "在浏览器中免费生成自然 AI 配音与精准同步 SRT 字幕" },
+  },
+  "3d": {
+    ko: { title: "무료 3D 텍스트 · 로고 PNG · 회전 영상 메이커 | Zero Work Studio", desc: "한글·영어 3D 입체 글자와 로고를 골드·크롬·유리 재질과 빛 스윕으로 1초 만에 만들고 투명 PNG·영상으로 저장하세요" },
+    en: { title: "Free 3D Text & Logo PNG / Video Maker | Zero Work Studio", desc: "Create 3D gold, chrome, and glass typography or logos with light sweep and export transparent PNGs or spin videos" },
+    ja: { title: "無料3Dテキスト・ロゴPNG・回転動画メーカー | Zero Work Studio", desc: "ブラウザで立体3D文字やロゴを作成し、透過4K PNGや回転動画で即保存" },
+    zh: { title: "免费 3D 立体文字与标志视频制作 | Zero Work Studio", desc: "在浏览器中制作 3D 金属/玻璃立体文字与标志，一键导出透明 PNG 或旋转视频" },
+  },
+};
+
+export function renderHomePage({ lang, origin, env, appParam = "" }) {
   const t = COPY[lang] || COPY.ko;
   const canonicalPath = LANG_PATHS[lang] || "/";
+  const appMeta = APP_OG_META[appParam]?.[lang] || APP_OG_META[appParam]?.ko || null;
   const head = buildHead({
     lang,
     origin,
-    title: t.pageTitle,
-    description: t.metaDescription,
+    title: appMeta ? appMeta.title : t.pageTitle,
+    description: appMeta ? appMeta.desc : t.metaDescription,
     keywords: t.metaKeywords,
     faqItems: [
       [t.guideQ1, t.guideA1],

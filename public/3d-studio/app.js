@@ -36,8 +36,13 @@ const STUDIO_I18N = {
     heroTitle: "3D Text & Logo Transparent PNG Right in Your Browser",
     heroDesc: "Turn text or SVG logos into 3D gold, chrome, glass, or clay objects and export crisp transparent PNGs up to 4K locally",
     bgChecker: "Transparent", bgDark: "Dark", bgLight: "Light", dlPng: "Save PNG ↓",
-    videoLabel: "Spin Video", dlVideo: "Save Video ↓",
+    videoLabel: "Video Export", dlVideo: "Save Video ↓",
+    motStatic: "Static (Current)", motSpin360: "360° Turntable", motSwing: "Swing (±25°)", motFloat: "Float",
+    dur3: "3s", dur4: "4s", dur6: "6s",
+    vbgTransparent: "Transparent (WebM)", vbgDark: "Dark (MP4/WebM)", vbgGreen: "Green Screen", vbgLight: "Light",
+    icSparkle: "✦ Sparkle", icQuestion: "❓ Question", icExclamation: "❗ Exclaim", icSwoosh: "✔ Swoosh", icDiamond: "◆ Diamond", icPlay: "▶ Creator",
     dragHint: "Left-drag: Rotate · Right-drag: Pan · Scroll: Zoom",
+    dragHintTouch: "1 finger: Rotate · 2 fingers: Zoom/Pan",
     camFront: "Front", camHero: "Hero Angle", camLeft: "Left 30°", camRight: "Right 30°", camTop: "Top", camPan: "✋ Pan Mode", camSpin: "Auto Spin", camSweep: "✨ Light Sweep",
     modeText: "3D Text", modeSvg: "Logo · Icon (SVG)", textLabel: "3D Text (multi-line supported)",
     fontLabel: "Font", customFont: "+ Custom Font", iconLabel: "Built-in Icons",
@@ -51,8 +56,8 @@ const STUDIO_I18N = {
     card1Title: "3D Typography + Custom Fonts", card1Badge: "4K Transparent",
     card1Desc: "Includes bold thumbnail fonts and supports uploading your own TTF/OTF fonts with gold, chrome, glass, and clay materials",
     card1K1: "Engine", card1V1: "Real-time browser WebGL", card1K2: "Export", card1V2: "Transparent PNG (up to 4K)",
-    card2Title: "SVG Logo & Icon 3D Extrusion", card2Badge: "Free unlimited",
-    card2Desc: "Use built-in thumbnail icons or drop your own SVG logo to extrude into 3D badges ready for CapCut or Premiere",
+    card2Title: "PNG · JPG · SVG Logo 3D & Video Export", card2Badge: "Free unlimited",
+    card2Desc: "Use built-in 3D icons (sparkle, question, exclaim, swoosh, diamond, creator) or drop your own PNG/JPG/SVG logo to export 3D badges, light sweep, and spin videos",
     card2K1: "Privacy", card2V1: "Rendered locally (no upload)", card2K2: "Commercial use", card2V2: "Free to use outputs",
     specHeading: "System Requirements (Minimum · Recommended)", specBadge: "No dedicated GPU required · WebGL 2.0",
     specMinTitle: "Minimum (FHD / 2K Export)", specRecTitle: "Recommended (4K · Glass · 60fps)",
@@ -68,8 +73,13 @@ const STUDIO_I18N = {
     heroTitle: "3Dテキスト・ロゴをブラウザで手軽に",
     heroDesc: "文字やSVGロゴをゴールド・クローム・ガラス・クレイ質感の3D立体に変換し、透過高画質PNGで即保存できます",
     bgChecker: "透過背景", bgDark: "ダーク", bgLight: "ライト", dlPng: "透過PNG保存 ↓",
-    videoLabel: "回転動画", dlVideo: "回転動画を保存 ↓",
+    videoLabel: "動画保存", dlVideo: "動画を保存 ↓",
+    motStatic: "静止（現在の画面）", motSpin360: "360° ターンテーブル", motSwing: "左右スイング (±25°)", motFloat: "浮遊",
+    dur3: "3秒", dur4: "4秒", dur6: "6秒",
+    vbgTransparent: "透過背景 (WebM)", vbgDark: "ダーク背景 (MP4/WebM)", vbgGreen: "グリーンバック", vbgLight: "ライト背景",
+    icSparkle: "✦ スパークル", icQuestion: "❓ はてな", icExclamation: "❗ びっくり", icSwoosh: "✔ チェック", icDiamond: "◆ ダイヤ", icPlay: "▶ 再生",
     dragHint: "左ドラッグ：回転 · 右ドラッグ：移動 · ホイール：拡大縮小",
+    dragHintTouch: "1本指：回転 · 2本指：拡大/移動",
     camFront: "正面", camHero: "サムネ角度", camLeft: "左30°", camRight: "右30°", camTop: "上から", camPan: "✋ 移動モード", camSpin: "自動回転", camSweep: "✨ 光スウィープ",
     modeText: "3Dテキスト", modeSvg: "ロゴ・アイコン(SVG)", textLabel: "3Dテキスト（改行対応）",
     fontLabel: "フォント", customFont: "+ 自分のフォント", iconLabel: "プリセットアイコン",
@@ -83,8 +93,8 @@ const STUDIO_I18N = {
     card1Title: "3D文字＋カスタムフォント対応", card1Badge: "4K透過PNG",
     card1Desc: "サムネイル向けの太字フォントを内蔵し、手持ちのTTF・OTFフォントもそのまま3D化できます",
     card1K1: "処理方式", card1V1: "ブラウザリアルタイムWebGL", card1K2: "保存形式", card1V2: "透過PNG（最大4K）",
-    card2Title: "SVGロゴ・アイコン3D変換", card2Badge: "無料・無制限",
-    card2Desc: "内蔵アイコンや自作SVGロゴを立体バッジに変換し、動画編集ソフトへすぐ貼り付けられます",
+    card2Title: "PNG・JPG・SVGロゴ3D変換＆動画保存", card2Badge: "無料・無制限",
+    card2Desc: "内蔵アイコンや自作のPNG・JPG・SVGロゴを3D立体バッジや光スウィープ・回転動画に変換してすぐ活用できます",
     card2K1: "プライバシー", card2V1: "端末内レンダリング（送信なし）", card2K2: "商用利用", card2V2: "出力画像は自由に利用可",
     specHeading: "システム要件（最小・推奨スペック）", specBadge: "外付けGPU不要 · WebGL 2.0",
     specMinTitle: "最小スペック（FHD・2K保存）", specRecTitle: "推奨スペック（4K・ガラス質感・60fps）",
@@ -100,8 +110,13 @@ const STUDIO_I18N = {
     heroTitle: "在浏览器中直接生成 3D 立体文字与透明 PNG 标志",
     heroDesc: "将文字或 SVG 标志转换为金属、镀铬、玻璃或软糖 3D 质感，一键导出高达 4K 的透明背景 PNG",
     bgChecker: "透明网格", bgDark: "深色背景", bgLight: "浅色背景", dlPng: "保存透明 PNG ↓",
-    videoLabel: "旋转视频", dlVideo: "保存视频 ↓",
+    videoLabel: "视频导出", dlVideo: "保存视频 ↓",
+    motStatic: "静止（当前画面）", motSpin360: "360° 旋转台", motSwing: "左右摇摆 (±25°)", motFloat: "悬浮",
+    dur3: "3秒", dur4: "4秒", dur6: "6秒",
+    vbgTransparent: "透明背景 (WebM)", vbgDark: "深色背景 (MP4/WebM)", vbgGreen: "绿幕抠像", vbgLight: "浅色背景",
+    icSparkle: "✦ 星芒", icQuestion: "❓ 问号", icExclamation: "❗ 感叹号", icSwoosh: "✔ 勾形", icDiamond: "◆ 钻石", icPlay: "▶ 播放",
     dragHint: "左键拖拽：旋转 · 右键拖拽：平移 · 滚轮：缩放",
+    dragHintTouch: "单指：旋转 · 双指：缩放/平移",
     camFront: "正面", camHero: "封面角度", camLeft: "左 30°", camRight: "右 30°", camTop: "俯视", camPan: "✋ 平移模式", camSpin: "自动旋转", camSweep: "✨ 扫光特效",
     modeText: "3D 文字", modeSvg: "标志 · 图标 (SVG)", textLabel: "输入 3D 文字（支持换行）",
     fontLabel: "字体", customFont: "+ 本地字体", iconLabel: "内置封面图标",
@@ -115,8 +130,8 @@ const STUDIO_I18N = {
     card1Title: "3D 立体字 + 支持本地字体", card1Badge: "4K 透明 PNG",
     card1Desc: "内置多款粗体封面字体，支持上传本地 TTF/OTF 字体并自由切换金属、玻璃与软糖材质",
     card1K1: "渲染方式", card1V1: "浏览器实时 WebGL 渲染", card1K2: "导出格式", card1V2: "透明 PNG（最高 4K）",
-    card2Title: "SVG 标志与图标 3D 挤出", card2Badge: "免费无限",
-    card2Desc: "内置常用封面图标或拖入品牌 SVG，一键转成 3D 立体徽章用于剪辑软件",
+    card2Title: "PNG · JPG · SVG 标志 3D 转换与视频导出", card2Badge: "免费无限",
+    card2Desc: "使用内置 3D 图标或拖入 PNG/JPG/SVG 标志，一键生成 3D 立体徽章、扫光特效与旋转视频",
     card2K1: "隐私保护", card2V1: "纯本地渲染（不上传）", card2K2: "商业用途", card2V2: "生成图片可自由商用",
     specHeading: "系统配置要求（最低 · 推荐）", specBadge: "无需独立显卡 · WebGL 2.0",
     specMinTitle: "最低配置（FHD / 2K 导出）", specRecTitle: "推荐配置（4K · 玻璃质感 · 60fps）",
@@ -140,6 +155,15 @@ if (STUDIO_I18N[pageLang]) {
   });
   if (pageLang === "en" || pageLang === "ja" || pageLang === "zh") {
     $("text-input").value = "Zero Work\nStudio";
+  }
+}
+
+const isTouchLayout = window.matchMedia?.("(pointer: coarse)")?.matches || window.innerWidth <= 768;
+if (isTouchLayout) {
+  const hintEl = document.querySelector(".drag-hint");
+  if (hintEl) {
+    const touchText = STUDIO_I18N[pageLang]?.dragHintTouch || "한 손가락: 360° 회전 · 두 손가락: 확대/이동";
+    hintEl.textContent = touchText;
   }
 }
 

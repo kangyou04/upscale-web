@@ -77,21 +77,21 @@
         <div class="video-bar" aria-label="영상 저장">
           <span class="video-bar-label" data-i18n="videoLabel">영상 저장</span>
           <select id="video-motion" aria-label="영상 모션">
-            <option value="static" selected>정지 (현재 화면)</option>
-            <option value="spin360">360° 턴테이블</option>
-            <option value="swing">좌우 스윙 (±25°)</option>
-            <option value="float">공중 부유</option>
+            <option value="static" selected data-i18n="motStatic">정지 (현재 화면)</option>
+            <option value="spin360" data-i18n="motSpin360">360° 턴테이블</option>
+            <option value="swing" data-i18n="motSwing">좌우 스윙 (±25°)</option>
+            <option value="float" data-i18n="motFloat">공중 부유</option>
           </select>
           <select id="video-duration" aria-label="영상 길이">
-            <option value="3">3초</option>
-            <option value="4" selected>4초</option>
-            <option value="6">6초</option>
+            <option value="3" data-i18n="dur3">3초</option>
+            <option value="4" selected data-i18n="dur4">4초</option>
+            <option value="6" data-i18n="dur6">6초</option>
           </select>
           <select id="video-bg" aria-label="영상 배경 및 포맷">
-            <option value="transparent" selected>투명 배경 (WebM)</option>
-            <option value="dark">검정 배경 (MP4/WebM)</option>
-            <option value="green">초록 크로마키</option>
-            <option value="light">밝은 배경</option>
+            <option value="transparent" selected data-i18n="vbgTransparent">투명 배경 (WebM)</option>
+            <option value="dark" data-i18n="vbgDark">검정 배경 (MP4/WebM)</option>
+            <option value="green" data-i18n="vbgGreen">초록 크로마키</option>
+            <option value="light" data-i18n="vbgLight">밝은 배경</option>
           </select>
           <button type="button" id="download-video-btn" class="btn-video" data-i18n="dlVideo">영상 저장 ↓</button>
         </div>
@@ -144,12 +144,12 @@ Studio</textarea>
           <div class="field">
             <span data-i18n="iconLabel">기본 썸네일 아이콘</span>
             <div class="icon-grid" id="icon-grid">
-              <button type="button" class="icon-chip is-active" data-icon="sparkle">✦ 스파클</button>
-              <button type="button" class="icon-chip" data-icon="question">❓ 물음표</button>
-              <button type="button" class="icon-chip" data-icon="exclamation">❗ 느낌표</button>
-              <button type="button" class="icon-chip" data-icon="swoosh">✔ 스우시 체크</button>
-              <button type="button" class="icon-chip" data-icon="diamond">◆ 다이아</button>
-              <button type="button" class="icon-chip" data-icon="play">▶ 크리에이터</button>
+              <button type="button" class="icon-chip is-active" data-icon="sparkle" data-i18n="icSparkle">✦ 스파클</button>
+              <button type="button" class="icon-chip" data-icon="question" data-i18n="icQuestion">❓ 물음표</button>
+              <button type="button" class="icon-chip" data-icon="exclamation" data-i18n="icExclamation">❗ 느낌표</button>
+              <button type="button" class="icon-chip" data-icon="swoosh" data-i18n="icSwoosh">✔ 스우시 체크</button>
+              <button type="button" class="icon-chip" data-icon="diamond" data-i18n="icDiamond">◆ 다이아</button>
+              <button type="button" class="icon-chip" data-icon="play" data-i18n="icPlay">▶ 크리에이터</button>
             </div>
           </div>
 
@@ -242,11 +242,11 @@ Studio</textarea>
           <div class="feature-card-top">
             <div class="feature-title-wrap">
               <span class="bento-icon bento-icon--neutral" aria-hidden="true">★</span>
-              <h3 data-i18n="card2Title">SVG 로고 · 아이콘 3D 변환</h3>
+              <h3 data-i18n="card2Title">PNG · JPG · SVG 로고 3D 변환 &amp; 영상 저장</h3>
             </div>
             <span class="feature-tag" data-i18n="card2Badge">무료 무제한</span>
           </div>
-          <p data-i18n="card2Desc">플레이 버튼·별·번개·왕관 같은 기본 아이콘은 물론, 직접 만든 SVG 로고를 끌어놓으면 입체 배지로 변환해 캡컷·미리캔버스에 바로 붙여넣을 수 있습니다</p>
+          <p data-i18n="card2Desc">스파클·물음표·느낌표·스우시 체크·다이아·크리에이터 기본 아이콘은 물론, 직접 만든 PNG·JPG·SVG 로고를 끌어놓으면 3D 입체 배지와 빛 스윕·회전 영상으로 변환해 캡컷·미리캔버스에 바로 활용할 수 있습니다</p>
           <dl class="feature-specs">
             <div><dt data-i18n="card2K1">개인정보</dt><dd data-i18n="card2V1">기기 내부 렌더링 (미전송)</dd></div>
             <div><dt data-i18n="card2K2">상업적 이용</dt><dd data-i18n="card2V2">제작 결과물 자유 활용</dd></div>
