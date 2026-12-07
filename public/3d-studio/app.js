@@ -42,7 +42,7 @@ const STUDIO_I18N = {
     modeText: "3D Text", modeSvg: "Logo · Icon (SVG)", textLabel: "3D Text (multi-line supported)",
     fontLabel: "Font", customFont: "+ Custom Font", iconLabel: "Built-in Icons",
     svgUploadTitle: "Upload Your SVG Logo", svgUploadSub: "Click or drop an SVG to extrude in 3D",
-    matLabel: "3D Material Presets", frontColor: "Front Color", sideColor: "Side Color",
+    matLabel: "3D Material Presets", frontColor: "Front Color", sideColor: "Side Color", randomColor: "🎲 Random",
     depthLabel: "Depth", bevelLabel: "Bevel", lightLabel: "Light Angle", roughLabel: "Roughness",
     archLabel: "Arch Curve", waveLabel: "Wave Curve",
     aboutHeading: "What is 3D Text & Logo Studio?",
@@ -73,7 +73,7 @@ const STUDIO_I18N = {
     modeText: "3Dテキスト", modeSvg: "ロゴ・アイコン(SVG)", textLabel: "3Dテキスト（改行対応）",
     fontLabel: "フォント", customFont: "+ 自分のフォント", iconLabel: "プリセットアイコン",
     svgUploadTitle: "SVGロゴをアップロード", svgUploadSub: "クリックまたはドロップで3D立体化",
-    matLabel: "3D質感プリセット", frontColor: "前面カラー", sideColor: "側面カラー",
+    matLabel: "3D質感プリセット", frontColor: "前面カラー", sideColor: "側面カラー", randomColor: "🎲 ランダム",
     depthLabel: "厚み", bevelLabel: "角の丸み", lightLabel: "ライト角度", roughLabel: "光沢・粗さ",
     archLabel: "アーチ曲げ", waveLabel: "ウェーブ",
     aboutHeading: "3Dテキスト・ロゴスタジオとは？",
@@ -104,7 +104,7 @@ const STUDIO_I18N = {
     modeText: "3D 文字", modeSvg: "标志 · 图标 (SVG)", textLabel: "输入 3D 文字（支持换行）",
     fontLabel: "字体", customFont: "+ 本地字体", iconLabel: "内置封面图标",
     svgUploadTitle: "上传自定义 SVG 标志", svgUploadSub: "点击或拖入即可生成 3D 立体模型",
-    matLabel: "3D 材质预设", frontColor: "正面颜色", sideColor: "侧面颜色",
+    matLabel: "3D 材质预设", frontColor: "正面颜色", sideColor: "侧面颜色", randomColor: "🎲 随机",
     depthLabel: "立体厚度", bevelLabel: "倒角圆润", lightLabel: "灯光角度", roughLabel: "光泽粗糙度",
     archLabel: "拱形弯曲", waveLabel: "波浪弯曲",
     aboutHeading: "什么是 3D 文字·标志工作室？",
@@ -914,6 +914,40 @@ document.querySelectorAll(".mat-chip").forEach((btn) => {
     document.querySelectorAll(".mat-chip").forEach((b) => b.classList.toggle("is-active", b === btn));
     rebuildMesh();
   });
+});
+
+function hslToHex(h, s, l) {
+  const hh = ((h % 360) + 360) % 360;
+  const ss = Math.max(0, Math.min(100, s)) / 100;
+  const ll = Math.max(0, Math.min(100, l)) / 100;
+  const c = (1 - Math.abs(2 * ll - 1)) * ss;
+  const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+  const m = ll - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (hh < 60) [r, g, b] = [c, x, 0];
+  else if (hh < 120) [r, g, b] = [x, c, 0];
+  else if (hh < 180) [r, g, b] = [0, c, x];
+  else if (hh < 240) [r, g, b] = [0, x, c];
+  else if (hh < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  const toHex = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+$("random-color-btn")?.addEventListener("click", () => {
+  const baseHue = Math.random() * 360;
+  const sat = 70 + Math.random() * 26;
+  const light = 54 + Math.random() * 14;
+  const isTwoTone = Math.random() < 0.35;
+  const sideHue = isTwoTone ? baseHue + (Math.random() < 0.5 ? 45 : -45) + (Math.random() * 24 - 12) : baseHue + (Math.random() * 26 - 13);
+  const sideLight = Math.max(18, light - (22 + Math.random() * 10));
+  const frontHex = hslToHex(baseHue, sat, light);
+  const sideHex = hslToHex(sideHue, Math.min(98, sat + 5), sideLight);
+  state.frontColor = frontHex;
+  state.sideColor = sideHex;
+  $("front-color").value = frontHex;
+  $("side-color").value = sideHex;
+  rebuildMesh();
 });
 
 $("front-color").addEventListener("input", (e) => { state.frontColor = e.target.value; scheduleRebuild(); });
