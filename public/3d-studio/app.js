@@ -834,6 +834,7 @@ function resizeCanvas() {
   const h = well.clientHeight || 460;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  camera.fov = camera.aspect < 1 ? Math.min(54, Math.round(36 / Math.max(0.68, camera.aspect))) : 36;
   camera.updateProjectionMatrix();
 }
 
@@ -1207,6 +1208,7 @@ $("download-video-btn")?.addEventListener("click", async () => {
   const prevW = well.clientWidth || 640;
   const prevH = well.clientHeight || 460;
   const prevPixelRatio = renderer.getPixelRatio();
+  const prevFov = camera.fov;
   const prevAutoSpin = state.autoSpin;
   const startRotY = rootGroup.rotation.y;
   const startPosY = rootGroup.position.y;
@@ -1227,6 +1229,7 @@ $("download-video-btn")?.addEventListener("click", async () => {
     renderer.setPixelRatio(1);
     renderer.setSize(outW, outH, false);
     camera.aspect = outW / outH;
+    camera.fov = 36;
     camera.updateProjectionMatrix();
     renderer.setClearColor(0x000000, 0);
 
@@ -1304,6 +1307,7 @@ $("download-video-btn")?.addEventListener("click", async () => {
     renderer.setPixelRatio(prevPixelRatio);
     renderer.setSize(prevW, prevH, false);
     camera.aspect = prevW / prevH;
+    camera.fov = prevFov;
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
     state.autoSpin = prevAutoSpin;
@@ -1323,10 +1327,12 @@ $("download-png-btn").addEventListener("click", () => {
   const prevW = well.clientWidth || 640;
   const prevH = well.clientHeight || 460;
   const prevPixelRatio = renderer.getPixelRatio();
+  const prevFov = camera.fov;
 
   renderer.setPixelRatio(1);
   renderer.setSize(outW, outH, false);
   camera.aspect = outW / outH;
+  camera.fov = 36;
   camera.updateProjectionMatrix();
   renderer.setClearColor(0x000000, 0);
   renderer.render(scene, camera);
@@ -1335,6 +1341,7 @@ $("download-png-btn").addEventListener("click", () => {
     renderer.setPixelRatio(prevPixelRatio);
     renderer.setSize(prevW, prevH, false);
     camera.aspect = prevW / prevH;
+    camera.fov = prevFov;
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
     if (!blob) return;

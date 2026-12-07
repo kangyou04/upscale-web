@@ -2020,6 +2020,45 @@ html[data-theme="dark"] .notice-box.is-error {
   }
 }
 
+@media (max-width: 48rem) {
+  .topbar-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px 0;
+    min-height: 0;
+  }
+
+  .topbar-actions {
+    order: -1;
+    width: 100%;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .brand-switcher {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .brand-tab {
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .brand-tab .brand-icon {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+}
+
 @media (max-width: 42rem) {
   .runtime-pill {
     display: none;
@@ -2031,7 +2070,8 @@ html[data-theme="dark"] .notice-box.is-error {
   }
 
   .share-pill-btn {
-    width: 36px;
+    width: 34px;
+    height: 34px;
     padding: 0;
   }
 
@@ -2055,11 +2095,28 @@ html[data-theme="dark"] .notice-box.is-error {
   .stage-buttons {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .zoom-group {
     grid-column: 1 / -1;
     justify-content: center;
+  }
+
+  .save-group {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .save-group .tool-btn--save {
+    flex: 1;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  #reset-btn {
+    grid-column: 1 / -1;
   }
 
   .upload-actions {

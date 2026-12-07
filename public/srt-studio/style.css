@@ -241,10 +241,6 @@ html[data-theme="light"] .hint-friendly { color: #111111; }
   background: var(--surface-2); color: var(--ink-2); cursor: pointer;
 }
 
-@media (max-width: 920px) {
-  .unified-grid, .tts-options, .feature-bento, .feature-specs { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* Below-the-fold Guide & FAQ (matched to Upscale & Lyric Studio) */
 .guide-section { margin-top: 40px; display: flex; flex-direction: column; gap: 44px; }
 .section-head { text-align: center; max-width: 720px; margin: 0 auto 22px; }
@@ -255,7 +251,7 @@ html[data-theme="light"] .hint-friendly { color: #111111; }
   padding: 26px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border);
   display: flex; flex-direction: column; gap: 14px;
 }
-.feature-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.feature-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .feature-title-wrap { display: flex; align-items: center; gap: 12px; }
 .bento-icon {
   display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
@@ -286,3 +282,11 @@ html[data-theme="light"] .bento-icon--lime { background: #d9ebd8; color: #1f4d2e
 }
 .faq-item[open] summary::after { content: "×"; background: var(--lime); color: var(--lime-ink); }
 .faq-item p { margin: 0; padding-bottom: 16px; font-size: 13.5px; color: var(--ink-2); line-height: 1.7; }
+
+@media (max-width: 920px) {
+  .unified-grid, .tts-options, .feature-bento, .feature-specs { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .container { padding: 0 14px; }
+  .panel, .feature-card { padding: 16px; }
+}
