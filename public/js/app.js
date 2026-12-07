@@ -707,15 +707,19 @@ const lyricView = document.getElementById("lyric-view");
 const lyricFrame = document.getElementById("lyric-frame");
 const voiceView = document.getElementById("voice-view");
 const voiceFrame = document.getElementById("voice-frame");
+const studio3dView = document.getElementById("studio3d-view");
+const studio3dFrame = document.getElementById("studio3d-frame");
 let activeAppTab = "upscale";
 let lyricLoaded = false;
 let voiceLoaded = false;
+let studio3dLoaded = false;
 let pendingLyricPayload = null;
 
 function setActiveAppTab(tab, updateHistory = true) {
   const isLyric = tab === "lyric";
   const isVoice = tab === "voice";
-  activeAppTab = isLyric ? "lyric" : isVoice ? "voice" : "upscale";
+  const is3d = tab === "3d";
+  activeAppTab = isLyric ? "lyric" : isVoice ? "voice" : is3d ? "3d" : "upscale";
   const isUpscale = activeAppTab === "upscale";
 
   appTabs.forEach((btn) => {
@@ -729,6 +733,7 @@ function setActiveAppTab(tab, updateHistory = true) {
   if (el.runtimePill) el.runtimePill.hidden = !isUpscale;
   if (lyricView) lyricView.hidden = !isLyric;
   if (voiceView) voiceView.hidden = !isVoice;
+  if (studio3dView) studio3dView.hidden = !is3d;
 
   if (isLyric && lyricFrame && !lyricLoaded) {
     lyricFrame.src = `/lyric-music/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
@@ -737,6 +742,10 @@ function setActiveAppTab(tab, updateHistory = true) {
   if (isVoice && voiceFrame && !voiceLoaded) {
     voiceFrame.src = `/srt-studio/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
     voiceLoaded = true;
+  }
+  if (is3d && studio3dFrame && !studio3dLoaded) {
+    studio3dFrame.src = `/3d-studio/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
+    studio3dLoaded = true;
   }
 
   const lyricTitleMap = {
@@ -751,16 +760,25 @@ function setActiveAppTab(tab, updateHistory = true) {
     ja: "AI音声・字幕 | Zero Work Studio",
     zh: "AI 配音·字幕 | Zero Work Studio",
   };
+  const studio3dTitleMap = {
+    ko: "3D 텍스트·로고 | Zero Work Studio",
+    en: "3D Text & Logo | Zero Work Studio",
+    ja: "3Dテキスト・ロゴ | Zero Work Studio",
+    zh: "3D 文字·标志 | Zero Work Studio",
+  };
   document.title = isLyric
     ? lyricTitleMap[CONFIG.lang] || lyricTitleMap.en
     : isVoice
       ? voiceTitleMap[CONFIG.lang] || voiceTitleMap.en
-      : T.pageTitle;
+      : is3d
+        ? studio3dTitleMap[CONFIG.lang] || studio3dTitleMap.en
+        : T.pageTitle;
 
   if (updateHistory) {
     const url = new URL(window.location.href);
     if (isLyric) url.searchParams.set("app", "lyric");
     else if (isVoice) url.searchParams.set("app", "voice");
+    else if (is3d) url.searchParams.set("app", "3d");
     else url.searchParams.delete("app");
     history.replaceState(null, "", url.pathname + url.search);
   }
@@ -805,6 +823,9 @@ window.addEventListener("message", (event) => {
   if (event.data?.type === "voice-height" && voiceFrame && typeof event.data.height === "number") {
     voiceFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
   }
+  if (event.data?.type === "studio3d-height" && studio3dFrame && typeof event.data.height === "number") {
+    studio3dFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
+  }
   if (event.data?.type === "send-to-lyric" && event.data.audioBlob) {
     const payload = {
       audioBlob: event.data.audioBlob,
@@ -835,7 +856,7 @@ window.addEventListener("message", (event) => {
 });
 
 const initialAppParam = new URLSearchParams(window.location.search).get("app");
-if (initialAppParam === "lyric" || initialAppParam === "voice") {
+if (initialAppParam === "lyric" || initialAppParam === "voice" || initialAppParam === "3d") {
   setActiveAppTab(initialAppParam, false);
 }
 
@@ -850,6 +871,7 @@ el.themeToggleBtn?.addEventListener("click", () => {
   }
   lyricFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
   voiceFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
+  studio3dFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
 });
 
 // Multi-platform Share modal

@@ -1,0 +1,995 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
+import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
+import opentype from "https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.module.js";
+
+const $ = (id) => document.getElementById(id);
+
+const FONT_URLS = {
+  blackhan: "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/blackhansans/BlackHanSans-Regular.ttf",
+  jua: "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/jua/Jua-Regular.ttf",
+  dohyeon: "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/dohyeon/DoHyeon-Regular.ttf",
+};
+
+const ICON_SVGS = {
+  sparkle: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><path d="M56 6 C59 38 78 55 110 58 C78 61 59 78 56 110 C53 78 34 61 2 58 C34 55 53 38 56 6 Z"/><path d="M96 10 C97.5 21 104 26.5 115 28 C104 29.5 97.5 35 96 46 C94.5 35 88 29.5 77 28 C88 26.5 94.5 21 96 10 Z"/><path d="M22 76 C23 83 27 87 34 88 C27 89 23 93 22 100 C21 93 17 89 10 88 C17 87 21 83 22 76 Z"/></svg>`,
+  shield: `<svg viewBox="0 0 120 130" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M60 6 L108 24 L102 74 C98 99 80 116 60 124 C40 116 22 99 18 74 L12 24 Z M60 28 L68 50 L91 52 L73 66 L79 88 L60 75 L41 88 L47 66 L29 52 L52 50 Z"/></svg>`,
+  diamond: `<svg viewBox="0 0 120 110" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M28 10 H92 L114 40 L60 102 L6 40 Z M34 22 L20 38 H44 Z M50 22 L42 38 H78 L70 22 Z M86 22 L76 38 H100 Z M22 46 L52 84 L42 46 Z M50 46 L60 88 L70 46 Z M78 46 L68 84 L98 46 Z"/></svg>`,
+  flame: `<svg viewBox="0 0 110 130" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M62 6 C64 26 82 38 92 56 C104 78 96 112 60 122 C24 126 10 98 16 70 C20 52 34 40 36 26 C42 34 46 42 46 50 C52 34 54 18 62 6 Z M58 64 C54 74 44 82 44 94 C44 104 51 110 60 110 C71 110 78 101 76 89 C74 78 64 72 58 64 Z"/></svg>`,
+  bolt: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M60 6 A54 54 0 1 1 59.9 6 Z M60 20 A40 40 0 1 0 60.1 20 Z"/><path d="M68 18 L34 64 H56 L48 104 L88 54 H64 Z"/></svg>`,
+  play: `<svg viewBox="0 0 128 96" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M26 4 H102 C116 4 124 12 124 26 V70 C124 84 116 92 102 92 H26 C12 92 4 84 4 70 V26 C4 12 12 4 26 4 Z M48 26 V70 L88 48 Z"/></svg>`,
+};
+
+const MATERIALS = {
+  gold: { front: "#ffd447", side: "#c87d00", metalness: 0.94, roughness: 0.16, clearcoat: 0.4, transmission: 0, emissive: "#000000", emissiveIntensity: 0 },
+  chrome: { front: "#f4f7fb", side: "#9aa5b5", metalness: 1.0, roughness: 0.08, clearcoat: 0.6, transmission: 0, emissive: "#000000", emissiveIntensity: 0 },
+  lime: { front: "#e2f855", side: "#6d8c00", metalness: 0.18, roughness: 0.18, clearcoat: 1.0, transmission: 0, emissive: "#b8e600", emissiveIntensity: 0.22 },
+  clay: { front: "#ff5c8a", side: "#c9184a", metalness: 0.04, roughness: 0.28, clearcoat: 0.9, transmission: 0, emissive: "#000000", emissiveIntensity: 0 },
+  glass: { front: "#bdf0ff", side: "#5ec8f2", metalness: 0.05, roughness: 0.06, clearcoat: 1.0, transmission: 0.84, emissive: "#000000", emissiveIntensity: 0 },
+  neon: { front: "#c77dff", side: "#5a189a", metalness: 0.82, roughness: 0.16, clearcoat: 0.8, transmission: 0, emissive: "#7b2cbf", emissiveIntensity: 0.25 },
+};
+
+const STUDIO_I18N = {
+  en: {
+    heroTitle: "3D Text & Logo Transparent PNG Right in Your Browser",
+    heroDesc: "Turn text or SVG logos into 3D gold, chrome, glass, or clay objects and export crisp transparent PNGs up to 4K locally",
+    bgChecker: "Transparent", bgDark: "Dark", bgLight: "Light", dlPng: "Save PNG ↓",
+    dragHint: "Left-drag: Rotate · Right-drag: Pan · Scroll: Zoom",
+    camFront: "Front", camHero: "Hero Angle", camLeft: "Left 30°", camRight: "Right 30°", camTop: "Top", camPan: "✋ Pan Mode", camSpin: "Auto Spin",
+    modeText: "3D Text", modeSvg: "Logo · Icon (SVG)", textLabel: "3D Text (multi-line supported)",
+    fontLabel: "Font", customFont: "+ Custom Font", iconLabel: "Built-in Icons",
+    svgUploadTitle: "Upload Your SVG Logo", svgUploadSub: "Click or drop an SVG to extrude in 3D",
+    matLabel: "3D Material Presets", frontColor: "Front Color", sideColor: "Side Color",
+    depthLabel: "Depth", bevelLabel: "Bevel", lightLabel: "Light Angle", roughLabel: "Roughness",
+    archLabel: "Arch Curve", waveLabel: "Wave Curve",
+    aboutHeading: "What is 3D Text & Logo Studio?",
+    aboutLead: "Create 3D typography and transparent 4K logo PNGs for YouTube thumbnails and blogs right in your browser with zero install",
+    card1Title: "3D Typography + Custom Fonts", card1Badge: "4K Transparent",
+    card1Desc: "Includes bold thumbnail fonts and supports uploading your own TTF/OTF fonts with gold, chrome, glass, and clay materials",
+    card1K1: "Engine", card1V1: "Real-time browser WebGL", card1K2: "Export", card1V2: "Transparent PNG (up to 4K)",
+    card2Title: "SVG Logo & Icon 3D Extrusion", card2Badge: "Free unlimited",
+    card2Desc: "Use built-in thumbnail icons or drop your own SVG logo to extrude into 3D badges ready for CapCut or Premiere",
+    card2K1: "Privacy", card2V1: "Rendered locally (no upload)", card2K2: "Commercial use", card2V2: "Free to use outputs",
+    specHeading: "System Requirements (Minimum · Recommended)", specBadge: "No dedicated GPU required · WebGL 2.0",
+    specMinTitle: "Minimum (FHD / 2K Export)", specRecTitle: "Recommended (4K · Glass · 60fps)",
+    specOs: "OS", specGpu: "Graphics", specRam: "Memory", specBrowser: "Browser",
+    specMinOs: "Windows 10 / macOS 12 / iOS 15 / Android 10+", specMinCpu: "Intel Core i3 (6th gen+) / AMD Ryzen 3+",
+    specMinGpu: "Integrated GPU (Intel UHD 620 / Radeon Vega 3+)", specMinRam: "4 GB RAM",
+    specMinBrowser: "Chrome / Edge / Safari / Firefox (WebGL 2.0)",
+    specRecOs: "Windows 11 / macOS 14 / iOS 17 / Android 13+", specRecCpu: "Intel Core i5 (10th gen+) / AMD Ryzen 5 / Apple M1+",
+    specRecGpu: "Intel Iris Xe / NVIDIA GTX 1050 / RTX 2060 / Apple M1 GPU+", specRecRam: "8 GB RAM (16 GB for 4K multitasking)",
+    specRecBrowser: "Latest Chrome / Edge / Safari (hardware acceleration on)",
+  },
+  ja: {
+    heroTitle: "3Dテキスト・ロゴをブラウザで手軽に",
+    heroDesc: "文字やSVGロゴをゴールド・クローム・ガラス・クレイ質感の3D立体に変換し、透過高画質PNGで即保存できます",
+    bgChecker: "透過背景", bgDark: "ダーク", bgLight: "ライト", dlPng: "透過PNG保存 ↓",
+    dragHint: "左ドラッグ：回転 · 右ドラッグ：移動 · ホイール：拡大縮小",
+    camFront: "正面", camHero: "サムネ角度", camLeft: "左30°", camRight: "右30°", camTop: "上から", camPan: "✋ 移動モード", camSpin: "自動回転",
+    modeText: "3Dテキスト", modeSvg: "ロゴ・アイコン(SVG)", textLabel: "3Dテキスト（改行対応）",
+    fontLabel: "フォント", customFont: "+ 自分のフォント", iconLabel: "プリセットアイコン",
+    svgUploadTitle: "SVGロゴをアップロード", svgUploadSub: "クリックまたはドロップで3D立体化",
+    matLabel: "3D質感プリセット", frontColor: "前面カラー", sideColor: "側面カラー",
+    depthLabel: "厚み", bevelLabel: "角の丸み", lightLabel: "ライト角度", roughLabel: "光沢・粗さ",
+    archLabel: "アーチ曲げ", waveLabel: "ウェーブ",
+    aboutHeading: "3Dテキスト・ロゴスタジオとは？",
+    aboutLead: "Blender不要でブラウザだけでYouTubeサムネイルやブログ用の3D透過PNGを作成できる無料ツールです",
+    card1Title: "3D文字＋カスタムフォント対応", card1Badge: "4K透過PNG",
+    card1Desc: "サムネイル向けの太字フォントを内蔵し、手持ちのTTF・OTFフォントもそのまま3D化できます",
+    card1K1: "処理方式", card1V1: "ブラウザリアルタイムWebGL", card1K2: "保存形式", card1V2: "透過PNG（最大4K）",
+    card2Title: "SVGロゴ・アイコン3D変換", card2Badge: "無料・無制限",
+    card2Desc: "内蔵アイコンや自作SVGロゴを立体バッジに変換し、動画編集ソフトへすぐ貼り付けられます",
+    card2K1: "プライバシー", card2V1: "端末内レンダリング（送信なし）", card2K2: "商用利用", card2V2: "出力画像は自由に利用可",
+    specHeading: "システム要件（最小・推奨スペック）", specBadge: "外付けGPU不要 · WebGL 2.0",
+    specMinTitle: "最小スペック（FHD・2K保存）", specRecTitle: "推奨スペック（4K・ガラス質感・60fps）",
+    specOs: "OS", specGpu: "グラフィック", specRam: "メモリ", specBrowser: "ブラウザ",
+    specMinOs: "Windows 10 / macOS 12 / iOS 15 / Android 10以上", specMinCpu: "Intel Core i3 (第6世代+) / AMD Ryzen 3以上",
+    specMinGpu: "内蔵GPU (Intel UHD 620 / Radeon Vega 3以上)", specMinRam: "4 GB RAM以上",
+    specMinBrowser: "Chrome / Edge / Safari / Firefox (WebGL 2.0)",
+    specRecOs: "Windows 11 / macOS 14 / iOS 17 / Android 13以上", specRecCpu: "Intel Core i5 (第10世代+) / AMD Ryzen 5 / Apple M1以上",
+    specRecGpu: "Intel Iris Xe / NVIDIA GTX 1050 / RTX 2060 / Apple M1 GPU以上", specRecRam: "8 GB RAM以上（4K作業時は16 GB推奨）",
+    specRecBrowser: "最新Chrome / Edge / Safari（ハードウェアアクセラレーション有効）",
+  },
+  zh: {
+    heroTitle: "在浏览器中直接生成 3D 立体文字与透明 PNG 标志",
+    heroDesc: "将文字或 SVG 标志转换为金属、镀铬、玻璃或软糖 3D 质感，一键导出高达 4K 的透明背景 PNG",
+    bgChecker: "透明网格", bgDark: "深色背景", bgLight: "浅色背景", dlPng: "保存透明 PNG ↓",
+    dragHint: "左键拖拽：旋转 · 右键拖拽：平移 · 滚轮：缩放",
+    camFront: "正面", camHero: "封面角度", camLeft: "左 30°", camRight: "右 30°", camTop: "俯视", camPan: "✋ 平移模式", camSpin: "自动旋转",
+    modeText: "3D 文字", modeSvg: "标志 · 图标 (SVG)", textLabel: "输入 3D 文字（支持换行）",
+    fontLabel: "字体", customFont: "+ 本地字体", iconLabel: "内置封面图标",
+    svgUploadTitle: "上传自定义 SVG 标志", svgUploadSub: "点击或拖入即可生成 3D 立体模型",
+    matLabel: "3D 材质预设", frontColor: "正面颜色", sideColor: "侧面颜色",
+    depthLabel: "立体厚度", bevelLabel: "倒角圆润", lightLabel: "灯光角度", roughLabel: "光泽粗糙度",
+    archLabel: "拱形弯曲", waveLabel: "波浪弯曲",
+    aboutHeading: "什么是 3D 文字·标志工作室？",
+    aboutLead: "无需安装建模软件，在浏览器中免费制作视频封面与博客用的 3D 立体透明 PNG 素材",
+    card1Title: "3D 立体字 + 支持本地字体", card1Badge: "4K 透明 PNG",
+    card1Desc: "内置多款粗体封面字体，支持上传本地 TTF/OTF 字体并自由切换金属、玻璃与软糖材质",
+    card1K1: "渲染方式", card1V1: "浏览器实时 WebGL 渲染", card1K2: "导出格式", card1V2: "透明 PNG（最高 4K）",
+    card2Title: "SVG 标志与图标 3D 挤出", card2Badge: "免费无限",
+    card2Desc: "内置常用封面图标或拖入品牌 SVG，一键转成 3D 立体徽章用于剪辑软件",
+    card2K1: "隐私保护", card2V1: "纯本地渲染（不上传）", card2K2: "商业用途", card2V2: "生成图片可自由商用",
+    specHeading: "系统配置要求（最低 · 推荐）", specBadge: "无需独立显卡 · WebGL 2.0",
+    specMinTitle: "最低配置（FHD / 2K 导出）", specRecTitle: "推荐配置（4K · 玻璃质感 · 60fps）",
+    specOs: "操作系统", specGpu: "显卡", specRam: "内存", specBrowser: "浏览器",
+    specMinOs: "Windows 10 / macOS 12 / iOS 15 / Android 10 及以上", specMinCpu: "Intel Core i3 (6代+) / AMD Ryzen 3 及以上",
+    specMinGpu: "核显 (Intel UHD 620 / Radeon Vega 3 及以上)", specMinRam: "4 GB RAM 及以上",
+    specMinBrowser: "Chrome / Edge / Safari / Firefox (WebGL 2.0)",
+    specRecOs: "Windows 11 / macOS 14 / iOS 17 / Android 13 及以上", specRecCpu: "Intel Core i5 (10代+) / AMD Ryzen 5 / Apple M1 及以上",
+    specRecGpu: "Intel Iris Xe / NVIDIA GTX 1050 / RTX 2060 / Apple M1 GPU 及以上", specRecRam: "8 GB RAM 及以上（4K 导出建议 16 GB）",
+    specRecBrowser: "最新版 Chrome / Edge / Safari（开启硬件加速）",
+  },
+};
+
+const pageLang = new URLSearchParams(window.location.search).get("lang") || "ko";
+if (STUDIO_I18N[pageLang]) {
+  document.documentElement.lang = pageLang === "zh" ? "zh-CN" : pageLang;
+  const dict = STUDIO_I18N[pageLang];
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const k = el.dataset.i18n;
+    if (dict[k]) el.textContent = dict[k];
+  });
+  if (pageLang === "en") $("text-input").value = "3D\nSTUDIO";
+  if (pageLang === "ja") $("text-input").value = "3D\nロゴ";
+  if (pageLang === "zh") $("text-input").value = "3D\nSTUDIO";
+}
+
+const isEmbedded = document.documentElement.dataset.embed === "1" && window.parent !== window;
+if (isEmbedded) {
+  window.addEventListener("message", (event) => {
+    if (event.origin !== window.location.origin) return;
+    if (event.data?.type === "set-theme" && (event.data.theme === "dark" || event.data.theme === "light")) {
+      document.documentElement.dataset.theme = event.data.theme;
+    }
+  });
+  const postHeight = () => {
+    const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+    window.parent.postMessage({ type: "studio3d-height", height: h }, window.location.origin);
+  };
+  new ResizeObserver(postHeight).observe(document.body);
+  window.addEventListener("load", postHeight);
+  setTimeout(postHeight, 120);
+}
+
+// Three.js Scene Setup
+const canvas = $("gl-canvas");
+const well = $("canvas-well");
+const loaderEl = $("stage-loader");
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+camera.position.set(1.6, 0.9, 6.2);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.enablePan = true;
+controls.screenSpacePanning = true;
+controls.panSpeed = 1.0;
+controls.minDistance = 1.4;
+controls.maxDistance = 18;
+controls.mouseButtons = {
+  LEFT: THREE.MOUSE.ROTATE,
+  MIDDLE: THREE.MOUSE.DOLLY,
+  RIGHT: THREE.MOUSE.PAN,
+};
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+// Studio 3-point lighting
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
+keyLight.position.set(4, 5, 6);
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0xd8f3ff, 1.3);
+rimLight.position.set(-5, 3, -4);
+scene.add(rimLight);
+
+const fillLight = new THREE.AmbientLight(0xffffff, 0.55);
+scene.add(fillLight);
+
+const rootGroup = new THREE.Group();
+scene.add(rootGroup);
+
+const state = {
+  mode: "text",
+  fontKey: "blackhan",
+  customFont: null,
+  iconKey: "sparkle",
+  customSvgText: null,
+  customRasterShapes: null,
+  customRasterTexture: null,
+  matKey: "gold",
+  frontColor: "#ffd447",
+  sideColor: "#c87d00",
+  depth: 0.42,
+  bevel: 0.06,
+  roughness: 0.16,
+  lightAngle: 35,
+  archDeg: 0,
+  waveAmp: 0,
+  autoSpin: false,
+};
+
+const fontCache = new Map();
+
+async function getActiveFont() {
+  if (state.fontKey === "__custom__" && state.customFont) return state.customFont;
+  if (fontCache.has(state.fontKey)) return fontCache.get(state.fontKey);
+  loaderEl.hidden = false;
+  loaderEl.textContent = "한글 3D 폰트 불러오는 중...";
+  const res = await fetch(FONT_URLS[state.fontKey]);
+  if (!res.ok) throw new Error(`Font fetch failed (${res.status})`);
+  const buf = await res.arrayBuffer();
+  const parsed = opentype.parse(buf);
+  fontCache.set(state.fontKey, parsed);
+  return parsed;
+}
+
+function makeMaterials() {
+  const preset = MATERIALS[state.matKey] || MATERIALS.gold;
+  const isGlass = preset.transmission > 0;
+  const frontMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(state.frontColor),
+    metalness: preset.metalness,
+    roughness: state.roughness,
+    clearcoat: preset.clearcoat,
+    clearcoatRoughness: 0.1,
+    transmission: preset.transmission,
+    ior: isGlass ? 1.5 : 1.45,
+    thickness: isGlass ? 1.1 : 0,
+    emissive: new THREE.Color(preset.emissive),
+    emissiveIntensity: preset.emissiveIntensity,
+  });
+  const sideMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(state.sideColor),
+    metalness: preset.metalness,
+    roughness: Math.min(0.95, state.roughness + 0.06),
+    clearcoat: preset.clearcoat * 0.7,
+    transmission: preset.transmission * 0.9,
+    ior: isGlass ? 1.5 : 1.45,
+    thickness: isGlass ? 1.1 : 0,
+    emissive: new THREE.Color(preset.emissive),
+    emissiveIntensity: preset.emissiveIntensity * 0.7,
+  });
+  return [frontMat, sideMat];
+}
+
+function pointInPoly(pt, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x, yi = poly[i].y;
+    const xj = poly[j].x, yj = poly[j].y;
+    const intersect = ((yi > pt.y) !== (yj > pt.y)) &&
+      (pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-12) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+// Convert a single opentype.Path -> THREE.Shape[] using even-odd containment
+// (100% immune to mixed CW/CCW contour windings in Korean display fonts!)
+function opentypePathToShapes(otPath) {
+  const shapePath = new THREE.ShapePath();
+  for (const cmd of otPath.commands) {
+    if (cmd.type === "M") shapePath.moveTo(cmd.x, -cmd.y);
+    else if (cmd.type === "L") shapePath.lineTo(cmd.x, -cmd.y);
+    else if (cmd.type === "Q") shapePath.quadraticCurveTo(cmd.x1, -cmd.y1, cmd.x, -cmd.y);
+    else if (cmd.type === "C") shapePath.bezierCurveTo(cmd.x1, -cmd.y1, cmd.x2, -cmd.y2, cmd.x, -cmd.y);
+    else if (cmd.type === "Z") shapePath.currentPath?.closePath();
+  }
+  const subPaths = shapePath.subPaths;
+  if (!subPaths.length) return [];
+
+  const items = subPaths.map((sp) => {
+    const pts = sp.getPoints(12);
+    const area = Math.abs(THREE.ShapeUtils.area(pts));
+    return { sp, pts, area, depth: 0, parentIdx: -1 };
+  }).filter((it) => it.pts.length >= 3 && it.area > 1e-6);
+
+  for (let i = 0; i < items.length; i += 1) {
+    const sample = items[i].pts[0];
+    let bestParent = -1;
+    let bestArea = Infinity;
+    for (let j = 0; j < items.length; j += 1) {
+      if (i === j || items[j].area <= items[i].area) continue;
+      if (pointInPoly(sample, items[j].pts)) {
+        items[i].depth += 1;
+        if (items[j].area < bestArea) {
+          bestArea = items[j].area;
+          bestParent = j;
+        }
+      }
+    }
+    items[i].parentIdx = bestParent;
+  }
+
+  const shapeByIdx = new Map();
+  const shapes = [];
+  for (let i = 0; i < items.length; i += 1) {
+    if (items[i].depth % 2 === 0) {
+      const shape = new THREE.Shape();
+      shape.curves = items[i].sp.curves.slice();
+      shapeByIdx.set(i, shape);
+      shapes.push(shape);
+    }
+  }
+  for (let i = 0; i < items.length; i += 1) {
+    if (items[i].depth % 2 === 1) {
+      const parentShape = shapeByIdx.get(items[i].parentIdx);
+      if (parentShape) {
+        const hole = new THREE.Path();
+        hole.curves = items[i].sp.curves.slice();
+        parentShape.holes.push(hole);
+      }
+    }
+  }
+  return shapes;
+}
+
+function clearRootGroup() {
+  while (rootGroup.children.length) {
+    const child = rootGroup.children[0];
+    rootGroup.remove(child);
+    child.traverse?.((node) => {
+      if (node.geometry) node.geometry.dispose();
+      if (Array.isArray(node.material)) node.material.forEach((m) => m.dispose());
+      else if (node.material) node.material.dispose();
+    });
+  }
+}
+
+function normalizeAndCenter(group) {
+  const box = new THREE.Box3().setFromObject(group);
+  if (box.isEmpty()) return;
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const maxDim = Math.max(size.x, size.y, 0.001);
+  const scale = 3.8 / maxDim;
+  group.scale.setScalar(scale);
+  group.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+}
+
+function simplifyRDP(pts, eps) {
+  if (pts.length <= 3) return pts;
+  let maxDist = 0;
+  let idx = 0;
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const denom = dx * dx + dy * dy;
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const p = pts[i];
+    const t = denom > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / denom)) : 0;
+    const dist = Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+    if (dist > maxDist) {
+      maxDist = dist;
+      idx = i;
+    }
+  }
+  if (maxDist > eps) {
+    const left = simplifyRDP(pts.slice(0, idx + 1), eps);
+    const right = simplifyRDP(pts.slice(idx), eps);
+    return left.slice(0, -1).concat(right);
+  }
+  return [a, b];
+}
+
+function chaikinSmooth(pts, iterations = 2) {
+  let cur = pts;
+  for (let it = 0; it < iterations; it += 1) {
+    const n = cur.length;
+    if (n < 3) break;
+    const next = [];
+    for (let i = 0; i < n; i += 1) {
+      const p0 = cur[(i - 1 + n) % n];
+      const p1 = cur[i];
+      const p2 = cur[(i + 1) % n];
+      const v1x = p1.x - p0.x, v1y = p1.y - p0.y;
+      const v2x = p2.x - p1.x, v2y = p2.y - p1.y;
+      const l1 = Math.hypot(v1x, v1y) || 1;
+      const l2 = Math.hypot(v2x, v2y) || 1;
+      const dot = (v1x * v2x + v1y * v2y) / (l1 * l2);
+      // Only pin genuine sharp tips (< ~100 deg); smooth everything else cleanly
+      if (dot < -0.15) {
+        next.push(p1);
+      } else {
+        next.push({ x: p0.x * 0.25 + p1.x * 0.75, y: p0.y * 0.25 + p1.y * 0.75 });
+        next.push({ x: p1.x * 0.75 + p2.x * 0.25, y: p1.y * 0.75 + p2.y * 0.25 });
+      }
+    }
+    cur = next;
+  }
+  return cur;
+}
+
+function buildSmoothPathFromLoop(target, pts) {
+  const n = pts.length;
+  if (n < 3) return;
+  target.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < n; i += 1) {
+    target.lineTo(pts[i].x, pts[i].y);
+  }
+  target.closePath();
+}
+
+// Trace binary alpha/background mask into smooth closed 2D contours for 3D extrusion
+function traceBinaryMaskToShapes(mask, W, H) {
+  const segs = new Map();
+  const key = (x, y) => `${x},${y}`;
+  const addEdge = (x1, y1, x2, y2) => {
+    const k = key(x1, y1);
+    if (!segs.has(k)) segs.set(k, []);
+    segs.get(k).push([x2, y2]);
+  };
+  const at = (x, y) => (x >= 0 && y >= 0 && x < W && y < H ? mask[y * W + x] : 0);
+
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      if (!at(x, y)) continue;
+      if (!at(x, y - 1)) addEdge(x, y, x + 1, y);
+      if (!at(x + 1, y)) addEdge(x + 1, y, x + 1, y + 1);
+      if (!at(x, y + 1)) addEdge(x + 1, y + 1, x, y + 1);
+      if (!at(x - 1, y)) addEdge(x, y + 1, x, y);
+    }
+  }
+
+  const loops = [];
+  while (segs.size > 0) {
+    const startKey = segs.keys().next().value;
+    const [sx, sy] = startKey.split(",").map(Number);
+    const loop = [{ x: sx, y: H - sy }];
+    let cx = sx;
+    let cy = sy;
+    for (let guard = 0; guard < W * H * 4; guard += 1) {
+      const k = key(cx, cy);
+      const nexts = segs.get(k);
+      if (!nexts || !nexts.length) break;
+      const [nx, ny] = nexts.pop();
+      if (!nexts.length) segs.delete(k);
+      cx = nx;
+      cy = ny;
+      if (cx === sx && cy === sy) break;
+      loop.push({ x: cx, y: H - cy });
+    }
+    if (loop.length >= 4) {
+      const rawArea = Math.abs(THREE.ShapeUtils.area(loop));
+      // Adaptive smoothing: remove 1px ripples on small letters ('O','e') while keeping large curves mirror-smooth
+      const eps = rawArea < 500 ? 0.95 : 1.35;
+      const passes = rawArea < 500 ? 3 : 4;
+      const coarse = simplifyRDP(loop, eps);
+      const curved = chaikinSmooth(coarse, passes);
+      if (curved.length >= 3) loops.push(curved);
+    }
+  }
+
+  // Classify solid vs hole via even-odd nesting
+  const items = loops.map((pts) => {
+    const area = Math.abs(THREE.ShapeUtils.area(pts));
+    return { pts, area, depth: 0, parentIdx: -1 };
+  }).filter((it) => it.area > 4);
+
+  for (let i = 0; i < items.length; i += 1) {
+    const sample = items[i].pts[0];
+    let bestParent = -1;
+    let bestArea = Infinity;
+    for (let j = 0; j < items.length; j += 1) {
+      if (i === j || items[j].area <= items[i].area) continue;
+      if (pointInPoly(sample, items[j].pts)) {
+        items[i].depth += 1;
+        if (items[j].area < bestArea) {
+          bestArea = items[j].area;
+          bestParent = j;
+        }
+      }
+    }
+    items[i].parentIdx = bestParent;
+  }
+
+  const shapeByIdx = new Map();
+  const shapes = [];
+  for (let i = 0; i < items.length; i += 1) {
+    if (items[i].depth % 2 === 0) {
+      const s = new THREE.Shape();
+      buildSmoothPathFromLoop(s, items[i].pts);
+      shapeByIdx.set(i, s);
+      shapes.push(s);
+    }
+  }
+  for (let i = 0; i < items.length; i += 1) {
+    if (items[i].depth % 2 === 1) {
+      const p = shapeByIdx.get(items[i].parentIdx);
+      if (p) {
+        const h = new THREE.Path();
+        buildSmoothPathFromLoop(h, items[i].pts);
+        p.holes.push(h);
+      }
+    }
+  }
+  return shapes;
+}
+
+async function extractShapesFromRasterImage(file) {
+  const bmp = await createImageBitmap(file);
+  try {
+    const maxDim = 420;
+    const pad = 10;
+    const scale = Math.min((maxDim - pad * 2) / bmp.width, (maxDim - pad * 2) / bmp.height, 1);
+    const dw = Math.max(16, Math.round(bmp.width * scale));
+    const dh = Math.max(16, Math.round(bmp.height * scale));
+    const W = dw + pad * 2;
+    const H = dh + pad * 2;
+    const off = document.createElement("canvas");
+    off.width = W;
+    off.height = H;
+    const ctx = off.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(bmp, pad, pad, dw, dh);
+    const { data } = ctx.getImageData(0, 0, W, H);
+
+    let transparentCount = 0;
+    for (let y = pad; y < pad + dh; y += 1) {
+      for (let x = pad; x < pad + dw; x += 1) {
+        if (data[(y * W + x) * 4 + 3] < 80) transparentCount += 1;
+      }
+    }
+    const mask = new Uint8Array(W * H);
+    const hasAlpha = transparentCount > dw * dh * 0.03;
+    if (hasAlpha) {
+      for (let i = 0; i < W * H; i += 1) {
+        mask[i] = data[i * 4 + 3] >= 80 ? 1 : 0;
+      }
+    } else {
+      // Sample 4 corners of the image to detect uniform solid background (e.g. white-bg JPG logo)
+      const corners = [
+        [pad, pad],
+        [pad + dw - 1, pad],
+        [pad, pad + dh - 1],
+        [pad + dw - 1, pad + dh - 1],
+      ].map(([cx, cy]) => {
+        const o = (cy * W + cx) * 4;
+        return [data[o], data[o + 1], data[o + 2]];
+      });
+      const bg = [0, 1, 2].map((c) => corners.reduce((s, p) => s + p[c], 0) / 4);
+      const uniformBg = corners.every((p) => Math.hypot(p[0] - bg[0], p[1] - bg[1], p[2] - bg[2]) < 45);
+      if (uniformBg) {
+        for (let y = pad; y < pad + dh; y += 1) {
+          for (let x = pad; x < pad + dw; x += 1) {
+            const o = (y * W + x) * 4;
+            const dist = Math.hypot(data[o] - bg[0], data[o + 1] - bg[1], data[o + 2] - bg[2]);
+            mask[y * W + x] = dist > 38 ? 1 : 0;
+          }
+        }
+      } else {
+        // Full opaque photo without uniform background -> sleek 3D rounded badge silhouette
+        const r = Math.min(dw, dh) * 0.14;
+        const s = new THREE.Shape();
+        const x0 = pad, y0 = pad, x1 = pad + dw, y1 = pad + dh;
+        s.moveTo(x0 + r, y0);
+        s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r);
+        s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1);
+        s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r);
+        s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
+        return [s];
+      }
+    }
+
+    const shapes = traceBinaryMaskToShapes(mask, W, H);
+    if (shapes.length) return shapes;
+
+    // Fallback rounded rectangle if silhouette was empty
+    const s = new THREE.Shape();
+    s.moveTo(pad, pad); s.lineTo(pad + dw, pad); s.lineTo(pad + dw, pad + dh); s.lineTo(pad, pad + dh); s.closePath();
+    return [s];
+  } finally {
+    bmp.close?.();
+  }
+}
+
+// Smooth curved side walls & bevels (Blender Auto-Smooth) while keeping front/back faces 100% razor-flat
+// (prevents diagonal "pillowing" creases across flat letter faces)
+function smoothSidesKeepFlatCaps(rawGeom, creaseAngle = Math.PI / 5) {
+  rawGeom.computeVertexNormals();
+  const flatNormals = rawGeom.attributes.normal.array.slice();
+  const groups = rawGeom.groups.slice();
+  const smoothed = toCreasedNormals(rawGeom, creaseAngle);
+  if (smoothed.attributes.normal.count === rawGeom.attributes.normal.count) {
+    const dst = smoothed.attributes.normal.array;
+    for (const g of groups) {
+      if (g.materialIndex !== 0) continue;
+      const start = g.start * 3;
+      const end = (g.start + g.count) * 3;
+      for (let i = start; i < end; i += 1) {
+        dst[i] = flatNormals[i];
+      }
+    }
+    smoothed.attributes.normal.needsUpdate = true;
+  }
+  rawGeom.dispose();
+  return smoothed;
+}
+
+function applyTextCurveDeform(group, archDeg, waveAmp) {
+  if (Math.abs(archDeg) < 0.5 && Math.abs(waveAmp) < 0.5) return;
+  const box = new THREE.Box3().setFromObject(group);
+  if (box.isEmpty()) return;
+  const width = Math.max(0.5, box.max.x - box.min.x);
+  const centerX = (box.min.x + box.max.x) * 0.5;
+  const archRad = (archDeg * Math.PI) / 180;
+  const radius = Math.abs(archRad) > 0.01 ? width / archRad : 0;
+  const waveScale = (waveAmp / 100) * 0.32;
+
+  group.traverse((node) => {
+    if (!node.isMesh || !node.geometry) return;
+    node.updateMatrixWorld(true);
+    const pos = node.geometry.attributes.position;
+    const ox = node.parent?.position?.x || 0;
+    const oy = node.parent?.position?.y || 0;
+    for (let i = 0; i < pos.count; i += 1) {
+      let wx = pos.getX(i) + ox - centerX;
+      let wy = pos.getY(i) + oy;
+      const wz = pos.getZ(i);
+
+      if (Math.abs(waveScale) > 0.001) {
+        wy += Math.sin((wx / width) * Math.PI * 2.2) * waveScale;
+      }
+      if (Math.abs(archRad) > 0.01) {
+        const theta = wx / radius;
+        const rLocal = radius + wy;
+        wx = Math.sin(theta) * rLocal;
+        wy = Math.cos(theta) * rLocal - radius;
+      }
+      pos.setXYZ(i, wx - ox + centerX, wy - oy, wz);
+    }
+    pos.needsUpdate = true;
+    node.geometry.computeVertexNormals();
+    const smooth = smoothSidesKeepFlatCaps(node.geometry, Math.PI / 5);
+    node.geometry = smooth;
+  });
+}
+
+async function rebuildMesh() {
+  try {
+    const mats = makeMaterials();
+    const container = new THREE.Group();
+
+    if (state.mode === "text") {
+      const font = await getActiveFont();
+      const rawText = $("text-input").value || "3D";
+      const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const fontSize = 1.0;
+      const lineHeight = 1.24;
+
+      const extrudeOpts = {
+        depth: state.depth,
+        bevelEnabled: state.bevel > 0.001,
+        bevelThickness: state.bevel,
+        bevelSize: state.bevel * 0.45,
+        bevelSegments: 4,
+        curveSegments: 12,
+      };
+
+      lines.forEach((line, idx) => {
+        const lineGroup = new THREE.Group();
+        const glyphs = font.stringToGlyphs(line);
+        const scale = fontSize / (font.unitsPerEm || 1000);
+        let cursorX = 0;
+        for (let gIdx = 0; gIdx < glyphs.length; gIdx += 1) {
+          const glyph = glyphs[gIdx];
+          const gPath = glyph.getPath(cursorX, 0, fontSize);
+          const shapes = opentypePathToShapes(gPath);
+          if (shapes.length) {
+            const rawGeom = new THREE.ExtrudeGeometry(shapes, extrudeOpts);
+            const geom = smoothSidesKeepFlatCaps(rawGeom, Math.PI / 5);
+            const mesh = new THREE.Mesh(geom, mats);
+            lineGroup.add(mesh);
+          }
+          cursorX += (glyph.advanceWidth || 0) * scale;
+          if (gIdx < glyphs.length - 1) {
+            cursorX += font.getKerningValue(glyph, glyphs[gIdx + 1]) * scale;
+          }
+        }
+        const lb = new THREE.Box3().setFromObject(lineGroup);
+        if (!lb.isEmpty()) {
+          const lw = lb.max.x - lb.min.x;
+          lineGroup.position.set(-lb.min.x - lw / 2, -idx * lineHeight, 0);
+          container.add(lineGroup);
+        }
+      });
+      applyTextCurveDeform(container, state.archDeg, state.waveAmp);
+    } else if (state.customRasterShapes?.length) {
+      const extrudeOpts = {
+        depth: state.depth * 54,
+        bevelEnabled: state.bevel > 0.001,
+        bevelThickness: state.bevel * 54,
+        bevelSize: state.bevel * 26,
+        bevelSegments: 8,
+        curveSegments: 32,
+      };
+      for (const shape of state.customRasterShapes) {
+        const rawGeom = new THREE.ExtrudeGeometry(shape, extrudeOpts);
+        const geom = smoothSidesKeepFlatCaps(rawGeom, Math.PI / 4);
+        const mesh = new THREE.Mesh(geom, mats);
+        container.add(mesh);
+      }
+    } else {
+      const svgText = state.customSvgText || ICON_SVGS[state.iconKey] || ICON_SVGS.play;
+      const loader = new SVGLoader();
+      const parsed = loader.parse(svgText);
+      const extrudeOpts = {
+        depth: state.depth * 24,
+        bevelEnabled: state.bevel > 0.001,
+        bevelThickness: state.bevel * 24,
+        bevelSize: state.bevel * 16,
+        bevelSegments: 8,
+        curveSegments: 24,
+      };
+      for (const path of parsed.paths) {
+        const shapes = SVGLoader.createShapes(path);
+        for (const shape of shapes) {
+          const rawGeom = new THREE.ExtrudeGeometry(shape, extrudeOpts);
+          rawGeom.scale(1, -1, 1);
+          const geom = smoothSidesKeepFlatCaps(rawGeom, Math.PI / 5);
+          const mesh = new THREE.Mesh(geom, mats);
+          container.add(mesh);
+        }
+      }
+    }
+
+    clearRootGroup();
+    normalizeAndCenter(container);
+    rootGroup.add(container);
+    loaderEl.hidden = true;
+  } catch (err) {
+    loaderEl.hidden = false;
+    loaderEl.textContent = `렌더링 오류: ${err?.message || err}`;
+  }
+}
+
+function updateLightAngle() {
+  const rad = (state.lightAngle * Math.PI) / 180;
+  keyLight.position.set(Math.sin(rad) * 7, 4.8, Math.cos(rad) * 7);
+  rimLight.position.set(-Math.sin(rad) * 6, 3.2, -Math.cos(rad) * 5);
+}
+
+function resizeCanvas() {
+  const w = well.clientWidth || 640;
+  const h = well.clientHeight || 460;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+new ResizeObserver(resizeCanvas).observe(well);
+resizeCanvas();
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (state.autoSpin) rootGroup.rotation.y += 0.01;
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+// UI Wiring
+let rebuildTimer = null;
+const scheduleRebuild = () => {
+  clearTimeout(rebuildTimer);
+  rebuildTimer = setTimeout(rebuildMesh, 60);
+};
+
+$("text-input").addEventListener("input", scheduleRebuild);
+$("font-select").addEventListener("change", (e) => {
+  state.fontKey = e.target.value;
+  rebuildMesh();
+});
+
+$("custom-font-file").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer();
+    state.customFont = opentype.parse(buf);
+    state.fontKey = "__custom__";
+    let opt = $("font-select").querySelector('option[value="__custom__"]');
+    if (!opt) {
+      opt = document.createElement("option");
+      opt.value = "__custom__";
+      $("font-select").appendChild(opt);
+    }
+    opt.textContent = `내 폰트 (${file.name.replace(/\.[^.]+$/, "")})`;
+    $("font-select").value = "__custom__";
+    rebuildMesh();
+  } catch (err) {
+    loaderEl.hidden = false;
+    loaderEl.textContent = `폰트 오류: ${err?.message || err}`;
+  }
+});
+
+document.querySelectorAll(".mode-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    state.mode = tab.dataset.mode;
+    document.querySelectorAll(".mode-tab").forEach((b) => {
+      const sel = b === tab;
+      b.classList.toggle("is-active", sel);
+      b.setAttribute("aria-selected", String(sel));
+    });
+    $("pane-text").hidden = state.mode !== "text";
+    $("pane-svg").hidden = state.mode !== "svg";
+    rebuildMesh();
+  });
+});
+
+document.querySelectorAll(".icon-chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.iconKey = btn.dataset.icon;
+    state.customSvgText = null;
+    state.customRasterShapes = null;
+    document.querySelectorAll(".icon-chip").forEach((b) => b.classList.toggle("is-active", b === btn));
+    rebuildMesh();
+  });
+});
+
+async function handleSvgFile(file) {
+  if (!file) return;
+  const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+  $("svg-name").textContent = file.name;
+  const subEl = $("svg-sub");
+  document.querySelectorAll(".icon-chip").forEach((b) => b.classList.remove("is-active"));
+
+  try {
+    loaderEl.hidden = false;
+    loaderEl.textContent = "이미지 윤곽을 3D로 변환 중...";
+    if (isSvg) {
+      state.customRasterShapes = null;
+      state.customSvgText = await file.text();
+    } else {
+      state.customSvgText = null;
+      state.customRasterShapes = await extractShapesFromRasterImage(file);
+    }
+    await rebuildMesh();
+    if (subEl) subEl.textContent = "3D 입체 변환 완료 · 왼쪽에서 바로 돌려보세요";
+  } catch (err) {
+    loaderEl.hidden = true;
+    if (subEl) subEl.textContent = `변환 실패: ${err?.message || err}`;
+  }
+}
+$("svg-file").addEventListener("change", (e) => handleSvgFile(e.target.files?.[0]));
+$("svg-drop").addEventListener("dragover", (e) => { e.preventDefault(); });
+$("svg-drop").addEventListener("drop", (e) => { e.preventDefault(); handleSvgFile(e.dataTransfer?.files?.[0]); });
+
+document.querySelectorAll(".mat-chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.mat;
+    const preset = MATERIALS[key];
+    if (!preset) return;
+    state.matKey = key;
+    state.frontColor = preset.front;
+    state.sideColor = preset.side;
+    state.roughness = preset.roughness;
+    $("front-color").value = preset.front;
+    $("side-color").value = preset.side;
+    $("rough-range").value = String(preset.roughness);
+    $("rough-val").textContent = preset.roughness.toFixed(2);
+    document.querySelectorAll(".mat-chip").forEach((b) => b.classList.toggle("is-active", b === btn));
+    rebuildMesh();
+  });
+});
+
+$("front-color").addEventListener("input", (e) => { state.frontColor = e.target.value; scheduleRebuild(); });
+$("side-color").addEventListener("input", (e) => { state.sideColor = e.target.value; scheduleRebuild(); });
+$("depth-range").addEventListener("input", (e) => {
+  state.depth = Number(e.target.value);
+  $("depth-val").textContent = state.depth.toFixed(2);
+  scheduleRebuild();
+});
+$("bevel-range").addEventListener("input", (e) => {
+  state.bevel = Number(e.target.value);
+  $("bevel-val").textContent = state.bevel.toFixed(2);
+  scheduleRebuild();
+});
+$("light-range").addEventListener("input", (e) => {
+  state.lightAngle = Number(e.target.value);
+  $("light-val").textContent = `${state.lightAngle}°`;
+  updateLightAngle();
+});
+$("rough-range").addEventListener("input", (e) => {
+  state.roughness = Number(e.target.value);
+  $("rough-val").textContent = state.roughness.toFixed(2);
+  scheduleRebuild();
+});
+$("arch-range").addEventListener("input", (e) => {
+  state.archDeg = Number(e.target.value);
+  $("arch-val").textContent = `${state.archDeg}°`;
+  scheduleRebuild();
+});
+$("wave-range").addEventListener("input", (e) => {
+  state.waveAmp = Number(e.target.value);
+  $("wave-val").textContent = `${state.waveAmp}`;
+  scheduleRebuild();
+});
+
+// Background preview pills
+document.querySelectorAll(".bg-pill").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".bg-pill").forEach((b) => b.classList.toggle("is-active", b === btn));
+    well.classList.remove("bg-checker", "bg-dark", "bg-light");
+    well.classList.add(`bg-${btn.dataset.bg}`);
+  });
+});
+
+// Camera presets
+const CAM_PRESETS = {
+  front: [0, 0, 6.4],
+  hero: [1.6, 0.9, 6.2],
+  left: [-2.6, 0.4, 5.8],
+  right: [2.6, 0.4, 5.8],
+  top: [0, 3.8, 5.2],
+};
+document.querySelectorAll(".cam-btn[data-cam]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const pos = CAM_PRESETS[btn.dataset.cam];
+    if (!pos) return;
+    rootGroup.rotation.set(0, 0, 0);
+    camera.position.set(pos[0], pos[1], pos[2]);
+    controls.target.set(0, 0, 0);
+    controls.update();
+    document.querySelectorAll(".cam-btn[data-cam]").forEach((b) => b.classList.toggle("is-active", b === btn));
+  });
+});
+
+$("spin-toggle").addEventListener("click", () => {
+  state.autoSpin = !state.autoSpin;
+  $("spin-toggle").classList.toggle("is-active", state.autoSpin);
+});
+
+// High-Res Transparent PNG Export
+$("download-png-btn").addEventListener("click", () => {
+  const [wStr, hStr] = ($("export-size").value || "2048x2048").split("x");
+  const outW = Number(wStr) || 2048;
+  const outH = Number(hStr) || 2048;
+
+  const prevW = well.clientWidth || 640;
+  const prevH = well.clientHeight || 460;
+  const prevPixelRatio = renderer.getPixelRatio();
+
+  renderer.setPixelRatio(1);
+  renderer.setSize(outW, outH, false);
+  camera.aspect = outW / outH;
+  camera.updateProjectionMatrix();
+  renderer.setClearColor(0x000000, 0);
+  renderer.render(scene, camera);
+
+  canvas.toBlob((blob) => {
+    renderer.setPixelRatio(prevPixelRatio);
+    renderer.setSize(prevW, prevH, false);
+    camera.aspect = prevW / prevH;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `3d-studio-${state.mode}-${outW}x${outH}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }, "image/png");
+});
+
+updateLightAngle();
+rebuildMesh();

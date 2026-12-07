@@ -177,6 +177,10 @@ ${head}
           <span class="brand-icon brand-icon--voice" aria-hidden="true">CC</span>
           <span>${lang === "ko" ? "AI 성우·자막" : lang === "ja" ? "AI音声・字幕" : lang === "zh" ? "AI 配音·字幕" : "AI Voice · SRT"}</span>
         </a>
+        <a class="brand brand-tab" href="/3d-studio/?lang=${lang}" data-app-tab="3d" role="tab" aria-selected="false">
+          <span class="brand-icon brand-icon--voice" aria-hidden="true">3D</span>
+          <span>${lang === "ko" ? "3D 텍스트" : lang === "ja" ? "3Dテキスト" : lang === "zh" ? "3D 文字" : "3D Text"}</span>
+        </a>
       </div>
       <nav class="topnav" id="upscale-topnav" aria-label="Primary">
         <a href="#engines">${escapeHtml(t.navEngines)}</a>
@@ -571,6 +575,10 @@ ${head}
     <iframe id="voice-frame" class="lyric-embed-frame" title="AI Voice and Subtitles" loading="lazy"></iframe>
   </section>
 
+  <section id="studio3d-view" class="lyric-embed-section" hidden aria-label="3D Text and Logo Studio">
+    <iframe id="studio3d-frame" class="lyric-embed-frame" title="3D Text and Logo Studio" loading="lazy"></iframe>
+  </section>
+
   <footer class="mast-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
@@ -726,6 +734,10 @@ export function renderLegalPage({ kind, origin, env }) {
           <h3>Whisper Large-v3-Turbo &amp; Transformers.js — MIT / Apache 2.0</h3>
           <p>Copyright (c) OpenAI / Hugging Face. 브라우저 무료 자막 추출(ONNX WebGPU)에 사용합니다.</p>
         </article>
+        <article class="legal-card">
+          <h3>Three.js &amp; opentype.js — MIT License</h3>
+          <p>Copyright (c) Three.js Authors / Frederik De Bleser. 브라우저 무료 3D 텍스트·로고 스튜디오 렌더링에 사용합니다.</p>
+        </article>
       </div>`;
 
   return `<!doctype html>
@@ -752,7 +764,7 @@ export function renderRobotsTxt(origin) {
 }
 
 export function renderSitemapXml(origin) {
-  const urls = ["/", "/en", "/ja", "/zh", "/lyric-music/", "/srt-studio/", "/privacy", "/licenses"];
+  const urls = ["/", "/en", "/ja", "/zh", "/lyric-music/", "/srt-studio/", "/3d-studio/", "/privacy", "/licenses"];
   const items = urls
     .map((path) => `  <url><loc>${escapeHtml(`${origin}${path}`)}</loc></url>`)
     .join("\n");

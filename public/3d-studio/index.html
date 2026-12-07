@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>무료 3D 텍스트 · 로고 PNG 메이커 | Zero Work Studio</title>
+  <meta name="description" content="설치·가입 없이 브라우저에서 한글·영어 3D 입체 텍스트와 SVG 로고를 골드·크롬·유리·젤리 질감으로 만들고 투명 배경 고해상도 PNG로 바로 저장하세요.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://upscale-8yz.pages.dev/3d-studio/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script>(function(){try{var p=new URLSearchParams(location.search);if(p.get("embed")==="1")document.documentElement.dataset.embed="1";var t=localStorage.getItem("ai-photo-upscale.theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-wrap">
+        <a class="brand" href="/">← 스튜디오</a>
+        <span class="title-chip"><span class="icon-box">3D</span> 3D 텍스트 · 로고</span>
+      </div>
+      <span class="status-pill"><i class="dot"></i> 기기 내 100% 로컬 WebGL 처리</span>
+    </div>
+  </header>
+
+  <main class="container studio-main">
+    <section class="hero">
+      <h1 data-i18n="heroTitle">3D 텍스트와 로고를 브라우저에서 바로 생성</h1>
+      <p data-i18n="heroDesc">한글·영어 글자나 SVG 로고를 골드·크롬·유리·젤리 입체 재질로 돌려서 투명 배경 고해상도 PNG로 바로 저장할 수 있습니다</p>
+    </section>
+
+    <div class="studio-grid">
+      <!-- LEFT: Live 3D WebGL Canvas + Camera Presets + Export -->
+      <section class="panel stage-panel">
+        <div class="stage-head">
+          <div class="bg-pills" role="group" aria-label="미리보기 배경">
+            <button type="button" class="bg-pill is-active" data-bg="checker" data-i18n="bgChecker">투명 격자</button>
+            <button type="button" class="bg-pill" data-bg="dark" data-i18n="bgDark">어두운 배경</button>
+            <button type="button" class="bg-pill" data-bg="light" data-i18n="bgLight">밝은 배경</button>
+          </div>
+          <div class="export-group">
+            <select id="export-size" aria-label="저장 해상도">
+              <option value="2048x2048" selected>2K 정사각 (2048)</option>
+              <option value="1920x1080">FHD 가로 (1920×1080)</option>
+              <option value="3840x2160">4K 초고화질 (3840×2160)</option>
+            </select>
+            <button type="button" id="download-png-btn" class="btn-lime" data-i18n="dlPng">투명 PNG 저장 ↓</button>
+          </div>
+        </div>
+
+        <div class="canvas-well bg-checker" id="canvas-well">
+          <canvas id="gl-canvas"></canvas>
+          <div class="stage-loader" id="stage-loader">한글 3D 폰트 불러오는 중...</div>
+          <span class="drag-hint" data-i18n="dragHint">좌클릭: 360° 회전 · 우클릭: 화면 이동 · 휠: 확대/축소</span>
+        </div>
+
+        <div class="cam-bar">
+          <button type="button" class="cam-btn" data-cam="front" data-i18n="camFront">정면</button>
+          <button type="button" class="cam-btn is-active" data-cam="hero" data-i18n="camHero">썸네일 각도</button>
+          <button type="button" class="cam-btn" data-cam="left" data-i18n="camLeft">왼쪽 30°</button>
+          <button type="button" class="cam-btn" data-cam="right" data-i18n="camRight">오른쪽 30°</button>
+          <button type="button" class="cam-btn" data-cam="top" data-i18n="camTop">위에서</button>
+          <button type="button" class="cam-btn" id="spin-toggle" data-i18n="camSpin">자동 회전</button>
+        </div>
+      </section>
+
+      <!-- RIGHT: Controls -->
+      <section class="panel control-panel">
+        <div class="mode-tabs" role="tablist" aria-label="3D 입력 모드">
+          <button type="button" class="mode-tab is-active" data-mode="text" role="tab" aria-selected="true" data-i18n="modeText">3D 텍스트</button>
+          <button type="button" class="mode-tab" data-mode="svg" role="tab" aria-selected="false" data-i18n="modeSvg">로고 · 이미지</button>
+        </div>
+
+        <!-- Mode A: Text -->
+        <div id="pane-text" class="mode-pane">
+          <label class="field">
+            <span data-i18n="textLabel">3D 문구 입력 (줄바꿈 지원)</span>
+            <textarea id="text-input" rows="2" class="text-input" placeholder="여기에 문구를 입력하세요">대박
+썸네일</textarea>
+          </label>
+
+          <div class="font-row">
+            <label class="field" style="flex:1;min-width:0;">
+              <span data-i18n="fontLabel">한글 · 영문 폰트</span>
+              <select id="font-select">
+                <option value="blackhan" selected>검은고딕 (썸네일 임팩트)</option>
+                <option value="jua">주아체 (둥근 3D · 젤리)</option>
+                <option value="dohyeon">도현체 (깔끔 타이틀)</option>
+              </select>
+            </label>
+            <label class="btn-upload-font" for="custom-font-file" title="내 PC의 TTF/OTF 폰트 불러오기">
+              <span data-i18n="customFont">+ 내 폰트</span>
+              <input id="custom-font-file" type="file" accept=".ttf,.otf,.woff" hidden>
+            </label>
+          </div>
+
+          <div class="sliders-grid">
+            <label class="field">
+              <span><span data-i18n="archLabel">아치 굴곡</span> (<span id="arch-val" class="mono">0°</span>)</span>
+              <input id="arch-range" type="range" min="-90" max="90" step="5" value="0">
+            </label>
+            <label class="field">
+              <span><span data-i18n="waveLabel">물결 굴곡</span> (<span id="wave-val" class="mono">0</span>)</span>
+              <input id="wave-range" type="range" min="-100" max="100" step="5" value="0">
+            </label>
+          </div>
+        </div>
+
+        <!-- Mode B: SVG Logo / Icons -->
+        <div id="pane-svg" class="mode-pane" hidden>
+          <div class="field">
+            <span data-i18n="iconLabel">기본 썸네일 아이콘</span>
+            <div class="icon-grid" id="icon-grid">
+              <button type="button" class="icon-chip is-active" data-icon="sparkle">✦ 스파클</button>
+              <button type="button" class="icon-chip" data-icon="shield">🛡 엠블럼</button>
+              <button type="button" class="icon-chip" data-icon="diamond">◆ 다이아</button>
+              <button type="button" class="icon-chip" data-icon="flame">🔥 불꽃</button>
+              <button type="button" class="icon-chip" data-icon="bolt">⚡ 번개 링</button>
+              <button type="button" class="icon-chip" data-icon="play">▶ 크리에이터</button>
+            </div>
+          </div>
+
+          <label class="svg-drop" for="svg-file" id="svg-drop">
+            <span class="icon-box">↑</span>
+            <span>
+              <strong id="svg-name" data-i18n="svgUploadTitle">내 로고 이미지 올리기 (PNG · JPG · SVG)</strong>
+              <small id="svg-sub" data-i18n="svgUploadSub">클릭하거나 끌어놓으면 자동으로 3D 입체 변환됩니다</small>
+            </span>
+            <input id="svg-file" type="file" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
+          </label>
+        </div>
+
+        <!-- Material Presets -->
+        <div class="field">
+          <span data-i18n="matLabel">3D 재질 프리셋</span>
+          <div class="mat-grid" id="mat-grid">
+            <button type="button" class="mat-chip is-active" data-mat="gold"><i class="swatch" style="background:linear-gradient(135deg,#fff3a0,#f5b700,#9e6b00)"></i>골드</button>
+            <button type="button" class="mat-chip" data-mat="chrome"><i class="swatch" style="background:linear-gradient(135deg,#ffffff,#aeb8c6,#4a5568)"></i>크롬</button>
+            <button type="button" class="mat-chip" data-mat="lime"><i class="swatch" style="background:linear-gradient(135deg,#f6ff96,#e2f855,#7ca600)"></i>네온 라임</button>
+            <button type="button" class="mat-chip" data-mat="clay"><i class="swatch" style="background:linear-gradient(135deg,#ff9eb5,#ff4d7d)"></i>젤리/클레이</button>
+            <button type="button" class="mat-chip" data-mat="glass"><i class="swatch" style="background:linear-gradient(135deg,#dff8ff,#7dd3fc,#38bdf8)"></i>유리 글래스</button>
+            <button type="button" class="mat-chip" data-mat="neon"><i class="swatch" style="background:linear-gradient(135deg,#e0aaff,#9d4edd,#5a189a)"></i>퍼플 메탈</button>
+          </div>
+        </div>
+
+        <!-- Colors & Geometry Sliders -->
+        <div class="color-row">
+          <label class="color-field">
+            <span data-i18n="frontColor">앞면 색상</span>
+            <input id="front-color" type="color" value="#ffd447">
+          </label>
+          <label class="color-field">
+            <span data-i18n="sideColor">측면 색상</span>
+            <input id="side-color" type="color" value="#c87d00">
+          </label>
+        </div>
+
+        <div class="sliders-grid">
+          <label class="field">
+            <span><span data-i18n="depthLabel">입체 두께</span> (<span id="depth-val" class="mono">0.42</span>)</span>
+            <input id="depth-range" type="range" min="0.08" max="1.2" step="0.02" value="0.42">
+          </label>
+          <label class="field">
+            <span><span data-i18n="bevelLabel">모서리 둥글기</span> (<span id="bevel-val" class="mono">0.06</span>)</span>
+            <input id="bevel-range" type="range" min="0" max="0.16" step="0.01" value="0.06">
+          </label>
+          <label class="field">
+            <span><span data-i18n="lightLabel">조명 방향</span> (<span id="light-val" class="mono">35°</span>)</span>
+            <input id="light-range" type="range" min="-180" max="180" step="5" value="35">
+          </label>
+          <label class="field">
+            <span><span data-i18n="roughLabel">광택 / 반사</span> (<span id="rough-val" class="mono">0.16</span>)</span>
+            <input id="rough-range" type="range" min="0.04" max="0.85" step="0.02" value="0.16">
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <section class="guide-section" aria-label="안내">
+      <div class="section-head">
+        <h2 data-i18n="aboutHeading">3D 텍스트·로고 스튜디오는 어떤 도구인가요?</h2>
+        <p data-i18n="aboutLead">블렌더·포토샵 없이 브라우저에서 3D 입체 글자와 로고 투명 PNG를 바로 만드는 무료 도구입니다</p>
+      </div>
+      <div class="feature-bento">
+        <article class="feature-card">
+          <div class="feature-card-top">
+            <div class="feature-title-wrap">
+              <span class="bento-icon bento-icon--lime" aria-hidden="true">3D</span>
+              <h3 data-i18n="card1Title">한글 3D 입체 글자 + 내 폰트 지원</h3>
+            </div>
+            <span class="feature-tag feature-tag--lime" data-i18n="card1Badge">투명 4K PNG</span>
+          </div>
+          <p data-i18n="card1Desc">썸네일에 잘 어울리는 굵은 한글 폰트 3종을 기본 제공하며, 내 PC에 있는 TTF·OTF 폰트도 그대로 올려 골드·크롬·유리·젤리 3D 글자로 만들 수 있습니다</p>
+          <dl class="feature-specs">
+            <div><dt data-i18n="card1K1">실행 방식</dt><dd data-i18n="card1V1">브라우저 실시간 WebGL 렌더링</dd></div>
+            <div><dt data-i18n="card1K2">저장 형식</dt><dd data-i18n="card1V2">투명 배경 PNG (최대 4K)</dd></div>
+          </dl>
+        </article>
+        <article class="feature-card">
+          <div class="feature-card-top">
+            <div class="feature-title-wrap">
+              <span class="bento-icon bento-icon--neutral" aria-hidden="true">★</span>
+              <h3 data-i18n="card2Title">SVG 로고 · 아이콘 3D 변환</h3>
+            </div>
+            <span class="feature-tag" data-i18n="card2Badge">무료 무제한</span>
+          </div>
+          <p data-i18n="card2Desc">플레이 버튼·별·번개·왕관 같은 기본 아이콘은 물론, 직접 만든 SVG 로고를 끌어놓으면 입체 배지로 변환해 캡컷·미리캔버스에 바로 붙여넣을 수 있습니다</p>
+          <dl class="feature-specs">
+            <div><dt data-i18n="card2K1">개인정보</dt><dd data-i18n="card2V1">기기 내부 렌더링 (미전송)</dd></div>
+            <div><dt data-i18n="card2K2">상업적 이용</dt><dd data-i18n="card2V2">제작 결과물 자유 활용</dd></div>
+          </dl>
+        </article>
+      </div>
+
+      <article class="spec-banner" aria-label="최소 및 권장 사양">
+        <div class="spec-banner-head">
+          <h3 data-i18n="specHeading">시스템 요구 사양 (최소 · 권장)</h3>
+          <span class="feature-tag" data-i18n="specBadge">외장 그래픽카드 불필요 · WebGL 2.0</span>
+        </div>
+        <div class="spec-columns">
+          <div class="spec-col">
+            <h4 class="spec-col-title" data-i18n="specMinTitle">최소 사양 (FHD · 2K 저장)</h4>
+            <dl class="spec-rows">
+              <div><dt data-i18n="specOs">운영체제</dt><dd data-i18n="specMinOs">Windows 10 / macOS 12 / iOS 15 / Android 10 이상</dd></div>
+              <div><dt>CPU</dt><dd data-i18n="specMinCpu">Intel Core i3 (6세대+) / AMD Ryzen 3 이상</dd></div>
+              <div><dt data-i18n="specGpu">그래픽카드</dt><dd data-i18n="specMinGpu">내장 그래픽 (Intel UHD 620 / Radeon Vega 3 이상)</dd></div>
+              <div><dt data-i18n="specRam">메모리</dt><dd data-i18n="specMinRam">4 GB RAM 이상</dd></div>
+              <div><dt data-i18n="specBrowser">브라우저</dt><dd data-i18n="specMinBrowser">Chrome / Edge / Safari / Firefox (WebGL 2.0)</dd></div>
+            </dl>
+          </div>
+          <div class="spec-col spec-col--rec">
+            <h4 class="spec-col-title spec-col-title--lime" data-i18n="specRecTitle">권장 사양 (4K · 유리 글래스 · 60fps)</h4>
+            <dl class="spec-rows">
+              <div><dt data-i18n="specOs">운영체제</dt><dd data-i18n="specRecOs">Windows 11 / macOS 14 / iOS 17 / Android 13 이상</dd></div>
+              <div><dt>CPU</dt><dd data-i18n="specRecCpu">Intel Core i5 (10세대+) / AMD Ryzen 5 / Apple M1 이상</dd></div>
+              <div><dt data-i18n="specGpu">그래픽카드</dt><dd data-i18n="specRecGpu">Intel Iris Xe / NVIDIA GTX 1050 / RTX 2060 / Apple M1 GPU 이상</dd></div>
+              <div><dt data-i18n="specRam">메모리</dt><dd data-i18n="specRecRam">8 GB RAM 이상 (4K 작업 시 16 GB 권장)</dd></div>
+              <div><dt data-i18n="specBrowser">브라우저</dt><dd data-i18n="specRecBrowser">최신 Chrome / Edge / Safari (하드웨어 가속 켜짐)</dd></div>
+            </dl>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
