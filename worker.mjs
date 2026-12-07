@@ -179,7 +179,7 @@ export default {
       return htmlResponse(renderLegalPage({ kind: "licenses", origin, env }));
     }
 
-    if (pathname === "/admin/feedback") {
+    if (pathname === "/admin" || pathname === "/admin/feedback") {
       return htmlResponse(renderFeedbackAdminPage({ origin, env }), 200, {
         "cache-control": "no-store",
         "x-robots-tag": "noindex, nofollow",
@@ -211,7 +211,8 @@ export default {
       const allowedCats = new Set(["bug", "idea", "other"]);
       const category = allowedCats.has(body?.category) ? body.category : "other";
       const contact = String(body?.contact || "").trim().slice(0, 120);
-      const app = body?.app === "lyric" ? "lyric" : "upscale";
+      const allowedApps = new Set(["upscale", "lyric", "voice", "3d"]);
+      const app = allowedApps.has(body?.app) ? body.app : "upscale";
       const lang = ["ko", "en", "ja", "zh"].includes(body?.lang) ? body.lang : "ko";
       const now = Date.now();
       const rand = Math.random().toString(36).slice(2, 8);

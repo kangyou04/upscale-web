@@ -794,11 +794,18 @@ ${head}
     <div class="container" style="max-width:860px">
       <h1>운영자 전용 비밀 피드백함</h1>
       <p class="lead">사용자가 남긴 비공개 개선 요청·오류 제보를 비밀번호 인증 후 확인하고 관리합니다</p>
-      <form id="admin-auth-form" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px">
+      <form id="admin-auth-form" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
         <input id="admin-key-input" type="password" class="feedback-input" style="flex:1;min-width:220px" placeholder="관리자 비밀번호 입력" required>
-        <button type="submit" class="btn btn--primary" style="min-height:42px">잠금 해제</button>
+        <button type="submit" class="btn btn--primary" style="min-height:42px">로그인 · 잠금 해제</button>
         <button type="button" id="admin-refresh-btn" class="btn btn--secondary" hidden>새로고침</button>
+        <button type="button" id="admin-logout-btn" class="btn btn--secondary" hidden>로그아웃</button>
       </form>
+      <div id="admin-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px" hidden>
+        <button type="button" class="tool-btn is-active" data-filter="all">전체</button>
+        <button type="button" class="tool-btn" data-filter="bug">불편·오류</button>
+        <button type="button" class="tool-btn" data-filter="idea">기능 제안</button>
+        <button type="button" class="tool-btn" data-filter="other">기타 문의</button>
+      </div>
       <p id="admin-status" class="feedback-status" hidden></p>
       <div id="admin-list" style="display:flex;flex-direction:column;gap:12px"></div>
     </div>
@@ -808,10 +815,16 @@ ${head}
       const form = document.getElementById("admin-auth-form");
       const input = document.getElementById("admin-key-input");
       const refreshBtn = document.getElementById("admin-refresh-btn");
+      const logoutBtn = document.getElementById("admin-logout-btn");
+      const filtersEl = document.getElementById("admin-filters");
       const statusEl = document.getElementById("admin-status");
       const listEl = document.getElementById("admin-list");
       const STORE_KEY = "zws.feedback.adminKey";
       const catNames = { bug: "불편·오류", idea: "기능 제안", other: "기타 문의" };
+      const appNames = { upscale: "AI 업스케일", lyric: "리릭 뮤직", voice: "AI 성우·자막", "3d": "3D 텍스트" };
+      let cachedItems = [];
+      let activeFilter = "all";
+      let activeKey = "";
 
       function showStatus(msg, isError) {
         statusEl.hidden = !msg;
@@ -819,30 +832,15 @@ ${head}
         statusEl.classList.toggle("is-error", Boolean(isError));
       }
 
-      async function loadItems(key) {
-        showStatus("불러오는 중...", false);
-        const res = await fetch("/api/admin/feedback", {
-          headers: { authorization: "Bearer " + key },
-          cache: "no-store",
-        });
-        if (!res.ok) {
-          sessionStorage.removeItem(STORE_KEY);
-          refreshBtn.hidden = true;
-          listEl.innerHTML = "";
-          showStatus(res.status === 401 ? "비밀번호가 올바르지 않습니다" : "서버 설정을 확인해 주세요 (HTTP " + res.status + ")", true);
-          return;
-        }
-        sessionStorage.setItem(STORE_KEY, key);
-        refreshBtn.hidden = false;
-        const data = await res.json();
-        const items = data.items || [];
+      function renderList() {
+        const filtered = activeFilter === "all" ? cachedItems : cachedItems.filter((it) => it.category === activeFilter);
         listEl.innerHTML = "";
-        if (!items.length) {
-          showStatus("아직 등록된 비밀 피드백이 없습니다", false);
+        if (!filtered.length) {
+          showStatus(cachedItems.length ? "선택한 분류에 등록된 피드백이 없습니다" : "아직 등록된 비밀 피드백이 없습니다", false);
           return;
         }
-        showStatus("총 " + items.length + "건의 비밀 피드백", false);
-        for (const item of items) {
+        showStatus("총 " + cachedItems.length + "건 중 " + filtered.length + "건 표시", false);
+        for (const item of filtered) {
           const card = document.createElement("article");
           card.className = "legal-card";
           const head = document.createElement("div");
@@ -853,7 +851,7 @@ ${head}
           badge.className = "lime-pill";
           badge.textContent = catNames[item.category] || item.category;
           const info = document.createElement("span");
-          info.textContent = (item.app === "lyric" ? "리릭 뮤직" : "AI 업스케일") + " · " + (item.lang || "ko").toUpperCase() + " · " + (item.createdAt || "");
+          info.textContent = (appNames[item.app] || "AI 업스케일") + " · " + (item.lang || "ko").toUpperCase() + " · " + (item.createdAt || "");
           meta.append(badge, info);
           const del = document.createElement("button");
           del.type = "button";
@@ -862,9 +860,9 @@ ${head}
           del.addEventListener("click", async () => {
             const dRes = await fetch("/api/admin/feedback?key=" + encodeURIComponent(item.key), {
               method: "DELETE",
-              headers: { authorization: "Bearer " + key },
+              headers: { authorization: "Bearer " + activeKey },
             });
-            if (dRes.ok) loadItems(key);
+            if (dRes.ok) loadItems(activeKey);
           });
           head.append(meta, del);
           const body = document.createElement("p");
@@ -880,6 +878,53 @@ ${head}
           listEl.append(card);
         }
       }
+
+      async function loadItems(key) {
+        showStatus("불러오는 중...", false);
+        const res = await fetch("/api/admin/feedback", {
+          headers: { authorization: "Bearer " + key },
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          sessionStorage.removeItem(STORE_KEY);
+          activeKey = "";
+          cachedItems = [];
+          refreshBtn.hidden = true;
+          logoutBtn.hidden = true;
+          filtersEl.hidden = true;
+          listEl.innerHTML = "";
+          showStatus(res.status === 401 ? "비밀번호가 올바르지 않습니다" : "서버 설정을 확인해 주세요 (HTTP " + res.status + ")", true);
+          return;
+        }
+        activeKey = key;
+        sessionStorage.setItem(STORE_KEY, key);
+        refreshBtn.hidden = false;
+        logoutBtn.hidden = false;
+        filtersEl.hidden = false;
+        const data = await res.json();
+        cachedItems = data.items || [];
+        renderList();
+      }
+
+      filtersEl.querySelectorAll("[data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeFilter = btn.dataset.filter || "all";
+          filtersEl.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
+          renderList();
+        });
+      });
+
+      logoutBtn.addEventListener("click", () => {
+        sessionStorage.removeItem(STORE_KEY);
+        activeKey = "";
+        cachedItems = [];
+        input.value = "";
+        refreshBtn.hidden = true;
+        logoutBtn.hidden = true;
+        filtersEl.hidden = true;
+        listEl.innerHTML = "";
+        showStatus("로그아웃되었습니다", false);
+      });
 
       form.addEventListener("submit", (e) => {
         e.preventDefault();

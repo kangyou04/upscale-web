@@ -71,12 +71,14 @@
           <button type="button" class="cam-btn" data-cam="right" data-i18n="camRight">오른쪽 30°</button>
           <button type="button" class="cam-btn" data-cam="top" data-i18n="camTop">위에서</button>
           <button type="button" class="cam-btn" id="spin-toggle" data-i18n="camSpin">자동 회전</button>
+          <button type="button" class="cam-btn" id="sweep-toggle" data-i18n="camSweep">✨ 빛 스윕</button>
         </div>
 
-        <div class="video-bar" aria-label="회전 영상 저장">
-          <span class="video-bar-label" data-i18n="videoLabel">회전 영상</span>
-          <select id="video-motion" aria-label="회전 모션">
-            <option value="spin360" selected>360° 턴테이블</option>
+        <div class="video-bar" aria-label="영상 저장">
+          <span class="video-bar-label" data-i18n="videoLabel">영상 저장</span>
+          <select id="video-motion" aria-label="영상 모션">
+            <option value="static" selected>정지 (현재 화면)</option>
+            <option value="spin360">360° 턴테이블</option>
             <option value="swing">좌우 스윙 (±25°)</option>
             <option value="float">공중 부유</option>
           </select>
@@ -91,7 +93,7 @@
             <option value="green">초록 크로마키</option>
             <option value="light">밝은 배경</option>
           </select>
-          <button type="button" id="download-video-btn" class="btn-video" data-i18n="dlVideo">회전 영상 저장 ↓</button>
+          <button type="button" id="download-video-btn" class="btn-video" data-i18n="dlVideo">영상 저장 ↓</button>
         </div>
       </section>
 
@@ -106,8 +108,8 @@
         <div id="pane-text" class="mode-pane">
           <label class="field">
             <span data-i18n="textLabel">3D 문구 입력 (줄바꿈 지원)</span>
-            <textarea id="text-input" rows="2" class="text-input" placeholder="여기에 문구를 입력하세요">대박
-썸네일</textarea>
+            <textarea id="text-input" rows="2" class="text-input" placeholder="여기에 문구를 입력하세요">Zero Work
+Studio</textarea>
           </label>
 
           <div class="font-row">
@@ -203,6 +205,14 @@
           <label class="field">
             <span><span data-i18n="roughLabel">광택 / 반사</span> (<span id="rough-val" class="mono">0.16</span>)</span>
             <input id="rough-range" type="range" min="0.04" max="0.85" step="0.02" value="0.16">
+          </label>
+          <label class="field">
+            <span><span data-i18n="sweepWidthLabel">빛 스윕 굵기</span> (<span id="sweep-width-val" class="mono">0.65</span>)</span>
+            <input id="sweep-width-range" type="range" min="0.2" max="1.6" step="0.05" value="0.65">
+          </label>
+          <label class="field">
+            <span><span data-i18n="sweepSpeedLabel">빛 스윕 속도</span> (<span id="sweep-speed-val" class="mono">1.0x</span>)</span>
+            <input id="sweep-speed-range" type="range" min="0.4" max="2.5" step="0.1" value="1.0">
           </label>
         </div>
       </section>

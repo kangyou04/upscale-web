@@ -38,12 +38,13 @@ const STUDIO_I18N = {
     bgChecker: "Transparent", bgDark: "Dark", bgLight: "Light", dlPng: "Save PNG ↓",
     videoLabel: "Spin Video", dlVideo: "Save Video ↓",
     dragHint: "Left-drag: Rotate · Right-drag: Pan · Scroll: Zoom",
-    camFront: "Front", camHero: "Hero Angle", camLeft: "Left 30°", camRight: "Right 30°", camTop: "Top", camPan: "✋ Pan Mode", camSpin: "Auto Spin",
+    camFront: "Front", camHero: "Hero Angle", camLeft: "Left 30°", camRight: "Right 30°", camTop: "Top", camPan: "✋ Pan Mode", camSpin: "Auto Spin", camSweep: "✨ Light Sweep",
     modeText: "3D Text", modeSvg: "Logo · Icon (SVG)", textLabel: "3D Text (multi-line supported)",
     fontLabel: "Font", customFont: "+ Custom Font", iconLabel: "Built-in Icons",
     svgUploadTitle: "Upload Your SVG Logo", svgUploadSub: "Click or drop an SVG to extrude in 3D",
     matLabel: "3D Material Presets", frontColor: "Front Color", sideColor: "Side Color", randomColor: "🎲 Random",
     depthLabel: "Depth", bevelLabel: "Bevel", lightLabel: "Light Angle", roughLabel: "Roughness",
+    sweepWidthLabel: "Sweep Width", sweepSpeedLabel: "Sweep Speed",
     archLabel: "Arch Curve", waveLabel: "Wave Curve",
     aboutHeading: "What is 3D Text & Logo Studio?",
     aboutLead: "Create 3D typography and transparent 4K logo PNGs for YouTube thumbnails and blogs right in your browser with zero install",
@@ -69,12 +70,13 @@ const STUDIO_I18N = {
     bgChecker: "透過背景", bgDark: "ダーク", bgLight: "ライト", dlPng: "透過PNG保存 ↓",
     videoLabel: "回転動画", dlVideo: "回転動画を保存 ↓",
     dragHint: "左ドラッグ：回転 · 右ドラッグ：移動 · ホイール：拡大縮小",
-    camFront: "正面", camHero: "サムネ角度", camLeft: "左30°", camRight: "右30°", camTop: "上から", camPan: "✋ 移動モード", camSpin: "自動回転",
+    camFront: "正面", camHero: "サムネ角度", camLeft: "左30°", camRight: "右30°", camTop: "上から", camPan: "✋ 移動モード", camSpin: "自動回転", camSweep: "✨ 光スウィープ",
     modeText: "3Dテキスト", modeSvg: "ロゴ・アイコン(SVG)", textLabel: "3Dテキスト（改行対応）",
     fontLabel: "フォント", customFont: "+ 自分のフォント", iconLabel: "プリセットアイコン",
     svgUploadTitle: "SVGロゴをアップロード", svgUploadSub: "クリックまたはドロップで3D立体化",
     matLabel: "3D質感プリセット", frontColor: "前面カラー", sideColor: "側面カラー", randomColor: "🎲 ランダム",
     depthLabel: "厚み", bevelLabel: "角の丸み", lightLabel: "ライト角度", roughLabel: "光沢・粗さ",
+    sweepWidthLabel: "スウィープ幅", sweepSpeedLabel: "スウィープ速度",
     archLabel: "アーチ曲げ", waveLabel: "ウェーブ",
     aboutHeading: "3Dテキスト・ロゴスタジオとは？",
     aboutLead: "Blender不要でブラウザだけでYouTubeサムネイルやブログ用の3D透過PNGを作成できる無料ツールです",
@@ -100,12 +102,13 @@ const STUDIO_I18N = {
     bgChecker: "透明网格", bgDark: "深色背景", bgLight: "浅色背景", dlPng: "保存透明 PNG ↓",
     videoLabel: "旋转视频", dlVideo: "保存视频 ↓",
     dragHint: "左键拖拽：旋转 · 右键拖拽：平移 · 滚轮：缩放",
-    camFront: "正面", camHero: "封面角度", camLeft: "左 30°", camRight: "右 30°", camTop: "俯视", camPan: "✋ 平移模式", camSpin: "自动旋转",
+    camFront: "正面", camHero: "封面角度", camLeft: "左 30°", camRight: "右 30°", camTop: "俯视", camPan: "✋ 平移模式", camSpin: "自动旋转", camSweep: "✨ 扫光特效",
     modeText: "3D 文字", modeSvg: "标志 · 图标 (SVG)", textLabel: "输入 3D 文字（支持换行）",
     fontLabel: "字体", customFont: "+ 本地字体", iconLabel: "内置封面图标",
     svgUploadTitle: "上传自定义 SVG 标志", svgUploadSub: "点击或拖入即可生成 3D 立体模型",
     matLabel: "3D 材质预设", frontColor: "正面颜色", sideColor: "侧面颜色", randomColor: "🎲 随机",
     depthLabel: "立体厚度", bevelLabel: "倒角圆润", lightLabel: "灯光角度", roughLabel: "光泽粗糙度",
+    sweepWidthLabel: "扫光宽度", sweepSpeedLabel: "扫光速度",
     archLabel: "拱形弯曲", waveLabel: "波浪弯曲",
     aboutHeading: "什么是 3D 文字·标志工作室？",
     aboutLead: "无需安装建模软件，在浏览器中免费制作视频封面与博客用的 3D 立体透明 PNG 素材",
@@ -135,9 +138,9 @@ if (STUDIO_I18N[pageLang]) {
     const k = el.dataset.i18n;
     if (dict[k]) el.textContent = dict[k];
   });
-  if (pageLang === "en") $("text-input").value = "3D\nSTUDIO";
-  if (pageLang === "ja") $("text-input").value = "3D\nロゴ";
-  if (pageLang === "zh") $("text-input").value = "3D\nSTUDIO";
+  if (pageLang === "en" || pageLang === "ja" || pageLang === "zh") {
+    $("text-input").value = "Zero Work\nStudio";
+  }
 }
 
 const isEmbedded = document.documentElement.dataset.embed === "1" && window.parent !== window;
@@ -202,6 +205,54 @@ scene.add(rimLight);
 const fillLight = new THREE.AmbientLight(0xffffff, 0.55);
 scene.add(fillLight);
 
+const sweepLight = new THREE.PointLight(0xfffaf0, 0, 12, 1.4);
+sweepLight.position.set(-4, 0.6, 2.8);
+scene.add(sweepLight);
+
+const sweepUniforms = {
+  uSweepPos: { value: -10.0 },
+  uSweepStrength: { value: 0.0 },
+  uSweepWidth: { value: 0.65 },
+  uSweepPower: { value: 0.85 },
+};
+
+function attachLightSweepShader(material) {
+  material.customProgramCacheKey = () => "light-sweep-v2";
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uSweepPos = sweepUniforms.uSweepPos;
+    shader.uniforms.uSweepStrength = sweepUniforms.uSweepStrength;
+    shader.uniforms.uSweepWidth = sweepUniforms.uSweepWidth;
+    shader.uniforms.uSweepPower = sweepUniforms.uSweepPower;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vSweepWorldPos;"
+      )
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvSweepWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;"
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform float uSweepPos;\nuniform float uSweepStrength;\nuniform float uSweepWidth;\nuniform float uSweepPower;\nvarying vec3 vSweepWorldPos;"
+      )
+      .replace(
+        "#include <dithering_fragment>",
+        `if (uSweepStrength > 0.001) {
+          float sweepDiag = vSweepWorldPos.x - vSweepWorldPos.y * 0.42;
+          float sweepD = sweepDiag - uSweepPos;
+          float sweepW = max(0.15, uSweepWidth);
+          float sweepCore = exp(-(sweepD * sweepD) / (0.14 * sweepW * sweepW));
+          float sweepHalo = exp(-(sweepD * sweepD) / (0.72 * sweepW * sweepW)) * 0.32;
+          float sweepAmt = (sweepCore + sweepHalo) * uSweepStrength * uSweepPower;
+          gl_FragColor.rgb += vec3(1.0, 0.98, 0.92) * sweepAmt;
+        }
+        #include <dithering_fragment>`
+      );
+  };
+}
+
 const rootGroup = new THREE.Group();
 scene.add(rootGroup);
 
@@ -223,7 +274,10 @@ const state = {
   archDeg: 0,
   waveAmp: 0,
   autoSpin: false,
-  videoMotion: "spin360",
+  lightSweep: false,
+  sweepSpeed: 1.0,
+  sweepStartTime: 0,
+  videoMotion: "static",
   isRecordingVideo: false,
   spinStartTime: 0,
   spinBaseRotY: 0,
@@ -271,6 +325,8 @@ function makeMaterials() {
     emissive: new THREE.Color(preset.emissive),
     emissiveIntensity: preset.emissiveIntensity * 0.7,
   });
+  attachLightSweepShader(frontMat);
+  attachLightSweepShader(sideMat);
   return [frontMat, sideMat];
 }
 
@@ -784,7 +840,36 @@ function resizeCanvas() {
 new ResizeObserver(resizeCanvas).observe(well);
 resizeCanvas();
 
+function applySweepPhase(active, t) {
+  if (!active) {
+    sweepUniforms.uSweepStrength.value = 0.0;
+    sweepLight.intensity = 0;
+    return;
+  }
+  // Sweep across -3.4 -> +3.4 during t in [0.06, 0.76], then brief calm pause for clean loop
+  const span = 0.70;
+  const start = 0.06;
+  if (t < start || t > start + span) {
+    sweepUniforms.uSweepStrength.value = 0.0;
+    sweepLight.intensity = 0;
+    return;
+  }
+  const u = (t - start) / span;
+  const eased = u * u * (3 - 2 * u);
+  const pos = -3.4 + eased * 6.8;
+  const envelope = Math.sin(u * Math.PI);
+  sweepUniforms.uSweepPos.value = pos;
+  sweepUniforms.uSweepStrength.value = Math.min(1.0, envelope * 1.35);
+  sweepLight.position.set(pos, 0.6, 2.8);
+  sweepLight.intensity = 4.8 * envelope * sweepUniforms.uSweepPower.value;
+}
+
 function applyMotionPose(motion, t, baseRotY, basePosY) {
+  if (motion === "static") {
+    rootGroup.rotation.y = baseRotY;
+    rootGroup.position.y = basePosY;
+    return;
+  }
   const phase = t * Math.PI * 2;
   if (motion === "swing") {
     rootGroup.rotation.y = baseRotY + Math.sin(phase) * ((25 * Math.PI) / 180);
@@ -801,10 +886,18 @@ function applyMotionPose(motion, t, baseRotY, basePosY) {
 function animate(now = performance.now()) {
   requestAnimationFrame(animate);
   if (state.isRecordingVideo) return;
+  const durMs = Math.max(1, Number($("video-duration")?.value || 4)) * 1000;
   if (state.autoSpin) {
-    const durMs = Math.max(1, Number($("video-duration")?.value || 4)) * 1000;
+    const previewMotion = state.videoMotion === "static" ? "spin360" : state.videoMotion;
     const t = ((now - state.spinStartTime) % durMs) / durMs;
-    applyMotionPose(state.videoMotion, t, state.spinBaseRotY, state.spinBasePosY);
+    applyMotionPose(previewMotion, t, state.spinBaseRotY, state.spinBasePosY);
+  }
+  if (state.lightSweep) {
+    const sweepDurMs = Math.max(600, Math.round(2800 / Math.max(0.25, state.sweepSpeed)));
+    const st = ((now - state.sweepStartTime) % sweepDurMs) / sweepDurMs;
+    applySweepPhase(true, st);
+  } else {
+    applySweepPhase(false, 0);
   }
   controls.update();
   renderer.render(scene, camera);
@@ -972,6 +1065,26 @@ $("rough-range").addEventListener("input", (e) => {
   $("rough-val").textContent = state.roughness.toFixed(2);
   scheduleRebuild();
 });
+$("sweep-width-range")?.addEventListener("input", (e) => {
+  const v = Number(e.target.value);
+  sweepUniforms.uSweepWidth.value = v;
+  $("sweep-width-val").textContent = v.toFixed(2);
+  if (!state.lightSweep) {
+    state.lightSweep = true;
+    state.sweepStartTime = performance.now();
+    $("sweep-toggle")?.classList.add("is-active");
+  }
+});
+$("sweep-speed-range")?.addEventListener("input", (e) => {
+  const v = Number(e.target.value);
+  state.sweepSpeed = v;
+  $("sweep-speed-val").textContent = `${v.toFixed(1)}x`;
+  if (!state.lightSweep) {
+    state.lightSweep = true;
+    state.sweepStartTime = performance.now();
+    $("sweep-toggle")?.classList.add("is-active");
+  }
+});
 $("arch-range").addEventListener("input", (e) => {
   state.archDeg = Number(e.target.value);
   $("arch-val").textContent = `${state.archDeg}°`;
@@ -1024,8 +1137,15 @@ $("spin-toggle").addEventListener("click", () => {
   $("spin-toggle").classList.toggle("is-active", state.autoSpin);
 });
 
+$("sweep-toggle")?.addEventListener("click", () => {
+  state.lightSweep = !state.lightSweep;
+  if (state.lightSweep) state.sweepStartTime = performance.now();
+  else applySweepPhase(false, 0);
+  $("sweep-toggle").classList.toggle("is-active", state.lightSweep);
+});
+
 $("video-motion")?.addEventListener("change", (e) => {
-  state.videoMotion = e.target.value || "spin360";
+  state.videoMotion = e.target.value || "static";
   if (state.autoSpin) {
     state.spinStartTime = performance.now();
     state.spinBaseRotY = rootGroup.rotation.y;
@@ -1064,7 +1184,7 @@ const VIDEO_BG_COLORS = {
 $("download-video-btn")?.addEventListener("click", async () => {
   if (state.isRecordingVideo) return;
   const btn = $("download-video-btn");
-  const motion = $("video-motion")?.value || "spin360";
+  const motion = $("video-motion")?.value || "static";
   const durationSec = Math.max(2, Math.min(10, Number($("video-duration")?.value || 4)));
   const bgMode = $("video-bg")?.value || "transparent";
   const mimeType = pickSupportedVideoMime(bgMode);
@@ -1126,10 +1246,14 @@ $("download-video-btn")?.addEventListener("click", async () => {
 
     recorder.start();
     const bgFill = VIDEO_BG_COLORS[bgMode] || null;
+    const recordSweep = state.lightSweep;
     const t0 = performance.now();
 
     for (let i = 0; i < totalFrames; i += 1) {
-      applyMotionPose(motion, i / totalFrames, startRotY, startPosY);
+      const tNorm = i / totalFrames;
+      applyMotionPose(motion, tNorm, startRotY, startPosY);
+      const tSweep = (tNorm * Math.max(0.4, state.sweepSpeed)) % 1;
+      applySweepPhase(recordSweep, tSweep);
       renderer.render(scene, camera);
 
       ctx2d.clearRect(0, 0, outW, outH);
@@ -1176,6 +1300,7 @@ $("download-video-btn")?.addEventListener("click", async () => {
   } finally {
     rootGroup.rotation.y = startRotY;
     rootGroup.position.y = startPosY;
+    applySweepPhase(false, 0);
     renderer.setPixelRatio(prevPixelRatio);
     renderer.setSize(prevW, prevH, false);
     camera.aspect = prevW / prevH;
