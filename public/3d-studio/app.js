@@ -1006,7 +1006,7 @@ async function handleSvgFile(file) {
       state.customRasterShapes = await extractShapesFromRasterImage(file);
     }
     await rebuildMesh();
-    if (subEl) subEl.textContent = "3D 입체 변환 완료 · 왼쪽에서 바로 돌려보세요";
+    if (subEl) subEl.textContent = "3D 입체 변환 완료 · 미리보기에서 바로 돌려보세요";
   } catch (err) {
     loaderEl.hidden = true;
     if (subEl) subEl.textContent = `변환 실패: ${err?.message || err}`;

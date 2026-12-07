@@ -915,6 +915,18 @@ async function copyShareText(value) {
 function openShareModal() {
   if (!shareModal) return;
   const { url, title, text } = getSharePayload();
+  const shareTitleEl = document.getElementById("share-modal-title");
+  const shareDescEl = shareTitleEl?.nextElementSibling;
+  const tabShareMeta = {
+    lyric: ["리릭 뮤직 공유하기", "음원과 SRT 가사로 리릭비디오를 무료 제작하는 도구를 공유해 보세요"],
+    voice: ["AI 성우·자막 공유하기", "브라우저에서 무료 AI 성우 음성과 오타 0% SRT 자막을 만드는 도구를 공유해 보세요"],
+    "3d": ["3D 텍스트·로고 공유하기", "브라우저에서 3D 입체 글자·로고 PNG와 회전 영상을 무료로 만드는 도구를 공유해 보세요"],
+  };
+  if (shareTitleEl) {
+    const custom = CONFIG.lang === "ko" ? tabShareMeta[activeAppTab] : null;
+    shareTitleEl.textContent = custom ? custom[0] : (T.shareModalTitle || title);
+    if (shareDescEl) shareDescEl.textContent = custom ? custom[1] : (T.shareModalDesc || text);
+  }
   const encUrl = encodeURIComponent(url);
   const encText = encodeURIComponent(text);
   const encTitle = encodeURIComponent(title);

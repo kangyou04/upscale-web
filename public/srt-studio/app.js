@@ -315,7 +315,7 @@ function renderCues() {
   downloadSrtBtn.disabled = !has;
   if (sendLyricBtn) sendLyricBtn.disabled = !(has && activeAudioBlob);
   if (!has) {
-    cueListEl.innerHTML = `<div class="empty-state">왼쪽에서 대본으로 <strong>음성 + SRT 한 번에 생성</strong>하거나, 음원·영상을 올려 자막을 추출해 보세요</div>`;
+    cueListEl.innerHTML = `<div class="empty-state">대본으로 <strong>음성 + SRT를 한 번에 생성</strong>하거나, 음원·영상을 올려 자막을 추출해 보세요</div>`;
     return;
   }
   cueListEl.innerHTML = "";
