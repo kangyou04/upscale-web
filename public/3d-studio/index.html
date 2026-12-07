@@ -72,6 +72,27 @@
           <button type="button" class="cam-btn" data-cam="top" data-i18n="camTop">위에서</button>
           <button type="button" class="cam-btn" id="spin-toggle" data-i18n="camSpin">자동 회전</button>
         </div>
+
+        <div class="video-bar" aria-label="회전 영상 저장">
+          <span class="video-bar-label" data-i18n="videoLabel">회전 영상</span>
+          <select id="video-motion" aria-label="회전 모션">
+            <option value="spin360" selected>360° 턴테이블</option>
+            <option value="swing">좌우 스윙 (±25°)</option>
+            <option value="float">공중 부유</option>
+          </select>
+          <select id="video-duration" aria-label="영상 길이">
+            <option value="3">3초</option>
+            <option value="4" selected>4초</option>
+            <option value="6">6초</option>
+          </select>
+          <select id="video-bg" aria-label="영상 배경 및 포맷">
+            <option value="transparent" selected>투명 배경 (WebM)</option>
+            <option value="dark">검정 배경 (MP4/WebM)</option>
+            <option value="green">초록 크로마키</option>
+            <option value="light">밝은 배경</option>
+          </select>
+          <button type="button" id="download-video-btn" class="btn-video" data-i18n="dlVideo">회전 영상 저장 ↓</button>
+        </div>
       </section>
 
       <!-- RIGHT: Controls -->
@@ -122,10 +143,10 @@
             <span data-i18n="iconLabel">기본 썸네일 아이콘</span>
             <div class="icon-grid" id="icon-grid">
               <button type="button" class="icon-chip is-active" data-icon="sparkle">✦ 스파클</button>
-              <button type="button" class="icon-chip" data-icon="shield">🛡 엠블럼</button>
+              <button type="button" class="icon-chip" data-icon="question">❓ 물음표</button>
+              <button type="button" class="icon-chip" data-icon="exclamation">❗ 느낌표</button>
+              <button type="button" class="icon-chip" data-icon="swoosh">✔ 스우시 체크</button>
               <button type="button" class="icon-chip" data-icon="diamond">◆ 다이아</button>
-              <button type="button" class="icon-chip" data-icon="flame">🔥 불꽃</button>
-              <button type="button" class="icon-chip" data-icon="bolt">⚡ 번개 링</button>
               <button type="button" class="icon-chip" data-icon="play">▶ 크리에이터</button>
             </div>
           </div>
@@ -203,7 +224,7 @@
           <p data-i18n="card1Desc">썸네일에 잘 어울리는 굵은 한글 폰트 3종을 기본 제공하며, 내 PC에 있는 TTF·OTF 폰트도 그대로 올려 골드·크롬·유리·젤리 3D 글자로 만들 수 있습니다</p>
           <dl class="feature-specs">
             <div><dt data-i18n="card1K1">실행 방식</dt><dd data-i18n="card1V1">브라우저 실시간 WebGL 렌더링</dd></div>
-            <div><dt data-i18n="card1K2">저장 형식</dt><dd data-i18n="card1V2">투명 배경 PNG (최대 4K)</dd></div>
+            <div><dt data-i18n="card1K2">저장 형식</dt><dd data-i18n="card1V2">투명 4K PNG · 회전 영상 (WebM/MP4)</dd></div>
           </dl>
         </article>
         <article class="feature-card">

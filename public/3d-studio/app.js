@@ -14,11 +14,11 @@ const FONT_URLS = {
 };
 
 const ICON_SVGS = {
-  sparkle: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><path d="M56 6 C59 38 78 55 110 58 C78 61 59 78 56 110 C53 78 34 61 2 58 C34 55 53 38 56 6 Z"/><path d="M96 10 C97.5 21 104 26.5 115 28 C104 29.5 97.5 35 96 46 C94.5 35 88 29.5 77 28 C88 26.5 94.5 21 96 10 Z"/><path d="M22 76 C23 83 27 87 34 88 C27 89 23 93 22 100 C21 93 17 89 10 88 C17 87 21 83 22 76 Z"/></svg>`,
-  shield: `<svg viewBox="0 0 120 130" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M60 6 L108 24 L102 74 C98 99 80 116 60 124 C40 116 22 99 18 74 L12 24 Z M60 28 L68 50 L91 52 L73 66 L79 88 L60 75 L41 88 L47 66 L29 52 L52 50 Z"/></svg>`,
+  sparkle: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><path d="M60 4 C64 40 80 56 116 60 C80 64 64 80 60 116 C56 80 40 64 4 60 C40 56 56 40 60 4 Z"/></svg>`,
+  question: `<svg viewBox="0 0 120 144" xmlns="http://www.w3.org/2000/svg"><path d="M22 46 C22 20 40 6 64 6 C90 6 106 20 106 42 C106 58 96 68 81 76 C73 80 70 84 70 90 C70 95 66 98 60 98 C54 98 50 95 50 90 L50 84 C50 72 56 64 69 58 C79 53 84 48 84 41 C84 31 76 24 63 24 C50 24 44 32 44 46 C44 52 40 56 33 56 C26 56 22 52 22 46 Z"/><path d="M60 112 A13 13 0 1 1 59.9 112 Z"/></svg>`,
+  exclamation: `<svg viewBox="0 0 100 144" xmlns="http://www.w3.org/2000/svg"><path d="M34 10 C34 6 40 4 50 4 C60 4 66 6 66 10 L61 86 C60.5 92 56 96 50 96 C44 96 39.5 92 39 86 Z"/><path d="M50 110 A14 14 0 1 1 49.9 110 Z"/></svg>`,
+  swoosh: `<svg viewBox="0 0 140 90" xmlns="http://www.w3.org/2000/svg"><path d="M32 22 C16 38 10 56 18 68 C25 79 44 79 70 67 L132 34 L54 54 C39 58 29 54 28 45 C27 38 30 30 36 22 Z"/></svg>`,
   diamond: `<svg viewBox="0 0 120 110" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M28 10 H92 L114 40 L60 102 L6 40 Z M34 22 L20 38 H44 Z M50 22 L42 38 H78 L70 22 Z M86 22 L76 38 H100 Z M22 46 L52 84 L42 46 Z M50 46 L60 88 L70 46 Z M78 46 L68 84 L98 46 Z"/></svg>`,
-  flame: `<svg viewBox="0 0 110 130" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M62 6 C64 26 82 38 92 56 C104 78 96 112 60 122 C24 126 10 98 16 70 C20 52 34 40 36 26 C42 34 46 42 46 50 C52 34 54 18 62 6 Z M58 64 C54 74 44 82 44 94 C44 104 51 110 60 110 C71 110 78 101 76 89 C74 78 64 72 58 64 Z"/></svg>`,
-  bolt: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M60 6 A54 54 0 1 1 59.9 6 Z M60 20 A40 40 0 1 0 60.1 20 Z"/><path d="M68 18 L34 64 H56 L48 104 L88 54 H64 Z"/></svg>`,
   play: `<svg viewBox="0 0 128 96" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M26 4 H102 C116 4 124 12 124 26 V70 C124 84 116 92 102 92 H26 C12 92 4 84 4 70 V26 C4 12 12 4 26 4 Z M48 26 V70 L88 48 Z"/></svg>`,
 };
 
@@ -36,6 +36,7 @@ const STUDIO_I18N = {
     heroTitle: "3D Text & Logo Transparent PNG Right in Your Browser",
     heroDesc: "Turn text or SVG logos into 3D gold, chrome, glass, or clay objects and export crisp transparent PNGs up to 4K locally",
     bgChecker: "Transparent", bgDark: "Dark", bgLight: "Light", dlPng: "Save PNG ↓",
+    videoLabel: "Spin Video", dlVideo: "Save Video ↓",
     dragHint: "Left-drag: Rotate · Right-drag: Pan · Scroll: Zoom",
     camFront: "Front", camHero: "Hero Angle", camLeft: "Left 30°", camRight: "Right 30°", camTop: "Top", camPan: "✋ Pan Mode", camSpin: "Auto Spin",
     modeText: "3D Text", modeSvg: "Logo · Icon (SVG)", textLabel: "3D Text (multi-line supported)",
@@ -66,6 +67,7 @@ const STUDIO_I18N = {
     heroTitle: "3Dテキスト・ロゴをブラウザで手軽に",
     heroDesc: "文字やSVGロゴをゴールド・クローム・ガラス・クレイ質感の3D立体に変換し、透過高画質PNGで即保存できます",
     bgChecker: "透過背景", bgDark: "ダーク", bgLight: "ライト", dlPng: "透過PNG保存 ↓",
+    videoLabel: "回転動画", dlVideo: "回転動画を保存 ↓",
     dragHint: "左ドラッグ：回転 · 右ドラッグ：移動 · ホイール：拡大縮小",
     camFront: "正面", camHero: "サムネ角度", camLeft: "左30°", camRight: "右30°", camTop: "上から", camPan: "✋ 移動モード", camSpin: "自動回転",
     modeText: "3Dテキスト", modeSvg: "ロゴ・アイコン(SVG)", textLabel: "3Dテキスト（改行対応）",
@@ -96,6 +98,7 @@ const STUDIO_I18N = {
     heroTitle: "在浏览器中直接生成 3D 立体文字与透明 PNG 标志",
     heroDesc: "将文字或 SVG 标志转换为金属、镀铬、玻璃或软糖 3D 质感，一键导出高达 4K 的透明背景 PNG",
     bgChecker: "透明网格", bgDark: "深色背景", bgLight: "浅色背景", dlPng: "保存透明 PNG ↓",
+    videoLabel: "旋转视频", dlVideo: "保存视频 ↓",
     dragHint: "左键拖拽：旋转 · 右键拖拽：平移 · 滚轮：缩放",
     camFront: "正面", camHero: "封面角度", camLeft: "左 30°", camRight: "右 30°", camTop: "俯视", camPan: "✋ 平移模式", camSpin: "自动旋转",
     modeText: "3D 文字", modeSvg: "标志 · 图标 (SVG)", textLabel: "输入 3D 文字（支持换行）",
@@ -220,6 +223,11 @@ const state = {
   archDeg: 0,
   waveAmp: 0,
   autoSpin: false,
+  videoMotion: "spin360",
+  isRecordingVideo: false,
+  spinStartTime: 0,
+  spinBaseRotY: 0,
+  spinBasePosY: 0,
 };
 
 const fontCache = new Map();
@@ -776,9 +784,28 @@ function resizeCanvas() {
 new ResizeObserver(resizeCanvas).observe(well);
 resizeCanvas();
 
-function animate() {
+function applyMotionPose(motion, t, baseRotY, basePosY) {
+  const phase = t * Math.PI * 2;
+  if (motion === "swing") {
+    rootGroup.rotation.y = baseRotY + Math.sin(phase) * ((25 * Math.PI) / 180);
+    rootGroup.position.y = basePosY;
+  } else if (motion === "float") {
+    rootGroup.rotation.y = baseRotY + Math.sin(phase) * ((16 * Math.PI) / 180);
+    rootGroup.position.y = basePosY + Math.sin(phase) * 0.16;
+  } else {
+    rootGroup.rotation.y = baseRotY + phase;
+    rootGroup.position.y = basePosY;
+  }
+}
+
+function animate(now = performance.now()) {
   requestAnimationFrame(animate);
-  if (state.autoSpin) rootGroup.rotation.y += 0.01;
+  if (state.isRecordingVideo) return;
+  if (state.autoSpin) {
+    const durMs = Math.max(1, Number($("video-duration")?.value || 4)) * 1000;
+    const t = ((now - state.spinStartTime) % durMs) / durMs;
+    applyMotionPose(state.videoMotion, t, state.spinBaseRotY, state.spinBasePosY);
+  }
   controls.update();
   renderer.render(scene, camera);
 }
@@ -953,7 +980,179 @@ document.querySelectorAll(".cam-btn[data-cam]").forEach((btn) => {
 
 $("spin-toggle").addEventListener("click", () => {
   state.autoSpin = !state.autoSpin;
+  if (state.autoSpin) {
+    state.spinStartTime = performance.now();
+    state.spinBaseRotY = rootGroup.rotation.y;
+    state.spinBasePosY = rootGroup.position.y;
+  } else {
+    rootGroup.position.y = 0;
+  }
   $("spin-toggle").classList.toggle("is-active", state.autoSpin);
+});
+
+$("video-motion")?.addEventListener("change", (e) => {
+  state.videoMotion = e.target.value || "spin360";
+  if (state.autoSpin) {
+    state.spinStartTime = performance.now();
+    state.spinBaseRotY = rootGroup.rotation.y;
+    state.spinBasePosY = 0;
+  }
+});
+
+function pickSupportedVideoMime(bgMode) {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+    return null;
+  }
+  const candidates = bgMode === "transparent"
+    ? ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
+    : [
+        "video/mp4;codecs=avc1.42E01E",
+        "video/mp4;codecs=avc1",
+        "video/mp4",
+        "video/webm;codecs=vp9",
+        "video/webm;codecs=vp8",
+        "video/webm",
+      ];
+  for (const mime of candidates) {
+    try {
+      if (MediaRecorder.isTypeSupported(mime)) return mime;
+    } catch {}
+  }
+  return null;
+}
+
+const VIDEO_BG_COLORS = {
+  dark: "#111215",
+  green: "#00ff00",
+  light: "#f3f2ec",
+};
+
+$("download-video-btn")?.addEventListener("click", async () => {
+  if (state.isRecordingVideo) return;
+  const btn = $("download-video-btn");
+  const motion = $("video-motion")?.value || "spin360";
+  const durationSec = Math.max(2, Math.min(10, Number($("video-duration")?.value || 4)));
+  const bgMode = $("video-bg")?.value || "transparent";
+  const mimeType = pickSupportedVideoMime(bgMode);
+
+  if (!mimeType || typeof HTMLCanvasElement.prototype.captureStream !== "function") {
+    loaderEl.hidden = false;
+    loaderEl.textContent = "이 브라우저는 영상 녹화를 지원하지 않습니다 (최신 Chrome/Edge 권장)";
+    setTimeout(() => { loaderEl.hidden = true; }, 3200);
+    return;
+  }
+
+  const sizeVal = $("export-size")?.value || "2048x2048";
+  const isSquare = sizeVal === "2048x2048";
+  const outW = isSquare ? 1080 : 1920;
+  const outH = 1080;
+  const fps = 30;
+  const totalFrames = durationSec * fps;
+  const frameIntervalMs = 1000 / fps;
+
+  const prevW = well.clientWidth || 640;
+  const prevH = well.clientHeight || 460;
+  const prevPixelRatio = renderer.getPixelRatio();
+  const prevAutoSpin = state.autoSpin;
+  const startRotY = rootGroup.rotation.y;
+  const startPosY = rootGroup.position.y;
+  const prevBtnText = btn.textContent;
+
+  state.isRecordingVideo = true;
+  state.autoSpin = false;
+  btn.disabled = true;
+  loaderEl.hidden = false;
+  loaderEl.textContent = "회전 영상 렌더링 중... 0%";
+
+  const exportCanvas = document.createElement("canvas");
+  exportCanvas.width = outW;
+  exportCanvas.height = outH;
+  const ctx2d = exportCanvas.getContext("2d", { alpha: true });
+
+  try {
+    renderer.setPixelRatio(1);
+    renderer.setSize(outW, outH, false);
+    camera.aspect = outW / outH;
+    camera.updateProjectionMatrix();
+    renderer.setClearColor(0x000000, 0);
+
+    const stream = exportCanvas.captureStream(fps);
+    const chunks = [];
+    const recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: 8_000_000,
+    });
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+    const stopped = new Promise((resolve, reject) => {
+      recorder.onstop = resolve;
+      recorder.onerror = (ev) => reject(ev.error || new Error("MediaRecorder error"));
+    });
+
+    recorder.start();
+    const bgFill = VIDEO_BG_COLORS[bgMode] || null;
+    const t0 = performance.now();
+
+    for (let i = 0; i < totalFrames; i += 1) {
+      applyMotionPose(motion, i / totalFrames, startRotY, startPosY);
+      renderer.render(scene, camera);
+
+      ctx2d.clearRect(0, 0, outW, outH);
+      if (bgFill) {
+        ctx2d.fillStyle = bgFill;
+        ctx2d.fillRect(0, 0, outW, outH);
+      }
+      ctx2d.drawImage(canvas, 0, 0, outW, outH);
+
+      if (i % 5 === 0 || i === totalFrames - 1) {
+        const pct = Math.min(100, Math.round(((i + 1) / totalFrames) * 100));
+        loaderEl.textContent = `회전 영상 렌더링 중... ${pct}%`;
+        btn.textContent = `저장 중 ${pct}%`;
+      }
+
+      const targetTime = t0 + (i + 1) * frameIntervalMs;
+      const waitMs = Math.max(0, targetTime - performance.now());
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+
+    recorder.stop();
+    await stopped;
+    stream.getTracks().forEach((tr) => tr.stop());
+
+    const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
+    const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+    const filename = `3d-studio-${state.mode}-${motion}-${outW}x${outH}.${ext}`;
+    const sizeKb = Math.max(1, Math.round(blob.size / 1024));
+    window.__lastVideoExport = { size: blob.size, type: blob.type, filename, frames: totalFrames };
+    btn.dataset.lastExport = `${ext.toUpperCase()} ${sizeKb}KB ${totalFrames}f`;
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+  } catch (err) {
+    loaderEl.hidden = false;
+    loaderEl.textContent = `영상 저장 오류: ${err?.message || err}`;
+    await new Promise((r) => setTimeout(r, 2500));
+  } finally {
+    rootGroup.rotation.y = startRotY;
+    rootGroup.position.y = startPosY;
+    renderer.setPixelRatio(prevPixelRatio);
+    renderer.setSize(prevW, prevH, false);
+    camera.aspect = prevW / prevH;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    state.autoSpin = prevAutoSpin;
+    state.isRecordingVideo = false;
+    btn.disabled = false;
+    btn.textContent = prevBtnText;
+    loaderEl.hidden = true;
+  }
 });
 
 // High-Res Transparent PNG Export
