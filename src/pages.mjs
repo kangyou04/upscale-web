@@ -120,6 +120,12 @@ const APP_OG_META = {
     ja: { title: "無料3Dテキスト・ロゴPNG・回転動画メーカー | Zero Work Studio", desc: "ブラウザで立体3D文字やロゴを作成し、透過4K PNGや回転動画で即保存" },
     zh: { title: "免费 3D 立体文字与标志视频制作 | Zero Work Studio", desc: "在浏览器中制作 3D 金属/玻璃立体文字与标志，一键导出透明 PNG 或旋转视频" },
   },
+  camera: {
+    ko: { title: "무료 3D 카메라 프롬프트 스튜디오 (100종 무빙 · 16종 날씨) | Zero Work Studio", desc: "100종 3D 카메라 무빙과 360° 무한 각도·16종 실시간 날씨 FX를 시뮬레이션하고 AI 영상 영문 프롬프트를 1초 만에 복사하세요" },
+    en: { title: "Free 3D Camera Prompt Studio (100 Moves · 16 Weather FX) | Zero Work Studio", desc: "Preview 100 3D camera moves, 360° angles, and 16 real-time weather FX to copy AI video prompts in 1 second" },
+    ja: { title: "無料3Dカメラプロンプトスタジオ（100種ムーブ・16種天候FX）| Zero Work Studio", desc: "100種の3Dカメラワークと360°アングル・16種天候FXをプレビューし、AI動画用英語プロンプトを即コピー" },
+    zh: { title: "免费 3D 相机运镜提示词工作室（100 种运镜 · 16 种天气）| Zero Work Studio", desc: "实时预览 100 种 3D 相机运镜、360° 视角与 16 种天气特效，一键复制 AI 视频英文提示词" },
+  },
 };
 
 export function renderHomePage({ lang, origin, env, appParam = "" }) {
@@ -203,6 +209,10 @@ ${head}
         <a class="brand brand-tab" href="/3d-studio/?lang=${lang}" data-app-tab="3d" role="tab" aria-selected="false">
           <span class="brand-icon brand-icon--voice" aria-hidden="true">3D</span>
           <span>${lang === "ko" ? "3D 텍스트" : lang === "ja" ? "3Dテキスト" : lang === "zh" ? "3D 文字" : "3D Text"}</span>
+        </a>
+        <a class="brand brand-tab" href="/camera-studio/?lang=${lang}" data-app-tab="camera" role="tab" aria-selected="false">
+          <span class="brand-icon brand-icon--voice" aria-hidden="true">CAM</span>
+          <span>${lang === "ko" ? "3D 카메라" : lang === "ja" ? "3Dカメラ" : lang === "zh" ? "3D 运镜" : "3D Camera"}</span>
         </a>
       </div>
       <nav class="topnav" id="upscale-topnav" aria-label="Primary">
@@ -602,6 +612,10 @@ ${head}
     <iframe id="studio3d-frame" class="lyric-embed-frame" title="3D Text and Logo Studio" loading="lazy"></iframe>
   </section>
 
+  <section id="camera-view" class="lyric-embed-section" hidden aria-label="3D Camera Prompt Studio">
+    <iframe id="camera-frame" class="lyric-embed-frame" title="3D Camera Prompt Studio" loading="lazy"></iframe>
+  </section>
+
   <footer class="mast-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
@@ -758,8 +772,8 @@ export function renderLegalPage({ kind, origin, env }) {
           <p>Copyright (c) OpenAI / Hugging Face. 브라우저 무료 자막 추출(ONNX WebGPU)에 사용합니다.</p>
         </article>
         <article class="legal-card">
-          <h3>Three.js &amp; opentype.js — MIT License</h3>
-          <p>Copyright (c) Three.js Authors / Frederik De Bleser. 브라우저 무료 3D 텍스트·로고 스튜디오 렌더링에 사용합니다.</p>
+          <h3>Three.js, Xbot.glb &amp; opentype.js — MIT License</h3>
+          <p>Copyright (c) Three.js Authors / Frederik De Bleser. 브라우저 무료 3D 텍스트·로고 스튜디오 및 3D 카메라 프롬프트 스튜디오(Xbot.glb 리깅 마네킹 포함) 렌더링에 사용합니다.</p>
         </article>
       </div>`;
 
@@ -787,7 +801,7 @@ export function renderRobotsTxt(origin) {
 }
 
 export function renderSitemapXml(origin) {
-  const urls = ["/", "/en", "/ja", "/zh", "/lyric-music/", "/srt-studio/", "/3d-studio/", "/privacy", "/licenses"];
+  const urls = ["/", "/en", "/ja", "/zh", "/lyric-music/", "/srt-studio/", "/3d-studio/", "/camera-studio/", "/privacy", "/licenses"];
   const items = urls
     .map((path) => `  <url><loc>${escapeHtml(`${origin}${path}`)}</loc></url>`)
     .join("\n");
@@ -844,7 +858,7 @@ ${head}
       const listEl = document.getElementById("admin-list");
       const STORE_KEY = "zws.feedback.adminKey";
       const catNames = { bug: "불편·오류", idea: "기능 제안", other: "기타 문의" };
-      const appNames = { upscale: "AI 업스케일", lyric: "리릭 뮤직", voice: "AI 성우·자막", "3d": "3D 텍스트" };
+      const appNames = { upscale: "AI 업스케일", lyric: "리릭 뮤직", voice: "AI 성우·자막", "3d": "3D 텍스트", camera: "3D 카메라" };
       let cachedItems = [];
       let activeFilter = "all";
       let activeKey = "";

@@ -211,7 +211,7 @@ export default {
       const allowedCats = new Set(["bug", "idea", "other"]);
       const category = allowedCats.has(body?.category) ? body.category : "other";
       const contact = String(body?.contact || "").trim().slice(0, 120);
-      const allowedApps = new Set(["upscale", "lyric", "voice", "3d"]);
+      const allowedApps = new Set(["upscale", "lyric", "voice", "3d", "camera"]);
       const app = allowedApps.has(body?.app) ? body.app : "upscale";
       const lang = ["ko", "en", "ja", "zh"].includes(body?.lang) ? body.lang : "ko";
       const now = Date.now();

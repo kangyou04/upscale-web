@@ -709,17 +709,21 @@ const voiceView = document.getElementById("voice-view");
 const voiceFrame = document.getElementById("voice-frame");
 const studio3dView = document.getElementById("studio3d-view");
 const studio3dFrame = document.getElementById("studio3d-frame");
+const cameraView = document.getElementById("camera-view");
+const cameraFrame = document.getElementById("camera-frame");
 let activeAppTab = "upscale";
 let lyricLoaded = false;
 let voiceLoaded = false;
 let studio3dLoaded = false;
+let cameraLoaded = false;
 let pendingLyricPayload = null;
 
 function setActiveAppTab(tab, updateHistory = true) {
   const isLyric = tab === "lyric";
   const isVoice = tab === "voice";
   const is3d = tab === "3d";
-  activeAppTab = isLyric ? "lyric" : isVoice ? "voice" : is3d ? "3d" : "upscale";
+  const isCamera = tab === "camera";
+  activeAppTab = isLyric ? "lyric" : isVoice ? "voice" : is3d ? "3d" : isCamera ? "camera" : "upscale";
   const isUpscale = activeAppTab === "upscale";
 
   appTabs.forEach((btn) => {
@@ -734,6 +738,7 @@ function setActiveAppTab(tab, updateHistory = true) {
   if (lyricView) lyricView.hidden = !isLyric;
   if (voiceView) voiceView.hidden = !isVoice;
   if (studio3dView) studio3dView.hidden = !is3d;
+  if (cameraView) cameraView.hidden = !isCamera;
 
   if (isLyric && lyricFrame && !lyricLoaded) {
     lyricFrame.src = `/lyric-music/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
@@ -746,6 +751,10 @@ function setActiveAppTab(tab, updateHistory = true) {
   if (is3d && studio3dFrame && !studio3dLoaded) {
     studio3dFrame.src = `/3d-studio/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
     studio3dLoaded = true;
+  }
+  if (isCamera && cameraFrame && !cameraLoaded) {
+    cameraFrame.src = `/camera-studio/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
+    cameraLoaded = true;
   }
 
   const lyricTitleMap = {
@@ -766,19 +775,28 @@ function setActiveAppTab(tab, updateHistory = true) {
     ja: "3Dテキスト・ロゴ | Zero Work Studio",
     zh: "3D 文字·标志 | Zero Work Studio",
   };
+  const cameraTitleMap = {
+    ko: "3D 카메라 프롬프트 | Zero Work Studio",
+    en: "3D Camera Prompt | Zero Work Studio",
+    ja: "3Dカメラプロンプト | Zero Work Studio",
+    zh: "3D 相机运镜提示词 | Zero Work Studio",
+  };
   document.title = isLyric
     ? lyricTitleMap[CONFIG.lang] || lyricTitleMap.en
     : isVoice
       ? voiceTitleMap[CONFIG.lang] || voiceTitleMap.en
       : is3d
         ? studio3dTitleMap[CONFIG.lang] || studio3dTitleMap.en
-        : T.pageTitle;
+        : isCamera
+          ? cameraTitleMap[CONFIG.lang] || cameraTitleMap.en
+          : T.pageTitle;
 
   if (updateHistory) {
     const url = new URL(window.location.href);
     if (isLyric) url.searchParams.set("app", "lyric");
     else if (isVoice) url.searchParams.set("app", "voice");
     else if (is3d) url.searchParams.set("app", "3d");
+    else if (isCamera) url.searchParams.set("app", "camera");
     else url.searchParams.delete("app");
     history.replaceState(null, "", url.pathname + url.search);
   }
@@ -826,6 +844,9 @@ window.addEventListener("message", (event) => {
   if (event.data?.type === "studio3d-height" && studio3dFrame && typeof event.data.height === "number") {
     studio3dFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
   }
+  if (event.data?.type === "camera-height" && cameraFrame && typeof event.data.height === "number") {
+    cameraFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
+  }
   if (event.data?.type === "send-to-lyric" && event.data.audioBlob) {
     const payload = {
       audioBlob: event.data.audioBlob,
@@ -856,7 +877,7 @@ window.addEventListener("message", (event) => {
 });
 
 const initialAppParam = new URLSearchParams(window.location.search).get("app");
-if (initialAppParam === "lyric" || initialAppParam === "voice" || initialAppParam === "3d") {
+if (initialAppParam === "lyric" || initialAppParam === "voice" || initialAppParam === "3d" || initialAppParam === "camera") {
   setActiveAppTab(initialAppParam, false);
 }
 
@@ -872,6 +893,7 @@ el.themeToggleBtn?.addEventListener("click", () => {
   lyricFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
   voiceFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
   studio3dFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
+  cameraFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
 });
 
 // Multi-platform Share modal
@@ -921,6 +943,7 @@ function openShareModal() {
     lyric: ["리릭 뮤직 공유하기", "음원과 SRT 가사로 리릭비디오를 무료 제작하는 도구를 공유해 보세요"],
     voice: ["AI 성우·자막 공유하기", "브라우저에서 무료 AI 성우 음성과 오타 0% SRT 자막을 만드는 도구를 공유해 보세요"],
     "3d": ["3D 텍스트·로고 공유하기", "브라우저에서 3D 입체 글자·로고 PNG와 회전 영상을 무료로 만드는 도구를 공유해 보세요"],
+    camera: ["3D 카메라 프롬프트 공유하기", "100종 3D 카메라 무빙과 16종 날씨 FX로 AI 영상 프롬프트를 1초 만에 복사하는 도구를 공유해 보세요"],
   };
   if (shareTitleEl) {
     const custom = CONFIG.lang === "ko" ? tabShareMeta[activeAppTab] : null;

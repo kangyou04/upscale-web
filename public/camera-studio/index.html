@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>3D 카메라 프롬프트 스튜디오 | Zero Work Studio</title>
+  <meta name="description" content="100종 3D 카메라 무빙과 360° 무한 각도·16종 실시간 날씨 FX를 브라우저에서 시뮬레이션하고 AI 영상(Kling·MiniMax·Veo·Wan) 영문 프롬프트를 1초 만에 복사하세요" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://upscale-8yz.pages.dev/camera-studio/" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script>(function(){try{var p=new URLSearchParams(location.search);if(p.get("embed")==="1")document.documentElement.dataset.embed="1";var t=localStorage.getItem("ai-photo-upscale.theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-wrap">
+        <a class="brand" href="/" data-i18n="backStudio">← 스튜디오</a>
+        <span class="title-chip">
+          <span class="icon-box">CAM</span>
+          <span data-i18n="brandTitle">3D 카메라 프롬프트</span>
+        </span>
+      </div>
+
+      <div class="topbar-controls">
+        <span class="status-pill"><i class="dot"></i> <span data-i18n="statusLocal">기기 내 100% 실시간 3D 처리</span></span>
+        <div class="lang-pills" id="lang-pills" role="group" aria-label="Language">
+          <button type="button" class="lang-pill is-active" data-lang="ko">한국어</button>
+          <button type="button" class="lang-pill" data-lang="en">EN</button>
+          <button type="button" class="lang-pill" data-lang="ja">日本語</button>
+          <button type="button" class="lang-pill" data-lang="zh">中文</button>
+        </div>
+        <button id="theme-toggle-btn" class="ctrl-btn" type="button" aria-label="테마 전환">☀ 라이트</button>
+        <button id="studio-play-btn" class="ctrl-btn is-on" type="button" aria-pressed="true" data-i18n="playOn">3D 재생 중</button>
+        <button id="studio-reset-btn" class="ctrl-btn" type="button" data-i18n="resetView">시점 초기화</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container studio-main">
+    <section class="hero">
+      <h1 data-i18n="heroTitle">100종 3D 카메라 × 360° 무한 각도로 AI 영상 프롬프트를 1초 만에 완성</h1>
+      <p data-i18n="heroDesc">100가지 중복 없는 카메라 기법에 마우스 드래그(360° 자유 각도·높이)·줌·렌즈·속도·16종 날씨를 더해 사실상 무한한 구도 조합을 3D로 확인하고 통합 영문 프롬프트를 한 번에 복사하세요</p>
+    </section>
+
+    <section id="view-studio" class="studio-view" aria-label="3D 카메라 시뮬레이터 스튜디오">
+      <div class="studio-grid">
+        <!-- LEFT: 3D Stage Panel + Live Prompt Output Panel -->
+        <div class="studio-stage-col">
+          <section class="panel stage-panel">
+            <div class="viewport-bar">
+              <div class="viewport-title-group">
+                <h2 id="studio-move-title">오빗 360° (회전)</h2>
+                <span id="studio-move-en" class="viewport-en mono">360° Orbit Shot</span>
+              </div>
+              <div id="studio-viewpoint" class="viewpoint-line">눈높이 수평 · 피사체 둘레를 360° 원형 선회</div>
+            </div>
+
+            <div class="canvas-well" id="canvas-well">
+              <canvas id="studio-gl" class="stage-gl" width="960" height="540" aria-hidden="true"></canvas>
+              <canvas id="studio-canvas" width="960" height="540" aria-label="실시간 3D 카메라 뷰포트"></canvas>
+              <canvas id="studio-mini" class="mini-locator" width="248" height="122" title="TOP / SIDE 🎥"></canvas>
+              <span class="drag-hint" data-i18n="dragHint">드래그: 각도·높이 조절 · 휠: 거리(줌) 조절 → 아래 통합 프롬프트 실시간 반영</span>
+            </div>
+
+            <div class="viewport-strip">
+              <div class="strip-group">
+                <span class="strip-label" data-i18n="subjectLabel">피사체</span>
+                <div id="studio-subjects" class="bg-pills"></div>
+                <label class="btn-photo-upload" for="custom-photo-file">
+                  <span data-i18n="uploadPhotoBtn">+ 내 사진(I2V)</span>
+                  <input id="custom-photo-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                </label>
+                <button id="btn-clear-photo" class="btn-mini-clear" type="button" hidden data-i18n="clearPhotoBtn">사진 해제</button>
+              </div>
+              <div class="strip-group" id="pose-strip-group">
+                <span class="strip-label" data-i18n="poseLabel">포즈</span>
+                <div id="studio-poses" class="bg-pills">
+                  <button type="button" class="is-active" data-pose="neutral" data-i18n="poseNeutral">차렷 자세</button>
+                  <button type="button" data-pose="hips" data-i18n="poseHips">허리에 손</button>
+                  <button type="button" data-pose="crossed" data-i18n="poseCrossed">팔짱 끼기</button>
+                  <button type="button" data-pose="contrapposto" data-i18n="poseModel">모델 포즈</button>
+                </div>
+              </div>
+              <div class="strip-group">
+                <span class="strip-label"><span data-i18n="lensShort">렌즈</span> <strong id="lens-val" class="mono">35mm</strong></span>
+                <input id="studio-lens" type="range" min="14" max="135" step="1" value="35" aria-label="렌즈 초점거리" />
+              </div>
+              <div class="strip-group">
+                <span class="strip-label"><span data-i18n="speedShort">속도</span> <strong id="speed-val" class="mono">1.0x</strong></span>
+                <input id="studio-speed" type="range" min="0.3" max="2.5" step="0.1" value="1.0" aria-label="카메라 이동 속도" />
+              </div>
+            </div>
+          </section>
+
+          <section class="panel prompt-panel">
+            <!-- Step 1: Toggleable Weather / Environment / Atmosphere FX Chips -->
+            <div class="atmos-section">
+              <div class="field-row">
+                <span class="field-label" data-i18n="atmosLabel">환경 · 날씨 · 현상 추가 (선택 · 중복 클릭 가능 · I2V 레퍼런스 이미지에도 적용)</span>
+                <button id="btn-clear-atmos" class="btn-mini-clear" type="button" hidden data-i18n="atmosClear">현상 해제</button>
+              </div>
+              <div id="atmos-chips" class="atmos-chips"></div>
+            </div>
+
+            <!-- Step 2: Separate Individual Prompts (Camera Only | Weather/Atmosphere Only) -->
+            <div class="split-prompts-grid">
+              <div class="split-prompt-card">
+                <div class="split-card-head">
+                  <span class="field-label" data-i18n="camPromptHead">🎥 카메라 기법 프롬프트 (단독)</span>
+                  <button id="btn-copy-camera" class="btn-mini-copy" type="button" data-i18n="copySmall">복사</button>
+                </div>
+                <div id="prompt-camera" class="prompt-box prompt-box-sm mono"></div>
+              </div>
+
+              <div class="split-prompt-card">
+                <div class="split-card-head">
+                  <span class="field-label" data-i18n="atmosPromptHead">🌦 환경 · 날씨 · 현상 프롬프트 (단독)</span>
+                  <button id="btn-copy-atmos" class="btn-mini-copy" type="button" data-i18n="copySmall">복사</button>
+                </div>
+                <div id="prompt-atmos" class="prompt-box prompt-box-sm mono"></div>
+              </div>
+            </div>
+
+            <!-- Step 3: Optional Scene Text + Model Suffix -->
+            <div class="prompt-panel-top optional-panel">
+              <div class="scene-col">
+                <div class="field-row">
+                  <span class="field-label" data-i18n="sceneLabel">장면 텍스트 추가 (선택 · 이미지 없이 T2V 생성할 때만 입력)</span>
+                </div>
+                <div class="scene-input-row">
+                  <textarea
+                    id="scene-input"
+                    class="scene-input"
+                    rows="2"
+                    placeholder="비워두면 카메라+환경 프롬프트만 출력됩니다 (한국어/일어/중국어 입력 후 자동 번역 가능)"
+                  ></textarea>
+                  <div class="translate-actions">
+                    <button id="btn-translate" class="btn-translate" type="button" data-i18n="translateBtn">자동 영문 번역</button>
+                    <button id="btn-undo-translate" class="btn-undo" type="button" hidden data-i18n="undoBtn">원문 복원</button>
+                    <button id="btn-clear-scene" class="btn-undo" type="button" data-i18n="clearBtn">비우기</button>
+                  </div>
+                </div>
+                <div id="translate-status" class="translate-status" aria-live="polite"></div>
+              </div>
+
+              <div class="model-col">
+                <span class="field-label" data-i18n="modelLabel">모델 꼬리말 (선택)</span>
+                <div id="model-pills" class="seg-group"></div>
+              </div>
+            </div>
+
+            <!-- Step 4: Unified Final Combined English Prompt (Editable Textarea + Style Toggle + 1-Click Copy) -->
+            <div class="prompt-output-bar final-prompt-box">
+              <div class="output-head">
+                <div class="output-head-left">
+                  <span class="field-label final-head-label" data-i18n="promptHead">최종 통합 영문 프롬프트 (카메라 + 환경·현상 + 장면 자동 합본 · 한 번에 복사)</span>
+                  <div class="style-pills" id="prompt-style-pills" role="group" aria-label="Prompt style">
+                    <button type="button" class="style-pill" data-pstyle="concise" data-i18n="styleConcise">간결 1줄</button>
+                    <button type="button" class="style-pill is-active" data-pstyle="natural" data-i18n="styleNatural">표준 자연문</button>
+                    <button type="button" class="style-pill" data-pstyle="structured" data-i18n="styleStructured">상세 구조화</button>
+                  </div>
+                </div>
+                <div class="output-head-right">
+                  <div id="merged-tags" class="merged-tags"></div>
+                  <button id="btn-resync-prompt" class="btn-mini-clear" type="button" hidden data-i18n="resyncBtn">자동 복원</button>
+                </div>
+              </div>
+              <div class="output-copy-row">
+                <div class="prompt-editor-wrap">
+                  <textarea id="prompt-output" class="prompt-box prompt-textarea mono" rows="4" spellcheck="false" aria-label="최종 통합 영문 프롬프트"></textarea>
+                  <div class="prompt-meta-bar">
+                    <span id="prompt-word-count" class="mono">0 words · 0 chars</span>
+                    <span id="prompt-manual-badge" class="manual-badge" hidden data-i18n="manualBadge">✎ 수동 편집</span>
+                  </div>
+                </div>
+                <div class="output-cta-col">
+                  <button id="btn-copy-main" class="btn-lime" type="button" data-i18n="copyBtn">최종 프롬프트 원클릭 복사</button>
+                  <div class="tool-links">
+                    <a class="tool-link" href="https://klingai.com/" target="_blank" rel="noopener noreferrer">Kling ↗</a>
+                    <a class="tool-link" href="https://hailuoai.video/" target="_blank" rel="noopener noreferrer">MiniMax ↗</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- RIGHT: Speed / Zoom / Lens + 50 Camera Moves -->
+        <aside class="panel studio-controls-col" aria-label="카메라 속도·줌·렌즈·50종 기법 컨트롤">
+          <div class="ctrl-section side-tune-section">
+            <div class="ctrl-head">
+              <h2 data-i18n="tuneTitle">속도 · 줌 · 렌즈 조절</h2>
+              <span class="ctrl-sub" data-i18n="tuneSub">프롬프트 즉시 반영</span>
+            </div>
+
+            <div class="side-slider-block">
+              <div class="side-slider-head">
+                <span data-i18n="speedLabel">카메라 이동 속도</span>
+                <strong id="side-speed-val" class="mono">1.0x (보통)</strong>
+              </div>
+              <input id="side-speed" class="side-range" type="range" min="0.3" max="2.5" step="0.1" value="1.0" aria-label="사이드 속도 조절" />
+              <div class="side-quick-row" id="side-speed-presets">
+                <button class="quick-pill" type="button" data-speed-set="0.5" data-i18n="speedP0">0.5x 느리게</button>
+                <button class="quick-pill is-active" type="button" data-speed-set="1.0" data-i18n="speedP1">1.0x 보통</button>
+                <button class="quick-pill" type="button" data-speed-set="1.5" data-i18n="speedP2">1.5x 빠르게</button>
+                <button class="quick-pill" type="button" data-speed-set="2.0" data-i18n="speedP3">2.0x 초고속</button>
+              </div>
+            </div>
+
+            <div class="side-slider-block">
+              <div class="side-slider-head">
+                <span data-i18n="zoomLabel">카메라 거리 (줌)</span>
+                <strong id="side-zoom-val" class="mono">표준 거리 (1.00x)</strong>
+              </div>
+              <div class="zoom-range-row">
+                <button id="btn-zoom-out" class="zoom-step-btn" type="button" title="−">−</button>
+                <input id="side-zoom" class="side-range" type="range" min="0.57" max="1.82" step="0.05" value="1.00" aria-label="사이드 카메라 거리 줌" />
+                <button id="btn-zoom-in" class="zoom-step-btn" type="button" title="+">+</button>
+              </div>
+              <div class="side-quick-row" id="side-zoom-presets">
+                <button class="quick-pill" type="button" data-zoom-factor="0.68" data-i18n="zoomP0">와이드</button>
+                <button class="quick-pill is-active" type="button" data-zoom-factor="1.00" data-i18n="zoomP1">미디엄</button>
+                <button class="quick-pill" type="button" data-zoom-factor="1.54" data-i18n="zoomP2">클로즈업</button>
+              </div>
+            </div>
+
+            <div class="side-slider-block">
+              <div class="side-slider-head">
+                <span data-i18n="lensLabel">렌즈 화각</span>
+                <strong id="side-lens-val" class="mono">35mm (표준)</strong>
+              </div>
+              <input id="side-lens" class="side-range" type="range" min="14" max="135" step="1" value="35" aria-label="사이드 렌즈 화각" />
+              <div class="side-quick-row" id="side-lens-presets">
+                <button class="quick-pill" type="button" data-lens-set="14" data-i18n="lensP0">14mm 광각</button>
+                <button class="quick-pill is-active" type="button" data-lens-set="35" data-i18n="lensP1">35mm</button>
+                <button class="quick-pill" type="button" data-lens-set="85" data-i18n="lensP2">85mm 인물</button>
+                <button class="quick-pill" type="button" data-lens-set="135" data-i18n="lensP3">135mm 망원</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ctrl-section side-moves-section">
+            <div class="ctrl-head">
+              <h2><span data-i18n="movesTitle">카메라 기법 선택</span> <span id="move-count-badge" class="ctrl-count mono">100</span></h2>
+              <span class="ctrl-sub" data-i18n="movesSub">100종 · 누르면 3D 즉시 이동</span>
+            </div>
+            <input id="move-search" class="side-search" type="search" placeholder="100종 기법 검색 (쿠브릭, 드로니, 전장, OTS, 버티고...)" aria-label="카메라 기법 빠른 검색" />
+            <div id="move-group-tabs" class="side-group-tabs"></div>
+            <div id="studio-move-groups" class="move-groups"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="guide-section" aria-label="안내 및 시스템 요구 사양">
+      <div class="section-head">
+        <h2 data-i18n="aboutHeading">3D 카메라 프롬프트 스튜디오는 어떤 도구인가요?</h2>
+        <p data-i18n="aboutLead">100종 영화·감독·드론 카메라 기법과 16종 날씨·환경 현상을 브라우저 3D로 바로 확인하고 영문 프롬프트를 1초 만에 복사하는 무료 도구입니다</p>
+      </div>
+
+      <div class="feature-bento">
+        <article class="feature-card">
+          <div class="feature-card-top">
+            <div class="feature-title-wrap">
+              <span class="bento-icon bento-icon--lime" aria-hidden="true">CAM</span>
+              <h3 data-i18n="card1Title">100종 무빙 × 360° 무한 각도 조합</h3>
+            </div>
+            <span class="feature-tag feature-tag--lime" data-i18n="card1Badge">100종 × ∞ 무한 각도</span>
+          </div>
+          <p data-i18n="card1Desc">전진·줌·오빗·크레인·전장 롱테이크·감독 시그니처·드론 100종을 3D 뷰포트와 위/옆(TOP·SIDE) 미니맵으로 바로 확인하고, 마우스 드래그로 바꾼 구도까지 영문 프롬프트에 자동 반영합니다</p>
+          <dl class="feature-specs">
+            <div><dt data-i18n="card1K1">실행 방식</dt><dd data-i18n="card1V1">브라우저 실시간 60fps 3D Canvas</dd></div>
+            <div><dt data-i18n="card1K2">출력 형식</dt><dd data-i18n="card1V2">단독 · 통합 영문 프롬프트 (I2V / T2V)</dd></div>
+          </dl>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-card-top">
+            <div class="feature-title-wrap">
+              <span class="bento-icon bento-icon--neutral" aria-hidden="true">🌦</span>
+              <h3 data-i18n="card2Title">16종 날씨·환경 실시간 미리보기 &amp; 4개 언어</h3>
+            </div>
+            <span class="feature-tag" data-i18n="card2Badge">무료 무제한</span>
+          </div>
+          <p data-i18n="card2Desc">폭우·흩날리는 빗줄기·함박눈·눈보라·번개·불티·빛내림 등 16종 현상을 3D 화면에 겹쳐 보며 조합하고, 한국어·영어·일본어·중국어 환경에서 Kling·MiniMax·Veo용 프롬프트를 원클릭 복사합니다</p>
+          <dl class="feature-specs">
+            <div><dt data-i18n="card2K1">개인정보</dt><dd data-i18n="card2V1">기기 내부 렌더링 (서버 미전송)</dd></div>
+            <div><dt data-i18n="card2K2">호환 모델</dt><dd data-i18n="card2V2">Kling · MiniMax H3 · Veo · Wan · Seedance</dd></div>
+          </dl>
+        </article>
+      </div>
+
+      <article class="spec-banner" aria-label="최소 및 권장 사양">
+        <div class="spec-banner-head">
+          <h3 data-i18n="specHeading">시스템 요구 사양 (최소 · 권장)</h3>
+          <span class="feature-tag" data-i18n="specBadge">외장 그래픽카드 불필요 · 초경량 HTML5 Canvas</span>
+        </div>
+        <div class="spec-columns">
+          <div class="spec-col">
+            <h4 class="spec-col-title" data-i18n="specMinTitle">최소 사양 (3D 시연 · 프롬프트 복사)</h4>
+            <dl class="spec-rows">
+              <div><dt data-i18n="specOs">운영체제</dt><dd data-i18n="specMinOs">Windows 10 / macOS 11 / iOS 14 / Android 9 이상</dd></div>
+              <div><dt>CPU</dt><dd data-i18n="specMinCpu">듀얼코어 1.6 GHz 이상 (보급형 노트북·스마트폰 포함)</dd></div>
+              <div><dt data-i18n="specGpu">그래픽카드</dt><dd data-i18n="specMinGpu">외장 GPU 불필요 (기본 내장·모바일 그래픽 지원)</dd></div>
+              <div><dt data-i18n="specRam">메모리</dt><dd data-i18n="specMinRam">2 GB RAM 이상</dd></div>
+              <div><dt data-i18n="specBrowser">브라우저</dt><dd data-i18n="specMinBrowser">Chrome / Edge / Safari / Firefox (HTML5 Canvas)</dd></div>
+            </dl>
+          </div>
+          <div class="spec-col spec-col--rec">
+            <h4 class="spec-col-title spec-col-title--lime" data-i18n="specRecTitle">권장 사양 (60fps 다중 날씨·환경 겹침 · 드래그)</h4>
+            <dl class="spec-rows">
+              <div><dt data-i18n="specOs">운영체제</dt><dd data-i18n="specRecOs">Windows 11 / macOS 13 / iOS 16 / Android 12 이상</dd></div>
+              <div><dt>CPU</dt><dd data-i18n="specRecCpu">Intel Core i3 / AMD Ryzen 3 / Apple M1 이상</dd></div>
+              <div><dt data-i18n="specGpu">그래픽카드</dt><dd data-i18n="specRecGpu">내장 그래픽 이상 (브라우저 하드웨어 가속 켜짐)</dd></div>
+              <div><dt data-i18n="specRam">메모리</dt><dd data-i18n="specRecRam">4 GB RAM 이상</dd></div>
+              <div><dt data-i18n="specBrowser">브라우저</dt><dd data-i18n="specRecBrowser">최신 Chrome / Edge / Safari (1280px 이상 데스크톱 권장)</dd></div>
+            </dl>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <footer class="site-footer">
+      <div data-i18n="footer1">Zero Work Studio · 3D 카메라 연출 시뮬레이터 &amp; I2V 영문 프롬프트 빌더</div>
+      <div data-i18n="footer2">50종 3D 카메라 무빙 · 마우스 드래그/휠 실시간 시점 동기화 · 한국어·English·日本語·中文 지원 · 100% 브라우저 로컬 처리</div>
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="studio-gl.js"></script>
+  <script src="i18n.js"></script>
+  <script src="studio3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
