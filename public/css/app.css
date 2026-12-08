@@ -2061,6 +2061,10 @@ html[data-theme="dark"] .notice-box.is-error {
     height: 22px;
     font-size: 11px;
   }
+
+  .brand-tab:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 42rem) {
