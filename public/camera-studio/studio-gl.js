@@ -549,8 +549,18 @@ function createStudioGL(glCanvas) {
     renderer.render(scene, camera);
   }
 
+  function setRenderSize(w, h, pixelRatio) {
+    if (typeof pixelRatio === "number") renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / Math.max(1, h);
+    camera.updateProjectionMatrix();
+  }
+
   return {
     isReady: () => ready,
+    getCanvas: () => glCanvas,
+    getPixelRatio: () => renderer.getPixelRatio(),
+    setRenderSize,
     setSubject,
     setPose,
     setCustomImage,
