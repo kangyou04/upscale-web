@@ -1639,7 +1639,8 @@
     tryAttachGL();
     window.addEventListener("cineprompt-gl-ready", tryAttachGL);
 
-    function drawFrame() {
+    let isRecordingVideo = false;
+    function drawFrame(hideHud = false) {
       const w = canvas.width;
       const h = canvas.height;
       const light = LIGHTS.find((l) => l.id === state.lightId) || LIGHTS[0];
@@ -1769,6 +1770,8 @@
       if (state.atmospheres && state.atmospheres.length > 0) {
         drawAtmosphereFX(w, h, state.fxTime);
       }
+
+      if (hideHud) return;
 
       // 6. Subtle cinema viewfinder frame guides & live telemetry
       ctx.strokeStyle = "rgba(255,255,255,0.16)";
@@ -2424,6 +2427,10 @@
     function tick(ts) {
       const dt = Math.min(0.05, (ts - lastTs) / 1000);
       lastTs = ts;
+      if (isRecordingVideo) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       if (state.playing) {
         state.t += dt * state.speed;
         // Bullet-Time slows weather particles to 0.025x Matrix ultra-slow motion (instead of dead 0x freeze)
@@ -2561,6 +2568,108 @@
           isCustomAngle: Boolean(custom),
           parts: [movePrompt, speedWord, lensWord, ex?.prompt || "", lt?.prompt || ""].filter(Boolean)
         };
+      },
+      async exportPrevisVideo({ aspect = "16:9", durationSec = 5, onProgress } = {}) {
+        if (isRecordingVideo) return null;
+        if (typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement.prototype.captureStream !== "function") {
+          throw new Error("이 브라우저는 영상 녹화를 지원하지 않습니다 (최신 Chrome/Edge 권장)");
+        }
+        const candidates = [
+          "video/mp4;codecs=avc1.42E01E",
+          "video/mp4;codecs=avc1",
+          "video/mp4",
+          "video/webm;codecs=vp9",
+          "video/webm;codecs=vp8",
+          "video/webm",
+        ];
+        const mimeType = candidates.find((m) => {
+          try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
+        });
+        if (!mimeType) throw new Error("지원하는 영상 코덱을 찾지 못했습니다");
+
+        const outW = aspect === "9:16" ? 720 : 1280;
+        const outH = aspect === "9:16" ? 1280 : 720;
+        const fps = 30;
+        const dur = Math.max(2, Math.min(10, Number(durationSec) || 5));
+        const totalFrames = dur * fps;
+        const frameIntervalMs = 1000 / fps;
+
+        const prevW = canvas.width;
+        const prevH = canvas.height;
+        const activeGlCanvas = glEngine?.getCanvas?.() || null;
+        const prevGlW = activeGlCanvas ? activeGlCanvas.width : prevW;
+        const prevGlH = activeGlCanvas ? activeGlCanvas.height : prevH;
+        const prevPixelRatio = glEngine?.getPixelRatio ? glEngine.getPixelRatio() : 1;
+        const prevT = state.t;
+        const prevFxTime = state.fxTime;
+
+        isRecordingVideo = true;
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = outW;
+        outCanvas.height = outH;
+        const outCtx = outCanvas.getContext("2d");
+
+        try {
+          canvas.width = outW;
+          canvas.height = outH;
+          if (glEngine?.setRenderSize) glEngine.setRenderSize(outW, outH, 1);
+
+          const stream = outCanvas.captureStream(fps);
+          const chunks = [];
+          const recorder = new MediaRecorder(stream, {
+            mimeType,
+            videoBitsPerSecond: 8_000_000,
+          });
+          recorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+          };
+          const stopped = new Promise((resolve, reject) => {
+            recorder.onstop = resolve;
+            recorder.onerror = (ev) => reject(ev.error || new Error("MediaRecorder error"));
+          });
+
+          recorder.start();
+          const t0 = performance.now();
+          let fxSim = 0;
+
+          for (let i = 0; i < totalFrames; i += 1) {
+            state.t = i / totalFrames;
+            state.fxTime = fxSim;
+            fxSim += state.moveId === "bullet-time" ? (1 / fps) * 0.025 : (1 / fps);
+
+            drawFrame(true);
+            outCtx.clearRect(0, 0, outW, outH);
+            if (glEngine?.getCanvas) {
+              outCtx.drawImage(glEngine.getCanvas(), 0, 0, outW, outH);
+            }
+            outCtx.drawImage(canvas, 0, 0, outW, outH);
+
+            if (onProgress && (i % 4 === 0 || i === totalFrames - 1)) {
+              onProgress(Math.min(100, Math.round(((i + 1) / totalFrames) * 100)));
+            }
+            const targetTime = t0 + (i + 1) * frameIntervalMs;
+            const waitMs = Math.max(0, targetTime - performance.now());
+            await new Promise((r) => setTimeout(r, waitMs));
+          }
+
+          recorder.stop();
+          await stopped;
+          stream.getTracks().forEach((tr) => tr.stop());
+
+          const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
+          const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+          const safeMove = String(state.moveId || "orbit").replace(/[^a-z0-9_-]/gi, "-");
+          const filename = `camera-previs-${safeMove}-${outW}x${outH}.${ext}`;
+          return { blob, ext, filename, frames: totalFrames, sizeKb: Math.max(1, Math.round(blob.size / 1024)) };
+        } finally {
+          canvas.width = prevW;
+          canvas.height = prevH;
+          if (glEngine?.setRenderSize) glEngine.setRenderSize(prevGlW, prevGlH, prevPixelRatio);
+          state.t = prevT;
+          state.fxTime = prevFxTime;
+          isRecordingVideo = false;
+          drawFrame(false);
+        }
       },
       destroy() {
         if (rafId) cancelAnimationFrame(rafId);

@@ -9,7 +9,7 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-function buildHead({ lang, origin, title, description, keywords, faqItems, canonicalPath, env }) {
+function buildHead({ lang, origin, title, description, keywords, faqItems, canonicalPath, env, ogImagePath = "/assets/demo-hd.jpg" }) {
   const canonicalUrl = `${origin}${canonicalPath}`;
   const alternates = SUPPORTED_LANGS.map(
     (code) => `<link rel="alternate" hreflang="${HREFLANG[code]}" href="${escapeHtml(`${origin}${LANG_PATHS[code]}`)}">`,
@@ -82,12 +82,14 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
-  <meta property="og:image" content="${escapeHtml(`${origin}/assets/demo-hd.jpg`)}">
+  <meta property="og:image" content="${escapeHtml(`${origin}${ogImagePath}`)}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:locale" content="${HTML_LANG[lang].replace("-", "_")}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
-  <meta name="twitter:image" content="${escapeHtml(`${origin}/assets/demo-hd.jpg`)}">
+  <meta name="twitter:image" content="${escapeHtml(`${origin}${ogImagePath}`)}">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -128,10 +130,18 @@ const APP_OG_META = {
   },
 };
 
+const APP_OG_IMAGES = {
+  lyric: "/assets/og-lyric.jpg",
+  voice: "/assets/og-voice.jpg",
+  "3d": "/assets/og-3d.jpg",
+  camera: "/assets/og-camera.jpg",
+};
+
 export function renderHomePage({ lang, origin, env, appParam = "" }) {
   const t = COPY[lang] || COPY.ko;
   const canonicalPath = LANG_PATHS[lang] || "/";
   const appMeta = APP_OG_META[appParam]?.[lang] || APP_OG_META[appParam]?.ko || null;
+  const ogImagePath = APP_OG_IMAGES[appParam] || "/assets/demo-hd.jpg";
   const head = buildHead({
     lang,
     origin,
@@ -145,6 +155,7 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
     ],
     canonicalPath,
     env,
+    ogImagePath,
   });
 
   const bootConfig = JSON.stringify({

@@ -538,6 +538,43 @@
     setTimeout(postCameraHeight, 600);
   }
 
+  // 3D Pre-vis Video Export (clean WebGL + optional Weather FX, zero HUD/minimap)
+  const previsBtn = $("btn-export-previs");
+  previsBtn?.addEventListener("click", async () => {
+    if (!studio?.exportPrevisVideo || previsBtn.disabled) return;
+    const aspect = $("previs-aspect")?.value || "16:9";
+    const durationSec = Number($("previs-duration")?.value || 5);
+    const origText = previsBtn.textContent;
+    previsBtn.disabled = true;
+    previsBtn.textContent = "렌더링 중 0%";
+    try {
+      const result = await studio.exportPrevisVideo({
+        aspect,
+        durationSec,
+        onProgress: (pct) => {
+          previsBtn.textContent = `렌더링 중 ${pct}%`;
+        },
+      });
+      if (!result) return;
+      previsBtn.dataset.lastExport = `${result.ext.toUpperCase()} ${result.sizeKb}KB ${result.frames}f`;
+      window.__lastCameraVideoExport = { size: result.blob.size, type: result.blob.type, filename: result.filename, frames: result.frames };
+      const url = URL.createObjectURL(result.blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = result.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2500);
+      showToast(`3D 프리비즈 영상 저장 완료 (${result.ext.toUpperCase()} · ${result.sizeKb}KB)`);
+    } catch (err) {
+      showToast(err?.message || "영상 저장에 실패했습니다");
+    } finally {
+      previsBtn.disabled = false;
+      previsBtn.textContent = origText;
+    }
+  });
+
   // Custom Photo Upload & Drag-and-Drop onto 3D viewport
   $("custom-photo-file").addEventListener("change", (e) => {
     const file = e.target.files?.[0];
