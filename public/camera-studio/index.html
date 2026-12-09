@@ -182,6 +182,15 @@
                   <button type="button" id="btn-pose-next" class="pose-step-btn" title="다음 포즈">▶</button>
                 </div>
               </div>
+              <div class="strip-group" id="motion-strip-group">
+                <span class="strip-label">모션</span>
+                <div id="studio-motions" class="bg-pills" role="group" aria-label="캐릭터 움직임 모션">
+                  <button type="button" class="is-active" data-motion="none">정지</button>
+                  <button type="button" data-motion="idle">대기</button>
+                  <button type="button" data-motion="walk">걷기</button>
+                  <button type="button" data-motion="run">달리기</button>
+                </div>
+              </div>
               <div class="strip-group">
                 <span class="strip-label"><span data-i18n="lensShort">렌즈</span> <strong id="lens-val" class="mono">35mm</strong></span>
                 <input id="studio-lens" type="range" min="14" max="135" step="1" value="35" aria-label="렌즈 초점거리" />
