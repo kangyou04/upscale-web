@@ -566,6 +566,146 @@
     { id: "sphere", label: "시네마 기준 구(●)" }
   ];
 
+  const POSES = [
+    { id: "neutral", label: "차렷 자세", group: "기본·패션", en: "standing upright in neutral stance" },
+    { id: "hips", label: "허리에 손", group: "기본·패션", en: "standing confidently with hands on hips" },
+    { id: "crossed", label: "팔짱 끼기", group: "기본·패션", en: "standing with arms crossed over chest" },
+    { id: "contrapposto", label: "모델 포즈", group: "기본·패션", en: "standing in classic contrapposto fashion pose" },
+    { id: "power-stance", label: "당당한 와이드", group: "기본·패션", en: "wide heroic power stance" },
+    { id: "runway-walk", label: "워킹 (전진)", group: "기본·패션", en: "mid-stride runway walking pose" },
+    { id: "look-back", label: "뒤돌아보기", group: "기본·패션", en: "turning to look back over shoulder toward camera" },
+    { id: "hand-pocket", label: "한 손 허리·여유", group: "일상·대화", en: "relaxed stance with one hand at hip and weight shifted" },
+    { id: "wave", label: "손 흔들기", group: "일상·대화", en: "raising one hand high waving hello" },
+    { id: "point-forward", label: "앞 가리키기", group: "일상·대화", en: "pointing arm forward decisively" },
+    { id: "hands-behind", label: "뒷짐 지기", group: "일상·대화", en: "standing calmly with hands clasped behind back" },
+    { id: "stretch-up", label: "만세·환호", group: "일상·대화", en: "raising both arms upward in open celebration" },
+    { id: "thinking", label: "턱 괴고 고민", group: "일상·대화", en: "resting chin on hand in deep thought" },
+    { id: "sprint", label: "전력 질주 (달리기)", group: "동작·액션", en: "dynamic full-speed sprinting stride" },
+    { id: "hero-landing", label: "히어로 착지 (웅크림)", group: "동작·액션", en: "low superhero landing crouch on one hand" },
+    { id: "boxing-guard", label: "전투·가드 자세", group: "동작·액션", en: "combat fighting stance with fists raised in guard" },
+    { id: "sitting", label: "의자 앉기", group: "앉기·무릎·눕기", en: "seated upright on chair" },
+    { id: "kneel", label: "한쪽 무릎 꿇기", group: "앉기·무릎·눕기", en: "kneeling down on one knee" },
+    { id: "floor-sit", label: "바닥 앉기", group: "앉기·무릎·눕기", en: "sitting relaxed on the ground" },
+    { id: "reclining", label: "기대어 눕기 (휴식)", group: "앉기·무릎·눕기", en: "reclining and lying back comfortably" }
+  ];
+
+  const SCENE_PROPS = [
+    { id: "mannequin", label: "사람 추가", icon: "🧍", shortMini: "P", en: "additional person figure", defaultY: 0 },
+    { id: "car", label: "자동차 모형", icon: "🚗", shortMini: "차", en: "sleek sports sedan car", defaultY: 0 },
+    { id: "plane", label: "비행기 모형", icon: "✈️", shortMini: "비", en: "jet aircraft", defaultY: 1.4 },
+    { id: "boat", label: "배 · 요트", icon: "🛥️", shortMini: "배", en: "luxury yacht boat", defaultY: 0 },
+    { id: "table", label: "카페 탁자", icon: "☕", shortMini: "탁", en: "round cafe table with two chairs", defaultY: 0 },
+    { id: "dining", label: "식탁 세트", icon: "🍽️", shortMini: "식", en: "dining table with chairs", defaultY: 0 }
+  ];
+
+  const SCENE_PRESETS = [
+    { id: "solo", label: "단독(기본)", items: [] },
+    {
+      id: "crowd",
+      label: "여러 명(3인)",
+      items: [
+        { type: "mannequin", x: 1.45, y: 0, z: -0.15, rotDeg: -65, scale: 1.0, pose: "crossed" },
+        { type: "mannequin", x: -1.45, y: 0, z: 0.25, rotDeg: 55, scale: 1.0, pose: "hips" }
+      ]
+    },
+    {
+      id: "dining",
+      label: "식탁 씬",
+      items: [
+        { type: "dining", x: 2.05, y: 0, z: 0.45, rotDeg: 90, scale: 1.0 },
+        { type: "mannequin", x: 1.35, y: 0, z: 0.00, rotDeg: 90, scale: 1.0, pose: "sitting" },
+        { type: "mannequin", x: 2.75, y: 0, z: 0.00, rotDeg: -90, scale: 1.0, pose: "sitting" }
+      ]
+    },
+    {
+      id: "car",
+      label: "자동차 옆",
+      items: [{ type: "car", x: 2.15, y: 0, z: 0.85, rotDeg: -32, scale: 1.0 }]
+    },
+    {
+      id: "runway",
+      label: "비행기 상공",
+      items: [{ type: "plane", x: 2.15, y: 1.85, z: 2.65, rotDeg: -42, scale: 1.0 }]
+    },
+    {
+      id: "yacht",
+      label: "요트·선착장",
+      items: [{ type: "boat", x: 2.35, y: 0, z: 1.55, rotDeg: -48, scale: 1.0 }]
+    }
+  ];
+
+  const LONGTAKE_SHOWCASES = [
+    {
+      id: "blockbuster",
+      label: "🔥 X 쇼케이스 8컷 원테이크 (18.4초)",
+      poseId: "hero-landing",
+      lightId: "neon",
+      lensMm: 24,
+      speed: 1.15,
+      atmospheres: ["embers-sparks", "neon-wet-glow", "battle-smoke"],
+      props: [
+        { type: "car", x: 2.35, y: 0, z: 1.05, rotDeg: -38, scale: 1.0 },
+        { type: "mannequin", x: -1.75, y: 0, z: 0.45, rotDeg: 65, scale: 1.0, pose: "boxing-guard" },
+        { type: "mannequin", x: 1.45, y: 0, z: -1.45, rotDeg: -125, scale: 1.0, pose: "power-stance" },
+        { type: "plane", x: -0.6, y: 3.1, z: 3.8, rotDeg: -32, scale: 1.0 }
+      ],
+      sequence: [
+        { moveId: "sky-to-ground-plunge-oner", yaw: -0.65, pitch: 0.68, zoomScale: 1.75, duration: 2.4, transition: 0.6 },
+        { moveId: "low-orbit", yaw: -0.25, pitch: -0.34, zoomScale: 0.92, duration: 2.2, transition: 0.5 },
+        { moveId: "bullet-time", yaw: 0.35, pitch: 0.04, zoomScale: 0.85, duration: 2.0, transition: 0.4 },
+        { moveId: "dolly-zoom", yaw: 0.05, pitch: -0.04, zoomScale: 0.78, duration: 2.2, transition: 0.6 },
+        { moveId: "nolan-imax-roll", yaw: 0.75, pitch: 0.14, zoomScale: 1.12, duration: 2.4, transition: 0.6 },
+        { moveId: "spiral-rise-orbit", yaw: 1.45, pitch: 0.42, zoomScale: 1.38, duration: 2.2, transition: 0.6 },
+        { moveId: "corkscrew-dive", yaw: 0.28, pitch: 0.22, zoomScale: 0.88, duration: 2.2, transition: 0.6 },
+        { moveId: "michael-bay-hero", yaw: 0.0, pitch: -0.38, zoomScale: 0.96, duration: 2.8, transition: 0.6 }
+      ]
+    },
+    {
+      id: "fpv-action",
+      label: "⚡ FPV 드론·고속 추격 6컷 (14.0초)",
+      poseId: "sprint",
+      lightId: "golden",
+      lensMm: 18,
+      speed: 1.3,
+      atmospheres: ["sunbeams-dust", "strong-wind"],
+      props: [
+        { type: "mannequin", x: -1.55, y: 0, z: -0.85, rotDeg: 22, scale: 1.0, pose: "sprint" },
+        { type: "mannequin", x: 1.75, y: 0, z: -1.1, rotDeg: -18, scale: 1.0, pose: "runway-walk" },
+        { type: "plane", x: 0.9, y: 2.7, z: 3.4, rotDeg: -42, scale: 1.0 }
+      ],
+      sequence: [
+        { moveId: "crest-peek-reveal", yaw: 0.2, pitch: -0.15, zoomScale: 1.4, duration: 2.2, transition: 0.5 },
+        { moveId: "fpv-dive", yaw: -0.45, pitch: 0.48, zoomScale: 1.25, duration: 2.4, transition: 0.5 },
+        { moveId: "low-surface-skim", yaw: 0.35, pitch: -0.28, zoomScale: 0.9, duration: 2.2, transition: 0.4 },
+        { moveId: "whip-pan", yaw: -0.65, pitch: 0.05, zoomScale: 0.88, duration: 1.6, transition: 0.3 },
+        { moveId: "speed-ramp", yaw: 0.12, pitch: -0.1, zoomScale: 0.82, duration: 2.6, transition: 0.5 },
+        { moveId: "gods-eye-ascent", yaw: 0.0, pitch: 0.78, zoomScale: 1.85, duration: 3.0, transition: 0.6 }
+      ]
+    },
+    {
+      id: "luxury-mv",
+      label: "💎 하이엔드 누아르·뮤비 6컷 (15.2초)",
+      poseId: "contrapposto",
+      lightId: "noir",
+      lensMm: 50,
+      speed: 0.95,
+      atmospheres: ["heavy-rain", "neon-wet-glow", "lens-raindrops"],
+      props: [
+        { type: "car", x: -2.4, y: 0, z: 1.5, rotDeg: 36, scale: 1.0 },
+        { type: "table", x: 1.85, y: 0, z: 0.45, rotDeg: -20, scale: 1.0 },
+        { type: "mannequin", x: 1.9, y: 0, z: -0.35, rotDeg: -85, scale: 1.0, pose: "sitting" }
+      ],
+      sequence: [
+        { moveId: "back-to-front-reveal", yaw: 0.0, pitch: 0.04, zoomScale: 0.95, duration: 2.6, transition: 0.6 },
+        { moveId: "full-body-scan-up", yaw: 0.3, pitch: -0.12, zoomScale: 0.78, duration: 2.6, transition: 0.6 },
+        { moveId: "wong-kar-wai-drift", yaw: -0.55, pitch: 0.02, zoomScale: 0.82, duration: 2.4, transition: 0.5 },
+        { moveId: "figure-eight-weave", yaw: 0.4, pitch: 0.16, zoomScale: 1.08, duration: 2.6, transition: 0.6 },
+        { moveId: "dutch-angle", yaw: -0.3, pitch: -0.06, zoomScale: 0.85, duration: 2.2, transition: 0.5 },
+        { moveId: "dronie-pull-rise", yaw: 0.15, pitch: 0.38, zoomScale: 1.8, duration: 2.8, transition: 0.6 }
+      ]
+    }
+  ];
+
   // Vector math helpers
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -780,25 +920,15 @@
     ]
   };
 
-  // Static architectural pillars around the subject so Dolly Zoom, Orbit, Parallax look dramatically 3D!
-  const PILLAR_SPECS = [
-    [-4.8, 2.2, 4.5, 1.1, 4.4, 1.1],
-    [4.8, 2.6, 4.5, 1.1, 5.2, 1.1],
-    [-6.6, 1.7, 0.8, 0.9, 3.4, 0.9],
-    [6.6, 1.9, 0.8, 0.9, 3.8, 0.9],
-    [-3.2, 3.1, 8.2, 1.4, 6.2, 1.4],
-    [3.2, 2.8, 8.2, 1.4, 5.6, 1.4],
-    [0.0, 3.6, 10.5, 1.8, 7.2, 1.5],
-    [-5.0, 1.3, -4.2, 0.8, 2.6, 0.8],
-    [5.0, 1.3, -4.2, 0.8, 2.6, 0.8]
-  ];
-
   function createStudio3D(canvas, miniCanvas, onStateChange) {
     const ctx = canvas.getContext("2d");
     const mctx = miniCanvas ? miniCanvas.getContext("2d") : null;
 
     const state = {
       moveId: "orbit-360",
+      sequence: [],
+      activeSeqIndex: 0,
+      editingSeqIndex: -1,
       lightId: "none",
       subjectId: "human",
       expressionId: "none",
@@ -809,9 +939,17 @@
       poseId: "neutral",
       atmospheres: [],
       customImage: null,
+      sceneProps: [],
+      selectedPropId: null,
+      nextPropUid: 1,
+      interactionMode: "camera",
+      heroX: 0,
+      heroZ: 0,
+      heroRotDeg: 0,
       fxTime: 1.2,
       t: 0,
-      // Manual drag offset
+      exportPhaseNorm: null,
+      // Manual drag offset (used in standalone single-move mode)
       dragYaw: 0,
       dragPitch: 0,
       dragZoomScale: 1.0,
@@ -820,93 +958,142 @@
       lastY: 0
     };
 
-    // Convert current user-dragged 3D camera offset into precise Korean viewpoint + English director prompt
-    function describeCustomAngle() {
-      const hasCustom = Math.abs(state.dragYaw) > 0.06 || Math.abs(state.dragPitch) > 0.06 || Math.abs(state.dragZoomScale - 1) > 0.08;
+    function getActiveAngleObj() {
+      if (state.sequence.length > 0 && state.editingSeqIndex >= 0 && state.sequence[state.editingSeqIndex]) {
+        return state.sequence[state.editingSeqIndex];
+      }
+      return state;
+    }
+
+    function readAngle(obj) {
+      if (!obj) return { yaw: 0, pitch: 0, zoomScale: 1.0 };
+      if ("dragYaw" in obj) return { yaw: obj.dragYaw, pitch: obj.dragPitch, zoomScale: obj.dragZoomScale };
+      return { yaw: obj.yaw || 0, pitch: obj.pitch || 0, zoomScale: obj.zoomScale || 1.0 };
+    }
+
+    function writeAngleDelta(dyaw, dpitch, zoomScaleSet, zoomScaleMul) {
+      const target = getActiveAngleObj();
+      const cur = readAngle(target);
+      const nextYaw = cur.yaw + dyaw;
+      const nextPitch = Math.max(-0.95, Math.min(1.38, cur.pitch + dpitch));
+      let nextZoom = cur.zoomScale;
+      if (typeof zoomScaleSet === "number") nextZoom = zoomScaleSet;
+      else if (typeof zoomScaleMul === "number") nextZoom = cur.zoomScale * zoomScaleMul;
+      nextZoom = Math.max(0.55, Math.min(4.0, nextZoom));
+      if ("dragYaw" in target) {
+        target.dragYaw = nextYaw;
+        target.dragPitch = nextPitch;
+        target.dragZoomScale = nextZoom;
+      } else {
+        target.yaw = nextYaw;
+        target.pitch = nextPitch;
+        target.zoomScale = nextZoom;
+      }
+    }
+
+    // Describe any camera angle offset into Korean badge, short tag, & English director prompt
+    function describeAngleOffset(yaw, pitch, zoomScale) {
+      const hasCustom = Math.abs(yaw) > 0.06 || Math.abs(pitch) > 0.06 || Math.abs(zoomScale - 1) > 0.08;
       if (!hasCustom) return null;
 
-      // Normalize yaw into -180..180 degrees (0 = front, +90 = right side, -90 = left side, +-180 = rear)
-      let yawDeg = ((state.dragYaw * 180) / Math.PI) % 360;
+      let yawDeg = ((yaw * 180) / Math.PI) % 360;
       if (yawDeg > 180) yawDeg -= 360;
       if (yawDeg < -180) yawDeg += 360;
       const absYaw = Math.abs(yawDeg);
+      const pitchDeg = Math.round((pitch * 180) / Math.PI);
 
-      // Pitch in degrees (+ = looking down from above / high angle, - = looking up from below / low angle)
-      const pitchDeg = Math.round((state.dragPitch * 180) / Math.PI);
-
-      // Horizontal azimuth description
       let sideKo = "정면";
+      let sideShort = "정면";
       let sideEn = "directly from the front";
       let sidePrefix = "front";
       if (absYaw <= 18) {
         sideKo = "정면";
+        sideShort = "정면";
         sideEn = "directly from the front";
         sidePrefix = "front";
       } else if (absYaw <= 68) {
         sideKo = yawDeg > 0 ? `우측 ${Math.round(absYaw)}° 대각선` : `좌측 ${Math.round(absYaw)}° 대각선`;
+        sideShort = yawDeg > 0 ? `우${Math.round(absYaw)}°` : `좌${Math.round(absYaw)}°`;
         sideEn = yawDeg > 0 ? "from the front-right three-quarter side" : "from the front-left three-quarter side";
         sidePrefix = yawDeg > 0 ? "front-right three-quarter" : "front-left three-quarter";
       } else if (absYaw <= 115) {
         sideKo = yawDeg > 0 ? "우측 정측면" : "좌측 정측면";
+        sideShort = yawDeg > 0 ? "우측면" : "좌측면";
         sideEn = yawDeg > 0 ? "from the right side profile" : "from the left side profile";
         sidePrefix = yawDeg > 0 ? "right-profile" : "left-profile";
       } else if (absYaw <= 158) {
         sideKo = yawDeg > 0 ? "우측 등 뒤 대각선" : "좌측 등 뒤 대각선";
+        sideShort = yawDeg > 0 ? "우후면" : "좌후면";
         sideEn = yawDeg > 0 ? "from the rear-right over-the-shoulder side" : "from the rear-left over-the-shoulder side";
         sidePrefix = yawDeg > 0 ? "rear-right" : "rear-left";
       } else {
         sideKo = "정후면(등 뒤)";
+        sideShort = "등뒤";
         sideEn = "directly from behind the subject";
         sidePrefix = "rear-view";
       }
 
-      // Vertical elevation description
       let elevKo = "눈높이";
+      let elevShort = "";
       let elevEn = "at eye level";
       let elevPrefix = "eye-level";
       if (pitchDeg >= 65) {
         elevKo = `머리 위 ${pitchDeg}° 수직 탑다운`;
+        elevShort = "탑다운";
         elevEn = `from a steep ${pitchDeg}-degree overhead bird's-eye top-down angle looking down`;
         elevPrefix = "overhead top-down";
       } else if (pitchDeg >= 16) {
         elevKo = `위쪽 ${pitchDeg}° 하이앵글(부감)`;
+        elevShort = "하이";
         elevEn = `from an elevated ${pitchDeg}-degree high-angle position looking diagonally down`;
         elevPrefix = "high-angle";
       } else if (pitchDeg <= -32) {
         elevKo = `바닥 아래 ${Math.abs(pitchDeg)}° 극로우(앙각)`;
+        elevShort = "극로우";
         elevEn = `from a dramatic ${Math.abs(pitchDeg)}-degree worm's-eye low angle looking sharply upward`;
         elevPrefix = "extreme low-angle";
       } else if (pitchDeg <= -12) {
         elevKo = `아래쪽 ${Math.abs(pitchDeg)}° 로우앵글`;
+        elevShort = "로우";
         elevEn = `from a ${Math.abs(pitchDeg)}-degree low-angle position looking upward`;
         elevPrefix = "low-angle";
       }
 
-      // Distance / framing scale
       let distKo = "";
+      let distShort = "";
       let distEn = "";
-      if (state.dragZoomScale < 0.78) {
+      if (zoomScale < 0.78) {
         distKo = " · 근접 클로즈업 거리";
+        distShort = "근접";
         distEn = " Starting from a tight close-up distance.";
-      } else if (state.dragZoomScale > 1.25) {
+      } else if (zoomScale > 1.25) {
         distKo = " · 원거리 와이드 거리";
+        distShort = "와이드";
         distEn = " Starting from a wide establishing distance.";
       }
+
+      const shortTag = [sideShort !== "정면" ? sideShort : "", elevShort, distShort].filter(Boolean).join("·") || "정면";
 
       const i18nCa = window.CINEPROMPT_I18N?.UI?.[state.lang]?.customAngle;
       let localizedBadge = `사용자 지정 구도 · ${elevKo} · ${sideKo}${distKo}`;
       if (i18nCa && state.lang !== "ko") {
         const eIdx = pitchDeg >= 65 ? 0 : pitchDeg >= 16 ? 1 : pitchDeg <= -32 ? 3 : pitchDeg <= -12 ? 4 : 2;
         const aIdx = absYaw <= 18 ? 0 : absYaw <= 68 ? (yawDeg > 0 ? 1 : 3) : absYaw <= 115 ? (yawDeg > 0 ? 2 : 4) : 5;
-        const dIdx = state.dragZoomScale < 0.68 ? 0 : state.dragZoomScale < 0.78 ? 1 : state.dragZoomScale > 1.25 ? 2 : 3;
+        const dIdx = zoomScale < 0.68 ? 0 : zoomScale < 0.78 ? 1 : zoomScale > 1.25 ? 2 : 3;
         localizedBadge = i18nCa.badge(i18nCa.elev[eIdx], i18nCa.az[aIdx], i18nCa.dist[dIdx]);
       }
 
       return {
         ko: localizedBadge,
+        shortTag,
         prefixEn: `${elevPrefix} ${sidePrefix}`.trim(),
         angleSentence: `Camera Angle: positioned ${elevEn} ${sideEn} relative to the subject.${distEn}`
       };
+    }
+
+    function describeCustomAngle() {
+      const a = readAngle(getActiveAngleObj());
+      return describeAngleOffset(a.yaw, a.pitch, a.zoomScale);
     }
 
     // Offscreen pre-rendered glow sprites (eliminates per-frame createRadialGradient overhead on mobile)
@@ -945,10 +1132,8 @@
       return (2 * Math.atan(24 / (2 * mm)) * 180) / Math.PI;
     }
 
-    // Compute exact 3D camera pose (pos, target, roll, fovDeg, blur) for current move at phase p (0..1)
-    function computeCameraPose(timeSec) {
-      const cycle = 4.6;
-      const p = (timeSec % cycle) / cycle; // 0..1 loop
+    // Compute exact 3D camera pose (pos, target, roll, fovDeg, blur) for a single move at phase p (0..1)
+    function computeSingleMovePose(moveId, p, timeSec) {
       const wave = 0.5 - 0.5 * Math.cos(p * Math.PI * 2); // smooth 0 -> 1 -> 0
       const baseFov = lensToFovDeg(state.baseLensMm);
 
@@ -958,7 +1143,7 @@
       let fov = baseFov;
       let motionBlur = 0;
 
-      switch (state.moveId) {
+      switch (moveId) {
         case "dolly-push-in":
           pos = [0, 1.68, -6.2 + wave * 3.8];
           target = [0, 1.62, 0];
@@ -1597,21 +1782,136 @@
           break;
       }
 
-      // Apply user manual drag offset & wheel distance around target
-      if (state.dragYaw !== 0 || state.dragPitch !== 0 || state.dragZoomScale !== 1.0) {
-        const rel = sub(pos, target);
-        const rXZ = Math.hypot(rel[0], rel[2]);
-        const curYaw = Math.atan2(rel[0], -rel[2]) + state.dragYaw;
-        const rAll = (Math.hypot(rXZ, rel[1]) || 1) * state.dragZoomScale;
-        const curPitch = Math.max(-1.42, Math.min(1.48, Math.asin(rel[1] / (Math.hypot(rXZ, rel[1]) || 1)) + state.dragPitch));
-        pos = [
+      return { pos, target, roll, fov, motionBlur };
+    }
+
+    function lerpVec3(a, b, t) {
+      return [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+      ];
+    }
+
+    function blendCameraPose(a, b, alpha) {
+      const k = 0.5 - 0.5 * Math.cos(Math.max(0, Math.min(1, alpha)) * Math.PI);
+      return {
+        pos: lerpVec3(a.pos, b.pos, k),
+        target: lerpVec3(a.target, b.target, k),
+        roll: a.roll + (b.roll - a.roll) * k,
+        fov: a.fov + (b.fov - a.fov) * k,
+        motionBlur: a.motionBlur + (b.motionBlur - a.motionBlur) * k,
+      };
+    }
+
+    function applyAngleOffset(pose, yaw, pitch, zoomScale) {
+      const y = Number(yaw) || 0;
+      const p = Number(pitch) || 0;
+      const z = Number(zoomScale) || 1.0;
+      if (Math.abs(y) < 0.001 && Math.abs(p) < 0.001 && Math.abs(z - 1.0) < 0.001) {
+        return pose;
+      }
+      const { pos, target, roll, fov, motionBlur } = pose;
+      const rel = sub(pos, target);
+      const rXZ = Math.hypot(rel[0], rel[2]);
+      const baseR = Math.hypot(rXZ, rel[1]) || 1;
+      const curYaw = Math.atan2(rel[0], -rel[2]) + y;
+      const rAll = baseR * z;
+      const curPitch = Math.max(-1.42, Math.min(1.48, Math.asin(rel[1] / baseR) + p));
+      return {
+        pos: [
           target[0] + Math.sin(curYaw) * Math.cos(curPitch) * rAll,
           target[1] + Math.sin(curPitch) * rAll,
-          target[2] - Math.cos(curYaw) * Math.cos(curPitch) * rAll
-        ];
+          target[2] - Math.cos(curYaw) * Math.cos(curPitch) * rAll,
+        ],
+        target,
+        roll,
+        fov,
+        motionBlur,
+      };
+    }
+
+    function getSequenceTiming(seq) {
+      let cursor = 0;
+      const segments = (Array.isArray(seq) ? seq : []).map((step) => {
+        const dur = Math.max(0.8, Math.min(10.0, Math.round((Number(step.duration) || 3.0) * 10) / 10));
+        const maxTrans = Math.min(2.0, Math.round(dur * 0.45 * 10) / 10);
+        const rawTrans = step.transition === undefined ? 0.6 : Number(step.transition);
+        const trans = Math.max(0.0, Math.min(maxTrans, Math.round((Number.isFinite(rawTrans) ? rawTrans : 0.6) * 10) / 10));
+        const seg = { step, duration: dur, transition: trans, start: cursor, end: cursor + dur };
+        cursor = Math.round((cursor + dur) * 100) / 100;
+        return seg;
+      });
+      return { segments, totalDuration: cursor || 3.0 };
+    }
+
+    function computeCameraPose(timeSec) {
+      const seq = Array.isArray(state.sequence) ? state.sequence : [];
+      const focusIdx = (state.exportPhaseNorm === null && state.editingSeqIndex >= 0 && state.editingSeqIndex < seq.length)
+        ? state.editingSeqIndex
+        : -1;
+
+      if (seq.length > 0) {
+        const { segments, totalDuration } = getSequenceTiming(seq);
+        state.seqTotalDuration = totalDuration;
+
+        if (focusIdx >= 0) {
+          const seg = segments[focusIdx];
+          const dur = seg.duration;
+          const p = (timeSec % dur) / dur;
+          state.activeSeqIndex = focusIdx;
+          state.seqCurrentTime = seg.start + p * dur;
+          const basePose = computeSingleMovePose(seg.step.moveId, p, p * dur);
+          return applyAngleOffset(basePose, seg.step.yaw, seg.step.pitch, seg.step.zoomScale);
+        }
+
+        if (seq.length >= 2) {
+          const curTime = state.exportPhaseNorm !== null
+            ? Math.max(0, Math.min(0.99999, state.exportPhaseNorm)) * totalDuration
+            : ((timeSec % totalDuration + totalDuration) % totalDuration);
+          state.seqCurrentTime = curTime;
+          let idx = segments.findIndex((s) => curTime >= s.start && curTime < s.end);
+          if (idx < 0) idx = segments.length - 1;
+          state.activeSeqIndex = idx;
+
+          const seg = segments[idx];
+          const localElapsed = Math.max(0, curTime - seg.start);
+          const localP = Math.max(0, Math.min(1, localElapsed / seg.duration));
+          const curPose = applyAngleOffset(
+            computeSingleMovePose(seg.step.moveId, localP, localElapsed),
+            seg.step.yaw,
+            seg.step.pitch,
+            seg.step.zoomScale
+          );
+
+          const blendWindow = seg.transition;
+          const hasNext = (state.exportPhaseNorm === null || idx < seq.length - 1) && blendWindow >= 0.05;
+          if (hasNext && localElapsed > seg.duration - blendWindow) {
+            const nextIdx = (idx + 1) % seq.length;
+            const nextStep = segments[nextIdx].step;
+            const alpha = Math.max(0, Math.min(1, (localElapsed - (seg.duration - blendWindow)) / blendWindow));
+            const nextPose = applyAngleOffset(
+              computeSingleMovePose(nextStep.moveId, 0, 0),
+              nextStep.yaw,
+              nextStep.pitch,
+              nextStep.zoomScale
+            );
+            return blendCameraPose(curPose, nextPose, alpha);
+          }
+          return curPose;
+        }
+      } else {
+        state.seqTotalDuration = 0;
+        state.seqCurrentTime = 0;
       }
 
-      return { pos, target, roll, fov, motionBlur };
+      const cycle = 4.6;
+      const p = state.exportPhaseNorm !== null
+        ? Math.max(0, Math.min(1, state.exportPhaseNorm))
+        : ((timeSec % cycle) / cycle);
+      state.activeSeqIndex = 0;
+      const basePose = computeSingleMovePose(state.moveId, p, p * cycle);
+      return applyAngleOffset(basePose, state.dragYaw, state.dragPitch, state.dragZoomScale);
     }
 
     function projectPoint(pt, camPos, right, up, forward, w, h, focal) {
@@ -1634,6 +1934,8 @@
         glEngine.setSubject(state.subjectId);
         glEngine.setPose(state.poseId);
         if (state.customImage) glEngine.setCustomImage(state.customImage);
+        if (glEngine.setHeroTransform) glEngine.setHeroTransform({ x: state.heroX, z: state.heroZ, rotDeg: state.heroRotDeg });
+        if (glEngine.setProps) glEngine.setProps(state.sceneProps, state.selectedPropId);
       }
     }
     tryAttachGL();
@@ -1701,11 +2003,6 @@
         ctx.stroke();
 
         const allQuads = [];
-        for (const ps of PILLAR_SPECS) {
-          for (const q of makeBox(ps[0], ps[1], ps[2], ps[3], ps[4], ps[5], light.pillarCol, false)) {
-            allQuads.push({ ...q, edge: light.pillarEdge });
-          }
-        }
         for (const q of getSubjectQuads()) {
           allQuads.push({ ...q, edge: "rgba(255,255,255,0.06)" });
         }
@@ -2335,6 +2632,18 @@
       const cx = Math.max(15, Math.min(half - 15, tcx + pose.pos[0] * scale));
       const cz = Math.max(28, Math.min(mh - 15, tcy - pose.pos[2] * scale));
       drawSubjectMarker(c, tcx, tcy);
+      if (state.sceneProps.length) {
+        for (const p of state.sceneProps) {
+          const px = Math.max(8, Math.min(half - 8, tcx + (Number(p.x) || 0) * scale));
+          const pz = Math.max(22, Math.min(mh - 8, tcy - (Number(p.z) || 0) * scale));
+          c.save();
+          c.fillStyle = p.uid === state.selectedPropId ? "#e2f855" : "#38bdf8";
+          c.beginPath();
+          c.arc(px, pz, 4, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+      }
       drawCamMarker(c, cx, cz, tcx, tcy);
 
       // Right half: SIDE VIEW (dist, Y height)
@@ -2356,12 +2665,75 @@
       const csx = Math.max(half + 15, Math.min(mw - 15, scx - horizDist * 6.4));
       const csy = Math.max(28, Math.min(floorY - 6, floorY - pose.pos[1] * 8.6));
       drawSubjectMarker(c, scx, sy);
+      if (state.sceneProps.length) {
+        for (const p of state.sceneProps) {
+          const pDist = Math.hypot(Number(p.x) || 0, Number(p.z) || 0);
+          const psx = Math.max(half + 8, Math.min(mw - 8, scx - pDist * 4.8));
+          const psy = Math.max(22, Math.min(floorY - 4, floorY - (0.6 + (Number(p.y) || 0)) * 8.6));
+          c.save();
+          c.fillStyle = p.uid === state.selectedPropId ? "#e2f855" : "#38bdf8";
+          c.beginPath();
+          c.arc(psx, psy, 3.8, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+      }
       drawCamMarker(c, csx, csy, scx, sy);
     }
 
-    // Drag-to-orbit + 2-finger pinch-to-zoom + wheel distance staging (mobile & desktop safe)
+    // Drag-to-orbit + direct viewport Move/Rotate raycasting + 2-finger pinch-to-zoom + wheel
     const activePointers = new Map();
     let lastPinchDist = 0;
+    let stageDrag = null;
+    let pointerDownPos = null;
+    let pointerMovedPx = 0;
+
+    function getCanvasNdc(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const ndcX = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      const ndcY = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+      return { ndcX, ndcY };
+    }
+
+    function wrapDeg180(deg) {
+      let d = Math.round(deg) % 360;
+      if (d > 180) d -= 360;
+      if (d < -180) d += 360;
+      return d;
+    }
+
+    function applyHeroPatch(patch = {}) {
+      if (typeof patch.x === "number" && Number.isFinite(patch.x)) state.heroX = Math.max(-6, Math.min(6, Math.round(patch.x * 10) / 10));
+      if (typeof patch.z === "number" && Number.isFinite(patch.z)) state.heroZ = Math.max(-6, Math.min(6, Math.round(patch.z * 10) / 10));
+      if (typeof patch.rotDeg === "number" && Number.isFinite(patch.rotDeg)) state.heroRotDeg = wrapDeg180(patch.rotDeg);
+      glEngine?.setHeroTransform?.({ x: state.heroX, z: state.heroZ, rotDeg: state.heroRotDeg });
+    }
+
+    function applyPropPatch(uid, patch = {}) {
+      if (uid === "__hero__") {
+        applyHeroPatch(patch);
+        onStateChange?.();
+        return;
+      }
+      const idx = state.sceneProps.findIndex((p) => p.uid === uid);
+      if (idx < 0) return;
+      const cur = state.sceneProps[idx];
+      const next = { ...cur };
+      if (typeof patch.x === "number" && Number.isFinite(patch.x)) next.x = Math.max(-6, Math.min(6, Math.round(patch.x * 10) / 10));
+      if (typeof patch.y === "number" && Number.isFinite(patch.y)) next.y = Math.max(0, Math.min(5, Math.round(patch.y * 10) / 10));
+      if (typeof patch.z === "number" && Number.isFinite(patch.z)) next.z = Math.max(-6, Math.min(6, Math.round(patch.z * 10) / 10));
+      if (typeof patch.rotDeg === "number" && Number.isFinite(patch.rotDeg)) next.rotDeg = wrapDeg180(patch.rotDeg);
+      if (typeof patch.scale === "number" && Number.isFinite(patch.scale)) next.scale = Math.max(0.4, Math.min(2.0, Math.round(patch.scale * 20) / 20));
+      if (typeof patch.pose === "string") next.pose = patch.pose;
+      state.sceneProps = state.sceneProps.map((p, i) => (i === idx ? next : p));
+      glEngine?.setProps?.(state.sceneProps, state.selectedPropId);
+      onStateChange?.();
+    }
+
+    function getStageItemState(uid) {
+      if (uid === "__hero__") return { uid: "__hero__", x: state.heroX, y: 0, z: state.heroZ, rotDeg: state.heroRotDeg };
+      return state.sceneProps.find((p) => p.uid === uid) || null;
+    }
 
     function getPinchDist() {
       const pts = Array.from(activePointers.values());
@@ -2371,12 +2743,72 @@
 
     canvas.addEventListener("pointerdown", (e) => {
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      canvas.setPointerCapture(e.pointerId);
+      try { canvas.setPointerCapture(e.pointerId); } catch {}
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      pointerMovedPx = 0;
+
       if (activePointers.size === 1) {
+        const { ndcX, ndcY } = getCanvasNdc(e.clientX, e.clientY);
+        const effMode = e.shiftKey ? "move" : state.interactionMode;
+
+        if (effMode === "move" && glEngine?.pickStageObject) {
+          const hit = glEngine.pickStageObject(ndcX, ndcY);
+          const uid = hit?.uid || state.selectedPropId || "__hero__";
+          const item = getStageItemState(uid);
+          if (item) {
+            state.selectedPropId = uid;
+            glEngine.setProps?.(state.sceneProps, state.selectedPropId);
+            const curPose = computeCameraPose(state.t);
+            const fwd = norm(sub(curPose.target, curPose.pos));
+            const fwdLenXZ = Math.hypot(fwd[0], fwd[2]) || 1;
+            const fwdXZ = [fwd[0] / fwdLenXZ, fwd[2] / fwdLenXZ];
+            const rightXZ = [fwdXZ[1], -fwdXZ[0]];
+            const dist = Math.max(2.5, Math.min(12.0, Math.hypot(curPose.pos[0] - (Number(item.x) || 0), curPose.pos[2] - (Number(item.z) || 0))));
+            const rectH = Math.max(200, canvas.getBoundingClientRect().height);
+            const fovRad = ((Number(curPose.fov) || 42) * Math.PI) / 180;
+            const metersPerPx = (2 * dist * Math.tan(fovRad / 2)) / rectH;
+            const depthGain = Math.min(1.8, 1.0 / Math.max(0.55, Math.abs(fwd[1]) + 0.55));
+            stageDrag = {
+              uid,
+              mode: "move",
+              rightXZ,
+              fwdXZ,
+              metersPerPx,
+              depthGain,
+              startX: Number(item.x) || 0,
+              startZ: Number(item.z) || 0,
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+            };
+            onStateChange?.();
+            return;
+          }
+        }
+
+        if (effMode === "rotate" && glEngine?.pickStageObject) {
+          const hit = glEngine.pickStageObject(ndcX, ndcY);
+          const uid = hit?.uid || state.selectedPropId || "__hero__";
+          const item = getStageItemState(uid);
+          if (item) {
+            state.selectedPropId = uid;
+            glEngine.setProps?.(state.sceneProps, state.selectedPropId);
+            stageDrag = {
+              uid,
+              mode: "rotate",
+              startRotDeg: Number(item.rotDeg) || 0,
+              startClientX: e.clientX,
+            };
+            onStateChange?.();
+            return;
+          }
+        }
+
+        stageDrag = null;
         state.dragging = true;
         state.lastX = e.clientX;
         state.lastY = e.clientY;
       } else if (activePointers.size === 2) {
+        stageDrag = null;
         state.dragging = false;
         lastPinchDist = getPinchDist();
       }
@@ -2384,26 +2816,69 @@
     canvas.addEventListener("pointermove", (e) => {
       if (!activePointers.has(e.pointerId)) return;
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointerDownPos) {
+        pointerMovedPx = Math.max(pointerMovedPx, Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y));
+      }
       if (activePointers.size === 2) {
         const d = getPinchDist();
         if (lastPinchDist > 10 && d > 10) {
-          const ratio = lastPinchDist / d; // pinch out (bigger d) => smaller dragZoomScale (closer)
-          state.dragZoomScale = Math.max(0.55, Math.min(1.75, state.dragZoomScale * ratio));
+          const ratio = lastPinchDist / d; // pinch out (bigger d) => smaller zoomScale (closer)
+          if (state.sequence.length >= 2 && state.editingSeqIndex < 0) {
+            state.editingSeqIndex = Math.max(0, Math.min(state.sequence.length - 1, state.activeSeqIndex));
+          }
+          writeAngleDelta(0, 0, null, ratio);
           onStateChange?.();
         }
         lastPinchDist = d;
         return;
       }
+
+      if (stageDrag) {
+        if (stageDrag.mode === "move") {
+          const dx = e.clientX - stageDrag.startClientX;
+          const dy = e.clientY - stageDrag.startClientY;
+          const stepRight = dx * stageDrag.metersPerPx;
+          const stepFwd = -dy * stageDrag.metersPerPx * stageDrag.depthGain;
+          applyPropPatch(stageDrag.uid, {
+            x: stageDrag.startX + stageDrag.rightXZ[0] * stepRight + stageDrag.fwdXZ[0] * stepFwd,
+            z: stageDrag.startZ + stageDrag.rightXZ[1] * stepRight + stageDrag.fwdXZ[1] * stepFwd,
+          });
+        } else if (stageDrag.mode === "rotate") {
+          const deltaX = e.clientX - stageDrag.startClientX;
+          applyPropPatch(stageDrag.uid, { rotDeg: stageDrag.startRotDeg + deltaX * 1.15 });
+        }
+        return;
+      }
+
       if (!state.dragging) return;
-      state.dragYaw += (e.clientX - state.lastX) * 0.008;
-      state.dragPitch = Math.max(-0.95, Math.min(1.38, state.dragPitch + (e.clientY - state.lastY) * 0.006));
+      if (state.sequence.length >= 2 && state.editingSeqIndex < 0) {
+        state.editingSeqIndex = Math.max(0, Math.min(state.sequence.length - 1, state.activeSeqIndex));
+      }
+      writeAngleDelta((e.clientX - state.lastX) * 0.008, (e.clientY - state.lastY) * 0.006);
       state.lastX = e.clientX;
       state.lastY = e.clientY;
       onStateChange?.();
     });
     const endPointer = (e) => {
+      const wasQuickClick = pointerDownPos && pointerMovedPx <= 5 && activePointers.size === 1 && !stageDrag;
       activePointers.delete(e.pointerId);
       if (activePointers.size < 2) lastPinchDist = 0;
+
+      if (stageDrag) {
+        stageDrag = null;
+        onStateChange?.();
+        return;
+      }
+
+      if (wasQuickClick && glEngine?.pickStageObject) {
+        const { ndcX, ndcY } = getCanvasNdc(e.clientX, e.clientY);
+        const hit = glEngine.pickStageObject(ndcX, ndcY);
+        if (hit?.uid) {
+          state.selectedPropId = hit.uid;
+          glEngine.setProps?.(state.sceneProps, state.selectedPropId);
+        }
+      }
+
       if (activePointers.size === 1) {
         const rem = Array.from(activePointers.values())[0];
         state.dragging = true;
@@ -2418,7 +2893,11 @@
     canvas.addEventListener("pointercancel", endPointer);
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
-      state.dragZoomScale = Math.max(0.55, Math.min(1.75, state.dragZoomScale + e.deltaY * 0.0008));
+      if (state.sequence.length >= 2 && state.editingSeqIndex < 0) {
+        state.editingSeqIndex = Math.max(0, Math.min(state.sequence.length - 1, state.activeSeqIndex));
+      }
+      const cur = readAngle(getActiveAngleObj());
+      writeAngleDelta(0, 0, cur.zoomScale * Math.exp(e.deltaY * 0.0012));
       onStateChange?.();
     }, { passive: false });
 
@@ -2431,18 +2910,55 @@
         rafId = requestAnimationFrame(tick);
         return;
       }
-      if (state.playing) {
+      if (state.playing && !stageDrag) {
+        const prevIdx = state.activeSeqIndex;
         state.t += dt * state.speed;
+        const activeStep = state.sequence.length > 0 ? state.sequence[state.activeSeqIndex] : null;
+        const activeId = (state.sequence.length >= 2 || (state.editingSeqIndex >= 0 && activeStep))
+          ? (activeStep?.moveId || state.moveId)
+          : state.moveId;
         // Bullet-Time slows weather particles to 0.025x Matrix ultra-slow motion (instead of dead 0x freeze)
-        state.fxTime += state.moveId === "bullet-time" ? dt * 0.025 : dt;
+        state.fxTime += activeId === "bullet-time" ? dt * 0.025 : dt;
+        drawFrame();
+        if (state.sequence.length > 0) {
+          window.dispatchEvent(new CustomEvent("cineprompt-playhead", {
+            detail: {
+              time: state.seqCurrentTime || 0,
+              total: state.seqTotalDuration || 3.0,
+              idx: state.activeSeqIndex,
+              editing: state.editingSeqIndex,
+            },
+          }));
+        }
+        if (state.sequence.length >= 2 && state.editingSeqIndex < 0 && state.activeSeqIndex !== prevIdx) {
+          window.dispatchEvent(new CustomEvent("cineprompt-seq-step", { detail: { index: state.activeSeqIndex } }));
+        }
+      } else {
+        drawFrame();
       }
-      drawFrame();
       rafId = requestAnimationFrame(tick);
     }
     rafId = requestAnimationFrame(tick);
 
     return {
-      getState: () => ({ ...state }),
+      getState: () => {
+        const ang = readAngle(
+          state.sequence.length > 0 && state.editingSeqIndex >= 0 && state.sequence[state.editingSeqIndex]
+            ? state.sequence[state.editingSeqIndex]
+            : (state.sequence.length >= 2 && state.sequence[state.activeSeqIndex] ? state.sequence[state.activeSeqIndex] : state)
+        );
+        const timing = state.sequence.length > 0 ? getSequenceTiming(state.sequence) : { segments: [], totalDuration: 0 };
+        return {
+          ...state,
+          dragYaw: ang.yaw,
+          dragPitch: ang.pitch,
+          dragZoomScale: ang.zoomScale,
+          seqTotalDuration: timing.totalDuration,
+          seqCurrentTime: state.seqCurrentTime || 0,
+          sequence: state.sequence.map((s) => ({ duration: 3.0, transition: 0.6, ...s })),
+          sceneProps: state.sceneProps.map((p) => ({ ...p })),
+        };
+      },
       setMove(id) {
         if (!MOVES.some((m) => m.id === id)) return;
         state.moveId = id;
@@ -2450,6 +2966,143 @@
         // Keep user's custom dragged camera angle so they can test different moves from their chosen framing!
         onStateChange?.();
       },
+      addToSequence(id) {
+        if (!MOVES.some((m) => m.id === id)) return state.sequence;
+        if (state.sequence.length === 0) {
+          if (state.moveId && state.moveId !== id) {
+            state.sequence = [
+              { moveId: state.moveId, yaw: state.dragYaw, pitch: state.dragPitch, zoomScale: state.dragZoomScale, duration: 3.0, transition: 0.6 },
+              { moveId: id, yaw: 0, pitch: 0, zoomScale: 1.0, duration: 3.0, transition: 0.6 },
+            ];
+            state.editingSeqIndex = -1;
+          } else {
+            state.sequence = [{ moveId: id, yaw: state.dragYaw, pitch: state.dragPitch, zoomScale: state.dragZoomScale, duration: 3.0, transition: 0.6 }];
+            state.editingSeqIndex = 0;
+          }
+        } else if (state.sequence.length < 8) {
+          state.sequence = [...state.sequence, { moveId: id, yaw: 0, pitch: 0, zoomScale: 1.0, duration: 3.0, transition: 0.6 }];
+          state.editingSeqIndex = -1;
+        }
+        state.moveId = id;
+        state.t = 0;
+        state.activeSeqIndex = Math.max(0, state.editingSeqIndex);
+        onStateChange?.();
+        return state.sequence.map((s) => ({ ...s }));
+      },
+      MAX_SEQUENCE: 8,
+      removeFromSequence(idx) {
+        if (idx < 0 || idx >= state.sequence.length) return state.sequence;
+        state.sequence = state.sequence.filter((_, i) => i !== idx);
+        if (state.sequence.length === 0) {
+          state.editingSeqIndex = -1;
+        } else if (state.editingSeqIndex === idx) {
+          state.editingSeqIndex = state.sequence.length >= 2 ? -1 : 0;
+        } else if (state.editingSeqIndex > idx) {
+          state.editingSeqIndex -= 1;
+        }
+        state.t = 0;
+        state.activeSeqIndex = Math.max(0, state.editingSeqIndex);
+        onStateChange?.();
+        return state.sequence.map((s) => ({ ...s }));
+      },
+      clearSequence() {
+        state.sequence = [];
+        state.editingSeqIndex = -1;
+        state.t = 0;
+        state.activeSeqIndex = 0;
+        onStateChange?.();
+      },
+      applyShowcaseLongtake(showcaseId) {
+        const sc = LONGTAKE_SHOWCASES.find((s) => s.id === showcaseId);
+        if (!sc) return null;
+        state.subjectId = "human";
+        if (glEngine) glEngine.setSubject("human");
+        state.heroX = 0;
+        state.heroZ = 0;
+        state.heroRotDeg = 0;
+        glEngine?.setHeroTransform?.({ x: 0, z: 0, rotDeg: 0 });
+        state.poseId = sc.poseId || "neutral";
+        if (glEngine) glEngine.setPose(state.poseId);
+        state.lightId = sc.lightId || "none";
+        state.baseLensMm = sc.lensMm || 35;
+        state.speed = sc.speed || 1.0;
+        state.atmospheres = [...(sc.atmospheres || [])];
+        const nextProps = (sc.props || []).map((p) => ({ ...p, uid: `prop-${state.nextPropUid++}` }));
+        state.sceneProps = nextProps;
+        state.selectedPropId = null;
+        glEngine?.setProps?.(state.sceneProps, null);
+        state.sequence = sc.sequence.map((s) => ({ ...s }));
+        state.editingSeqIndex = -1;
+        state.activeSeqIndex = 0;
+        state.moveId = state.sequence[0]?.moveId || state.moveId;
+        state.t = 0;
+        state.seqCurrentTime = 0;
+        state.playing = true;
+        onStateChange?.();
+        return { ...sc };
+      },
+      focusSequenceStep(idx) {
+        const i = Number(idx);
+        if (!Number.isFinite(i) || i < 0 || i >= state.sequence.length) {
+          state.editingSeqIndex = -1;
+          state.activeSeqIndex = 0;
+        } else {
+          state.editingSeqIndex = i;
+          state.activeSeqIndex = i;
+          state.moveId = state.sequence[i].moveId;
+        }
+        state.t = 0;
+        onStateChange?.();
+      },
+      setSequenceStepAngle(idx, opts = {}) {
+        const targetIdx = (typeof idx === "number" && idx >= 0 && idx < state.sequence.length)
+          ? idx
+          : state.editingSeqIndex;
+        const step = state.sequence[targetIdx];
+        if (!step) return;
+        if (typeof opts.yaw === "number") step.yaw = opts.yaw;
+        if (typeof opts.pitch === "number") step.pitch = Math.max(-0.95, Math.min(1.38, opts.pitch));
+        if (typeof opts.zoomScale === "number") step.zoomScale = Math.max(0.55, Math.min(4.0, opts.zoomScale));
+        state.editingSeqIndex = targetIdx;
+        state.activeSeqIndex = targetIdx;
+        state.moveId = step.moveId;
+        onStateChange?.();
+      },
+      setSequenceStepTiming(idx, opts = {}) {
+        const targetIdx = (typeof idx === "number" && idx >= 0 && idx < state.sequence.length)
+          ? idx
+          : (state.editingSeqIndex >= 0 ? state.editingSeqIndex : 0);
+        const step = state.sequence[targetIdx];
+        if (!step) return;
+        if (typeof opts.duration === "number" && Number.isFinite(opts.duration)) {
+          step.duration = Math.max(0.8, Math.min(10.0, Math.round(opts.duration * 10) / 10));
+        }
+        const dur = Math.max(0.8, Number(step.duration) || 3.0);
+        const maxTrans = Math.min(2.0, Math.round(dur * 0.45 * 10) / 10);
+        if (typeof opts.transition === "number" && Number.isFinite(opts.transition)) {
+          step.transition = Math.max(0.0, Math.min(maxTrans, Math.round(opts.transition * 10) / 10));
+        } else {
+          step.transition = Math.max(0.0, Math.min(maxTrans, Number(step.transition ?? 0.6)));
+        }
+        onStateChange?.();
+      },
+      seekSequenceTime(sec) {
+        if (!state.sequence.length) return;
+        const { segments, totalDuration } = getSequenceTiming(state.sequence);
+        const clamped = Math.max(0, Math.min(Math.max(0, totalDuration - 0.001), Number(sec) || 0));
+        let idx = segments.findIndex((s) => clamped >= s.start && clamped < s.end);
+        if (idx < 0) idx = segments.length - 1;
+        state.editingSeqIndex = -1;
+        state.activeSeqIndex = idx;
+        state.t = clamped;
+        state.seqCurrentTime = clamped;
+        drawFrame();
+        window.dispatchEvent(new CustomEvent("cineprompt-playhead", {
+          detail: { time: clamped, total: totalDuration, idx, editing: -1 },
+        }));
+        onStateChange?.();
+      },
+      describeAngleOffset,
       setLight(id) {
         state.lightId = id;
         onStateChange?.();
@@ -2477,7 +3130,10 @@
         onStateChange?.();
       },
       setZoomScale(scale) {
-        state.dragZoomScale = Math.max(0.55, Math.min(1.75, Number(scale) || 1));
+        if (state.sequence.length >= 2 && state.editingSeqIndex < 0) {
+          state.editingSeqIndex = Math.max(0, Math.min(state.sequence.length - 1, state.activeSeqIndex));
+        }
+        writeAngleDelta(0, 0, Math.max(0.55, Math.min(4.0, Number(scale) || 1)));
         onStateChange?.();
       },
       setLang(lang) {
@@ -2497,15 +3153,116 @@
         }
         onStateChange?.();
       },
+      addSceneProp(type) {
+        const spec = SCENE_PROPS.find((p) => p.id === type);
+        if (!spec || state.sceneProps.length >= 10) return null;
+        const idx = state.sceneProps.length;
+        const defaultSlots = [
+          [1.6, 0.3, -25],
+          [-1.6, 0.3, 28],
+          [2.5, 1.8, -45],
+          [-2.4, 1.9, 42],
+          [0.2, 2.5, 12],
+          [3.1, -0.4, -60],
+          [-3.0, -0.4, 58],
+          [1.2, 3.2, -20],
+          [-1.2, 3.2, 20],
+          [3.6, 1.2, -75]
+        ];
+        const slot = defaultSlots[idx % defaultSlots.length];
+        const uid = `prop-${state.nextPropUid++}`;
+        const prop = {
+          uid,
+          type,
+          x: type === "mannequin" && idx === 0 ? 1.55 : slot[0],
+          y: spec.defaultY || 0,
+          z: slot[1],
+          rotDeg: type === "mannequin" && idx === 0 ? -75 : slot[2],
+          scale: 1.0,
+          pose: type === "mannequin" ? "neutral" : undefined,
+        };
+        state.sceneProps = [...state.sceneProps, prop];
+        state.selectedPropId = uid;
+        glEngine?.setProps?.(state.sceneProps, state.selectedPropId);
+        onStateChange?.();
+        return { ...prop };
+      },
+      setInteractionMode(mode) {
+        state.interactionMode = (mode === "move" || mode === "rotate") ? mode : "camera";
+        onStateChange?.();
+      },
+      updateHeroTransform(patch = {}) {
+        applyHeroPatch(patch);
+        onStateChange?.();
+      },
+      resetHeroTransform() {
+        state.heroX = 0;
+        state.heroZ = 0;
+        state.heroRotDeg = 0;
+        glEngine?.setHeroTransform?.({ x: 0, z: 0, rotDeg: 0 });
+        onStateChange?.();
+      },
+      selectSceneProp(uid) {
+        if (uid === "__hero__") {
+          state.selectedPropId = "__hero__";
+        } else {
+          state.selectedPropId = state.sceneProps.some((p) => p.uid === uid) ? uid : null;
+        }
+        glEngine?.setProps?.(state.sceneProps, state.selectedPropId);
+        onStateChange?.();
+      },
+      updateSceneProp(uid, patch = {}) {
+        applyPropPatch(uid, patch);
+      },
+      removeSceneProp(uid) {
+        if (uid === "__hero__") return;
+        state.sceneProps = state.sceneProps.filter((p) => p.uid !== uid);
+        if (state.selectedPropId === uid) {
+          state.selectedPropId = state.sceneProps.length ? state.sceneProps[state.sceneProps.length - 1].uid : null;
+        }
+        glEngine?.setProps?.(state.sceneProps, state.selectedPropId);
+        onStateChange?.();
+      },
+      clearSceneProps() {
+        state.sceneProps = [];
+        state.selectedPropId = null;
+        glEngine?.setProps?.([], null);
+        onStateChange?.();
+      },
+      applyScenePreset(presetId) {
+        const preset = SCENE_PRESETS.find((pr) => pr.id === presetId);
+        if (!preset) return;
+        const nextList = preset.items.map((it) => ({
+          ...it,
+          uid: `prop-${state.nextPropUid++}`,
+        }));
+        state.sceneProps = nextList;
+        state.selectedPropId = nextList.length ? nextList[0].uid : null;
+        glEngine?.setProps?.(state.sceneProps, state.selectedPropId);
+        onStateChange?.();
+      },
+      MAX_STAGE_PROPS: 10,
+      setPlaying(flag) {
+        state.playing = Boolean(flag);
+        onStateChange?.();
+        return state.playing;
+      },
       togglePlay() {
         state.playing = !state.playing;
         onStateChange?.();
         return state.playing;
       },
       resetView() {
-        state.dragYaw = 0;
-        state.dragPitch = 0;
-        state.dragZoomScale = 1.0;
+        if (state.sequence.length > 0 && state.editingSeqIndex >= 0 && state.sequence[state.editingSeqIndex]) {
+          const step = state.sequence[state.editingSeqIndex];
+          step.yaw = 0;
+          step.pitch = 0;
+          step.zoomScale = 1.0;
+        } else {
+          state.dragYaw = 0;
+          state.dragPitch = 0;
+          state.dragZoomScale = 1.0;
+        }
         state.t = 0;
         onStateChange?.();
       },
@@ -2529,6 +3286,86 @@
         let movePrompt = "";
         let speedWord = "";
         let lensWord = "";
+
+        if (Array.isArray(state.sequence) && state.sequence.length >= 2) {
+          const { segments, totalDuration } = getSequenceTiming(state.sequence);
+          const stepItems = segments
+            .map((seg) => {
+              const m = MOVES.find((mvItem) => mvItem.id === seg.step.moveId);
+              if (!m) return null;
+              const angle = describeAngleOffset(seg.step.yaw, seg.step.pitch, seg.step.zoomScale);
+              return { step: seg.step, seg, m, angle };
+            })
+            .filter(Boolean);
+          const stepLocs = stepItems.map(({ m }) => (window.CINEPROMPT_I18N?.tMove ? window.CINEPROMPT_I18N.tMove(m, state.lang) : { label: m.label, viewpoint: m.viewpoint }));
+          const stepClauses = stepItems.map(({ seg, m, angle }, idx) => {
+            const title = (m.prompt.split(".")[0] || m.en).trim().replace(/^A\s+/i, "");
+            const moveDetail = (m.prompt.match(/Movement:\s*([^.]+)/i)?.[1] || "").trim();
+            const anglePrefix = angle ? `${angle.prefixEn} ` : "";
+            const timeWindow = `${seg.start.toFixed(1)}s-${seg.end.toFixed(1)}s (${seg.duration.toFixed(1)}s)`;
+            const transHint = idx < stepItems.length - 1 && seg.transition >= 0.05
+              ? `, blending over the final ${seg.transition.toFixed(1)}s`
+              : "";
+            const body = moveDetail ? `${anglePrefix}${title.toLowerCase()} (${moveDetail.replace(/\.$/, "")})` : `${anglePrefix}${title.toLowerCase()}`;
+            return `${body} from ${timeWindow}${transHint}`;
+          });
+
+          const seqTitle = stepLocs.map((l, i) => {
+            const item = stepItems[i];
+            const tag = item?.angle?.shortTag;
+            const durTxt = `${item?.seg?.duration?.toFixed(1) || "3.0"}s`;
+            return tag ? `${l.label}(${tag}·${durTxt})` : `${l.label}(${durTxt})`;
+          }).join(" → ");
+          const seqEn = `${stepItems.map(({ m }) => m.en).join(" → ")} (${totalDuration.toFixed(1)}s)`;
+          const seqLabel = state.lang === "en" ? `Long-Take ${stepItems.length}-Step (${totalDuration.toFixed(1)}s)`
+            : state.lang === "ja" ? `長回し ${stepItems.length}段階 (${totalDuration.toFixed(1)}s)`
+            : state.lang === "zh" ? `长镜头 ${stepItems.length} 段连拍 (${totalDuration.toFixed(1)}s)`
+            : `롱테이크 ${stepItems.length}단계 (총 ${totalDuration.toFixed(1)}초)`;
+
+          const connectors = stepClauses.map((clause, i) => {
+            if (i === 0) return `begins with ${clause}`;
+            if (i === stepClauses.length - 1) return `and finishes with ${clause}`;
+            return `then transitions into ${clause}`;
+          });
+          const seqSentence = `One continuous unbroken ${totalDuration.toFixed(1)}-second single-take camera shot: ${connectors.join(", ")}.`;
+          movePrompt = seqSentence;
+
+          if (promptStyle === "concise") {
+            movePrompt = `Continuous ${totalDuration.toFixed(1)}s single-take shot: ${stepItems.map(({ seg, m, angle }) => `${seg.start.toFixed(1)}-${seg.end.toFixed(1)}s ${angle ? `${angle.prefixEn} ` : ""}${m.en.toLowerCase()}`).join(" -> ")}${state.baseLensMm !== 35 ? `, ${state.baseLensMm}mm lens` : ""}.`;
+          } else {
+            if (speedAdj) speedWord = `Executed at a ${speedAdj} continuous pace.`;
+            if (state.baseLensMm !== 35) lensWord = `Shot on a ${state.baseLensMm}mm cinema lens.`;
+          }
+
+          const hasAnyAngle = stepItems.some((it) => Boolean(it.angle));
+          const propSummaryLong = describeScenePropsEn();
+          const heroPoseObjLong = state.subjectId === "human" && state.poseId !== "neutral"
+            ? POSES.find((p) => p.id === state.poseId)
+            : null;
+          const heroPoseWordLong = heroPoseObjLong ? `Subject pose: ${heroPoseObjLong.en}.` : "";
+          return {
+            move: { ...mv, id: "long-take", label: seqLabel, en: seqEn, viewpoint: seqTitle },
+            light: lt,
+            expression: ex,
+            isCustomAngle: hasAnyAngle,
+            parts: [movePrompt, heroPoseWordLong, propSummaryLong, speedWord, lensWord, ex?.prompt || "", lt?.prompt || ""].filter(Boolean)
+          };
+        }
+
+        function describeScenePropsEn() {
+          if (!state.sceneProps.length) return "";
+          const desc = state.sceneProps.map((p) => {
+            const spec = SCENE_PROPS.find((s) => s.id === p.type);
+            if (!spec) return "";
+            const side = p.x < -0.5 ? "on the left" : p.x > 0.5 ? "on the right" : "at the center";
+            const depth = p.z < -0.5 ? "in the foreground" : p.z > 1.2 ? "in the background" : "beside the main subject";
+            const air = p.type === "plane" && (Number(p.y) || 0) > 0.4 ? "flying overhead " : "";
+            const pPose = p.type === "mannequin" && p.pose && p.pose !== "neutral" ? POSES.find((x) => x.id === p.pose) : null;
+            const poseTxt = pPose ? `${pPose.en} ` : "";
+            return `${spec.en} (${poseTxt}${air}${side} ${depth})`.replace(/\(\s*/g, "").replace(/\s*\)/g, "").replace(/\s+/g, " ").trim();
+          }).filter(Boolean);
+          return desc.length ? `Scene Staging: ${desc.join(", ")}.` : "";
+        }
 
         if (promptStyle === "concise") {
           // Punchy 1-line I2V camera prompt (best for Kling/MiniMax/Wan/Seedance obedience)
@@ -2561,12 +3398,17 @@
           if (state.baseLensMm !== 35) lensWord = `Lens: ${state.baseLensMm}mm cinema focal length.`;
         }
 
+        const heroPoseObj = state.subjectId === "human" && state.poseId !== "neutral"
+          ? POSES.find((p) => p.id === state.poseId)
+          : null;
+        const heroPoseWord = heroPoseObj ? `Subject pose: ${heroPoseObj.en}.` : "";
+
         return {
           move: { ...mv, label: locMv.label, viewpoint: activeViewpoint },
           light: lt,
           expression: ex,
           isCustomAngle: Boolean(custom),
-          parts: [movePrompt, speedWord, lensWord, ex?.prompt || "", lt?.prompt || ""].filter(Boolean)
+          parts: [movePrompt, heroPoseWord, describeScenePropsEn(), speedWord, lensWord, ex?.prompt || "", lt?.prompt || ""].filter(Boolean)
         };
       },
       async exportPrevisVideo({ aspect = "16:9", durationSec = 5, onProgress } = {}) {
@@ -2590,8 +3432,11 @@
         const outW = aspect === "9:16" ? 720 : 1280;
         const outH = aspect === "9:16" ? 1280 : 720;
         const fps = 30;
-        const dur = Math.max(2, Math.min(10, Number(durationSec) || 5));
-        const totalFrames = dur * fps;
+        const rawDur = durationSec === "timeline" && state.sequence.length >= 2
+          ? getSequenceTiming(state.sequence).totalDuration
+          : (Number(durationSec) || 5);
+        const dur = Math.max(2, Math.min(24, rawDur));
+        const totalFrames = Math.max(60, Math.round(dur * fps));
         const frameIntervalMs = 1000 / fps;
 
         const prevW = canvas.width;
@@ -2602,8 +3447,13 @@
         const prevPixelRatio = glEngine?.getPixelRatio ? glEngine.getPixelRatio() : 1;
         const prevT = state.t;
         const prevFxTime = state.fxTime;
+        const prevEditingIdx = state.editingSeqIndex;
 
         isRecordingVideo = true;
+        glEngine?.setExportMode?.(true);
+        if (state.sequence.length >= 2) {
+          state.editingSeqIndex = -1;
+        }
         const outCanvas = document.createElement("canvas");
         outCanvas.width = outW;
         outCanvas.height = outH;
@@ -2633,9 +3483,11 @@
           let fxSim = 0;
 
           for (let i = 0; i < totalFrames; i += 1) {
+            state.exportPhaseNorm = i / Math.max(1, totalFrames - 1);
             state.t = i / totalFrames;
             state.fxTime = fxSim;
-            fxSim += state.moveId === "bullet-time" ? (1 / fps) * 0.025 : (1 / fps);
+            const curSeqId = state.sequence.length >= 2 ? (state.sequence[state.activeSeqIndex]?.moveId || state.moveId) : state.moveId;
+            fxSim += curSeqId === "bullet-time" ? (1 / fps) * 0.025 : (1 / fps);
 
             drawFrame(true);
             outCtx.clearRect(0, 0, outW, outH);
@@ -2658,10 +3510,16 @@
 
           const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
           const ext = mimeType.includes("mp4") ? "mp4" : "webm";
-          const safeMove = String(state.moveId || "orbit").replace(/[^a-z0-9_-]/gi, "-");
+          const safeMove = state.sequence.length >= 2
+            ? `longtake-${state.sequence.length}step`
+            : String(state.moveId || "orbit").replace(/[^a-z0-9_-]/gi, "-");
           const filename = `camera-previs-${safeMove}-${outW}x${outH}.${ext}`;
           return { blob, ext, filename, frames: totalFrames, sizeKb: Math.max(1, Math.round(blob.size / 1024)) };
         } finally {
+          state.exportPhaseNorm = null;
+          state.editingSeqIndex = prevEditingIdx;
+          glEngine?.setExportMode?.(false);
+          glEngine?.setProps?.(state.sceneProps, state.selectedPropId);
           canvas.width = prevW;
           canvas.height = prevH;
           if (glEngine?.setRenderSize) glEngine.setRenderSize(prevGlW, prevGlH, prevPixelRatio);
@@ -2682,6 +3540,10 @@
     LIGHTS,
     EXPRESSIONS,
     SUBJECTS,
+    POSES,
+    SCENE_PROPS,
+    SCENE_PRESETS,
+    LONGTAKE_SHOWCASES,
     create: createStudio3D
   };
 })();
