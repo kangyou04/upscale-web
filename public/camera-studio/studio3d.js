@@ -636,6 +636,26 @@
 
   const LONGTAKE_SHOWCASES = [
     {
+      id: "hollywood-8s",
+      label: "🎬 헐리웃 8초 3막 원테이크 (Veo·Omni 추천)",
+      poseId: "hero-landing",
+      lightId: "neon",
+      lensMm: 24,
+      speed: 1.0,
+      atmospheres: ["heavy-rain", "embers-sparks", "battle-smoke", "neon-wet-glow"],
+      props: [
+        { type: "car", x: 2.35, y: 0, z: 1.05, rotDeg: -38, scale: 1.0 },
+        { type: "mannequin", x: -1.75, y: 0, z: 0.45, rotDeg: 65, scale: 1.0, pose: "boxing-guard" },
+        { type: "mannequin", x: 1.45, y: 0, z: -1.45, rotDeg: -125, scale: 1.0, pose: "power-stance" },
+        { type: "plane", x: -0.6, y: 3.1, z: 3.8, rotDeg: -32, scale: 1.0 }
+      ],
+      sequence: [
+        { moveId: "low-orbit", yaw: 0.0, pitch: -0.34, zoomScale: 0.80, duration: 2.5, transition: 0.5 },
+        { moveId: "bullet-time", yaw: 0.35, pitch: 0.05, zoomScale: 0.90, duration: 2.5, transition: 0.5 },
+        { moveId: "spiral-rise-orbit", yaw: 1.15, pitch: 0.56, zoomScale: 2.25, duration: 3.0, transition: 0.0 }
+      ]
+    },
+    {
       id: "blockbuster",
       label: "🔥 X 쇼케이스 8컷 원테이크 (18.4초)",
       poseId: "hero-landing",
@@ -3086,6 +3106,64 @@
         }
         onStateChange?.();
       },
+      fitSequenceToDuration(targetTotalSec) {
+        const seq = state.sequence;
+        if (!Array.isArray(seq) || seq.length === 0) return 0;
+        const target = Math.max(0.8 * seq.length, Math.min(10.0 * seq.length, Math.round((Number(targetTotalSec) || 8) * 10) / 10));
+        const curTotal = seq.reduce((acc, s) => acc + Math.max(0.8, Number(s.duration) || 3.0), 0) || (seq.length * 3.0);
+        const scaled = seq.map((s) => {
+          const raw = (Math.max(0.8, Number(s.duration) || 3.0) / curTotal) * target;
+          return Math.max(0.8, Math.min(10.0, Math.round(raw * 10) / 10));
+        });
+        let sum = Math.round(scaled.reduce((a, b) => a + b, 0) * 10) / 10;
+        let diff = Math.round((target - sum) * 10) / 10;
+        for (let i = scaled.length - 1; i >= 0 && Math.abs(diff) >= 0.05; i--) {
+          const next = Math.max(0.8, Math.min(10.0, Math.round((scaled[i] + diff) * 10) / 10));
+          diff = Math.round((diff - (next - scaled[i])) * 10) / 10;
+          scaled[i] = next;
+        }
+        seq.forEach((step, idx) => {
+          step.duration = scaled[idx];
+          const maxTrans = Math.min(2.0, Math.round(step.duration * 0.45 * 10) / 10);
+          step.transition = idx < seq.length - 1
+            ? Math.max(0.0, Math.min(maxTrans, Math.round((step.transition ?? 0.5) * 10) / 10))
+            : 0.0;
+        });
+        state.t = 0;
+        state.seqCurrentTime = 0;
+        onStateChange?.();
+        return getSequenceTiming(seq).totalDuration;
+      },
+      resetAllScene() {
+        state.sequence = [];
+        state.editingSeqIndex = -1;
+        state.activeSeqIndex = 0;
+        state.moveId = "orbit-360";
+        state.subjectId = "human";
+        if (glEngine) glEngine.setSubject("human");
+        state.heroX = 0;
+        state.heroZ = 0;
+        state.heroRotDeg = 0;
+        glEngine?.setHeroTransform?.({ x: 0, z: 0, rotDeg: 0 });
+        state.poseId = "neutral";
+        if (glEngine) glEngine.setPose("neutral");
+        state.lightId = "none";
+        state.expressionId = "none";
+        state.baseLensMm = 35;
+        state.speed = 1.0;
+        state.dragYaw = 0;
+        state.dragPitch = 0;
+        state.dragZoomScale = 1.0;
+        state.atmospheres = [];
+        state.sceneProps = [];
+        state.selectedPropId = null;
+        glEngine?.setProps?.([], null);
+        state.interactionMode = "camera";
+        state.t = 0;
+        state.seqCurrentTime = 0;
+        state.playing = true;
+        onStateChange?.();
+      },
       seekSequenceTime(sec) {
         if (!state.sequence.length) return;
         const { segments, totalDuration } = getSequenceTiming(state.sequence);
@@ -3302,11 +3380,18 @@
             const title = (m.prompt.split(".")[0] || m.en).trim().replace(/^A\s+/i, "");
             const moveDetail = (m.prompt.match(/Movement:\s*([^.]+)/i)?.[1] || "").trim();
             const anglePrefix = angle ? `${angle.prefixEn} ` : "";
+            let cleanTitle = title.toLowerCase();
+            if (anglePrefix) {
+              const ap = anglePrefix.toLowerCase();
+              if (ap.includes("low-angle")) cleanTitle = cleanTitle.replace(/^low-angle\s+/i, "");
+              else if (ap.includes("high-angle")) cleanTitle = cleanTitle.replace(/^high-angle\s+/i, "");
+              else if (ap.includes("eye-level")) cleanTitle = cleanTitle.replace(/^eye-level\s+/i, "");
+            }
             const timeWindow = `${seg.start.toFixed(1)}s-${seg.end.toFixed(1)}s (${seg.duration.toFixed(1)}s)`;
             const transHint = idx < stepItems.length - 1 && seg.transition >= 0.05
               ? `, blending over the final ${seg.transition.toFixed(1)}s`
               : "";
-            const body = moveDetail ? `${anglePrefix}${title.toLowerCase()} (${moveDetail.replace(/\.$/, "")})` : `${anglePrefix}${title.toLowerCase()}`;
+            const body = moveDetail ? `${anglePrefix}${cleanTitle} (${moveDetail.replace(/\.$/, "")})` : `${anglePrefix}${cleanTitle}`;
             return `${body} from ${timeWindow}${transHint}`;
           });
 

@@ -144,6 +144,7 @@
                   <option value="timeline" id="previs-dur-timeline" hidden>타임라인 길이 (6.0초)</option>
                 </select>
                 <button type="button" id="btn-export-previs" class="btn-previs-export">프리비즈 영상 저장 ↓</button>
+                <button type="button" id="btn-copy-quick-prompt" class="btn-previs-copy" title="아래 최종 통합 영문 프롬프트를 스크롤 없이 바로 복사">📋 프롬프트 복사</button>
               </div>
             </div>
 
@@ -156,7 +157,8 @@
                   </select>
                   <button type="button" id="btn-seq-playall" class="btn-seq-playall" hidden>▶ 전체 재생</button>
                   <button type="button" id="btn-seq-add-current" class="btn-seq-add">+ 현재 기법 담기</button>
-                  <button type="button" id="btn-seq-clear" class="btn-mini-clear" hidden>초기화</button>
+                  <button type="button" id="btn-seq-clear" class="btn-mini-clear" hidden>컷 비우기</button>
+                  <button type="button" id="btn-scene-reset-all" class="btn-mini-clear" title="카메라 컷·소품·날씨·각도 전체 초기화">전체 리셋</button>
                 </div>
               </div>
               <div id="longtake-track" class="longtake-track">
@@ -171,12 +173,24 @@
                   <button type="button" class="angle-preset-btn" data-yaw="0.55" data-pitch="0.52" data-zoom="1">하이 ↗</button>
                   <button type="button" class="angle-preset-btn" data-yaw="-0.45" data-pitch="-0.38" data-zoom="1">로우 ↘</button>
                   <button type="button" class="angle-preset-btn" data-yaw="0" data-pitch="0" data-zoom="0.68">근접</button>
+                  <button type="button" class="angle-preset-btn" data-yaw="0" data-pitch="0" data-zoom="1.55">와이드</button>
+                  <button type="button" class="angle-preset-btn" data-yaw="0.55" data-pitch="0.52" data-zoom="1.95">하이·와이드</button>
+                  <button type="button" class="angle-preset-btn" data-yaw="0" data-pitch="0.08" data-zoom="2.45">풀샷</button>
                 </div>
               </div>
               <div id="longtake-timeline-wrap" class="longtake-timeline-wrap" hidden>
                 <div class="tl-head">
-                  <span class="tl-hint">⏱ 타임라인 · 컷 경계선(┃) 드래그 또는 ±버튼으로 초·전환 길이 조절</span>
-                  <span id="seq-time-readout" class="tl-readout mono">0.0s / 6.0s</span>
+                  <span class="tl-hint">⏱ 타임라인 · 경계선(┃) 드래그 또는 AI 영상 길이 원클릭 맞춤</span>
+                  <div class="tl-head-right">
+                    <div class="tl-fit-group" id="tl-fit-group" role="group" aria-label="AI 영상 총 길이 자동 맞춤">
+                      <span class="tl-fit-lbl">총 길이 맞춤</span>
+                      <button type="button" class="tl-fit-btn" data-seq-fit="5">5초</button>
+                      <button type="button" class="tl-fit-btn" data-seq-fit="8">8초</button>
+                      <button type="button" class="tl-fit-btn" data-seq-fit="10">10초</button>
+                      <button type="button" class="tl-fit-btn" data-seq-fit="15">15초</button>
+                    </div>
+                    <span id="seq-time-readout" class="tl-readout mono">0.0s / 6.0s</span>
+                  </div>
                 </div>
                 <div id="tl-scroll" class="tl-scroll">
                   <div id="tl-canvas" class="tl-canvas">
@@ -199,9 +213,9 @@
                   </div>
                   <div class="tl-stepper-group" id="tl-trans-group">
                     <span class="tl-stepper-label">끝 전환</span>
-                    <button type="button" id="btn-cut-trans-minus" class="tl-step-btn" title="끝 전환 구간 0.2초 줄이기">−0.2s</button>
+                    <button type="button" id="btn-cut-trans-minus" class="tl-step-btn" title="끝 전환 구간 0.1초 줄이기">−0.1s</button>
                     <strong id="tl-cut-trans-val" class="tl-val mono">0.6s</strong>
-                    <button type="button" id="btn-cut-trans-plus" class="tl-step-btn" title="끝 전환 구간 0.2초 늘이기">+0.2s</button>
+                    <button type="button" id="btn-cut-trans-plus" class="tl-step-btn" title="끝 전환 구간 0.1초 늘이기">+0.1s</button>
                   </div>
                 </div>
               </div>
@@ -330,6 +344,7 @@
                     <button type="button" class="style-pill is-active" data-pstyle="natural" data-i18n="styleNatural">표준 자연문</button>
                     <button type="button" class="style-pill" data-pstyle="structured" data-i18n="styleStructured">상세 구조화</button>
                   </div>
+                  <button type="button" id="btn-previs-bridge" class="previs-bridge-pill" aria-pressed="false" title="3D 프리비즈 MP4를 AI 스튜디오(Omni/Veo/Kling)에 첨부할 때 실사 유지 + 카메라 동선만 따르도록 안내 문구 추가">🎬 프리비즈 연동 문구</button>
                 </div>
                 <div class="output-head-right">
                   <div id="merged-tags" class="merged-tags"></div>
@@ -417,6 +432,13 @@
               <span class="ctrl-sub" data-i18n="movesSub">100종 · 누르면 3D 즉시 이동</span>
             </div>
             <input id="move-search" class="side-search" type="search" placeholder="100종 기법 검색 (쿠브릭, 드로니, 전장, OTS, 버티고...)" aria-label="카메라 기법 빠른 검색" />
+            <div id="move-quick-tags" class="move-quick-tags" aria-label="인기 기법 빠른 검색">
+              <button type="button" class="move-qtag" data-qtag="불릿">#불릿타임</button>
+              <button type="button" class="move-qtag" data-qtag="나선">#나선</button>
+              <button type="button" class="move-qtag" data-qtag="드론">#드론</button>
+              <button type="button" class="move-qtag" data-qtag="돌리">#돌리</button>
+              <button type="button" class="move-qtag" data-qtag="오빗">#오빗</button>
+            </div>
             <div id="move-group-tabs" class="side-group-tabs"></div>
             <div id="studio-move-groups" class="move-groups"></div>
           </div>
