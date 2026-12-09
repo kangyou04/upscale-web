@@ -39,12 +39,45 @@ async function buildReferenceBlobFromResult(sourceFile, resultBlob) {
   }
 }
 
+const CLOUDRUN_MAX_OUTPUT_SIDE = 4096;
+
+async function fitFileForCloudRun(file, scale) {
+  const safeScale = Math.max(1, Number(scale) || 1);
+  const maxInputSide = Math.max(256, Math.floor(CLOUDRUN_MAX_OUTPUT_SIDE / safeScale));
+  let bmp;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    return file;
+  }
+  try {
+    const longest = Math.max(bmp.width, bmp.height);
+    if (longest <= maxInputSide) return file;
+    const ratio = maxInputSide / longest;
+    const w = Math.max(1, Math.round(bmp.width * ratio));
+    const h = Math.max(1, Math.round(bmp.height * ratio));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bmp, 0, 0, w, h);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) return file;
+    return new File([blob], (file.name || "input").replace(/\.[^.]+$/, "") + ".png", { type: "image/png" });
+  } finally {
+    bmp.close?.();
+  }
+}
+
 async function upscaleWithCloudRunProxy({ file, scale, creativity, signal, onProgress }) {
   const startedAt = performance.now();
   onProgress?.({ stage: "server", percent: 18 });
 
+  const uploadFile = await fitFileForCloudRun(file, scale);
   const form = new FormData();
-  form.append("file", file, file.name || "input.png");
+  form.append("file", uploadFile, uploadFile.name || "input.png");
   form.append("scale", String(scale));
   form.append("creativity", String(creativity));
 
