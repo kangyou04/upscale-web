@@ -2813,7 +2813,13 @@
       if (typeof patch.z === "number" && Number.isFinite(patch.z)) next.z = Math.max(-6, Math.min(6, Math.round(patch.z * 10) / 10));
       if (typeof patch.rotDeg === "number" && Number.isFinite(patch.rotDeg)) next.rotDeg = wrapDeg180(patch.rotDeg);
       if (typeof patch.scale === "number" && Number.isFinite(patch.scale)) next.scale = Math.max(0.4, Math.min(2.0, Math.round(patch.scale * 20) / 20));
-      if (typeof patch.pose === "string") next.pose = patch.pose;
+      if (typeof patch.pose === "string") {
+        next.pose = patch.pose;
+        next.motion = "none";
+      }
+      if (typeof patch.motion === "string") {
+        next.motion = MOTIONS.some((m) => m.id === patch.motion) ? patch.motion : "none";
+      }
       state.sceneProps = state.sceneProps.map((p, i) => (i === idx ? next : p));
       glEngine?.setProps?.(state.sceneProps, state.selectedPropId);
       onStateChange?.();
@@ -3330,6 +3336,26 @@
         }
         onStateChange?.();
       },
+      setAllHumanMotion(motionId = "none", fadeSec = 0.35) {
+        const valid = MOTIONS.some((m) => m.id === motionId) ? motionId : "none";
+        state.motionId = valid;
+        if (glEngine) {
+          if (valid === "none") {
+            glEngine.setMotion?.("none", fadeSec);
+            glEngine.setPose(state.poseId);
+          } else {
+            glEngine.setMotion?.(valid, fadeSec);
+          }
+        }
+        if (Array.isArray(state.sceneProps)) {
+          state.sceneProps = state.sceneProps.map((prop) => (
+            prop && prop.type === "mannequin" ? { ...prop, motion: valid } : prop
+          ));
+          glEngine?.setProps?.(state.sceneProps, state.selectedPropId);
+        }
+        onStateChange?.();
+        return valid;
+      },
       setExpression(id) {
         state.expressionId = id;
         onStateChange?.();
@@ -3393,6 +3419,7 @@
           rotDeg: type === "mannequin" && idx === 0 ? -75 : slot[2],
           scale: 1.0,
           pose: type === "mannequin" ? "neutral" : undefined,
+          motion: type === "mannequin" ? "none" : undefined,
         };
         state.sceneProps = [...state.sceneProps, prop];
         state.selectedPropId = uid;
@@ -3590,9 +3617,11 @@
             const side = p.x < -0.5 ? "on the left" : p.x > 0.5 ? "on the right" : "at the center";
             const depth = p.z < -0.5 ? "in the foreground" : p.z > 1.2 ? "in the background" : "beside the main subject";
             const air = p.type === "plane" && (Number(p.y) || 0) > 0.4 ? "flying overhead " : "";
-            const pPose = p.type === "mannequin" && p.pose && p.pose !== "neutral" ? POSES.find((x) => x.id === p.pose) : null;
+            const pMotion = p.type === "mannequin" && p.motion && p.motion !== "none" ? MOTIONS.find((m) => m.id === p.motion) : null;
+            const pPose = !pMotion && p.type === "mannequin" && p.pose && p.pose !== "neutral" ? POSES.find((x) => x.id === p.pose) : null;
+            const motionTxt = pMotion ? `${pMotion.en.replace(/^Subject action:\s*/i, "")} ` : "";
             const poseTxt = pPose ? `${pPose.en} ` : "";
-            return `${spec.en} (${poseTxt}${air}${side} ${depth})`.replace(/\(\s*/g, "").replace(/\s*\)/g, "").replace(/\s+/g, " ").trim();
+            return `${spec.en} (${motionTxt}${poseTxt}${air}${side} ${depth})`.replace(/\(\s*/g, "").replace(/\s*\)/g, "").replace(/\s+/g, " ").trim();
           }).filter(Boolean);
           return desc.length ? `Scene Staging: ${desc.join(", ")}.` : "";
         }
