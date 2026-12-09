@@ -1197,6 +1197,18 @@
     });
   });
 
+  $("btn-motion-all")?.addEventListener("click", () => {
+    if (!studio?.setAllHumanMotion) return;
+    const curMotion = studio.getState?.().motionId || "none";
+    isManualPromptEdit = false;
+    studio.setAllHumanMotion(curMotion, 0.35);
+    renderStudioControls();
+    renderStageBuilder();
+    updateStudioPrompt();
+    const mObj = (Studio3D.MOTIONS || []).find((m) => m.id === curMotion);
+    showToast(`주인공·추가 인물 모두 '${mObj?.label || curMotion}' 모션 일괄 적용됨`);
+  });
+
   $("studio-pose-select")?.addEventListener("change", (e) => {
     isManualPromptEdit = false;
     studio.setPose(e.target.value);
@@ -1495,11 +1507,22 @@
         $("prop-scale").value = String(sel.scale ?? 1);
         $("prop-val-scale").textContent = `${Number(sel.scale || 1).toFixed(2)}x`;
         const poseRow = $("prop-pose-row");
+        const propMotionRow = $("prop-motion-row");
+        if (propMotionRow) {
+          propMotionRow.hidden = sel.type !== "mannequin";
+          const curPropMotion = sel.motion || "none";
+          $("prop-motion-pills")?.querySelectorAll("[data-prop-motion]").forEach((b) => {
+            const match = b.dataset.propMotion === curPropMotion;
+            b.classList.toggle("is-active", match);
+            b.setAttribute("aria-pressed", String(match));
+          });
+        }
         if (poseRow) {
           poseRow.hidden = sel.type !== "mannequin";
           const curPropPose = sel.pose || "neutral";
+          const curPropMotion = sel.motion || "none";
           $("prop-pose-pills")?.querySelectorAll("[data-prop-pose]").forEach((b) => {
-            b.classList.toggle("is-active", b.dataset.propPose === curPropPose);
+            b.classList.toggle("is-active", curPropMotion === "none" && b.dataset.propPose === curPropPose);
           });
           const pSel = $("prop-pose-select");
           if (pSel && !pSel.dataset.ready && Studio3D.POSES) {
@@ -1577,6 +1600,17 @@
     studio.updateSceneProp(selId, { pose: e.target.value });
     renderStageBuilder();
     updateStudioPrompt();
+  });
+
+  $("prop-motion-pills")?.querySelectorAll("[data-prop-motion]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const selId = studio?.getState?.().selectedPropId;
+      if (!selId) return;
+      isManualPromptEdit = false;
+      studio.updateSceneProp(selId, { motion: btn.dataset.propMotion || "none" });
+      renderStageBuilder();
+      updateStudioPrompt();
+    });
   });
 
   // Boot 3D Studio

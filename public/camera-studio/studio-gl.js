@@ -915,6 +915,9 @@ function createPropInstance(spec, onAssetReady) {
       group: mq.group,
       setPose: (p) => mq.applyPose(p || "neutral"),
       getPose: () => mq.getPose(),
+      setMotion: (m, fadeSec = 0.35) => mq.setMotion?.(m || "none", fadeSec),
+      getMotion: () => mq.getMotion?.() || "none",
+      updateMotion: (dt) => mq.updateMotion?.(dt),
     };
   }
   let g;
@@ -1258,8 +1261,18 @@ function createStudioGL(glCanvas) {
       grp.rotation.y = -((Number(spec.rotDeg) || 0) * Math.PI) / 180;
       const sc = Math.max(0.35, Math.min(2.2, Number(spec.scale) || 1));
       grp.scale.setScalar(sc);
-      if (entry.instance.setPose && spec.pose && entry.instance.getPose?.() !== spec.pose) {
-        entry.instance.setPose(spec.pose);
+      const nextMotion = spec.motion || "none";
+      const nextPose = spec.pose || "neutral";
+      if (entry.type === "mannequin" && entry.instance.setMotion && entry.appliedMotion !== nextMotion) {
+        entry.appliedMotion = nextMotion;
+        entry.instance.setMotion(nextMotion);
+        if (nextMotion === "none" && entry.instance.setPose) {
+          entry.appliedPose = nextPose;
+          entry.instance.setPose(nextPose);
+        }
+      } else if (entry.instance.setPose && spec.pose && entry.appliedPose !== nextPose && nextMotion === "none") {
+        entry.appliedPose = nextPose;
+        entry.instance.setPose(nextPose);
       }
     });
 
@@ -1324,7 +1337,13 @@ function createStudioGL(glCanvas) {
   }
 
   function stepMotion(dt = 0) {
+    if (!dt || dt <= 0) return;
     mannequin.updateMotion?.(dt);
+    propMap.forEach((entry) => {
+      if (entry && entry.type === "mannequin") {
+        entry.instance?.updateMotion?.(dt);
+      }
+    });
   }
 
   function setCustomImage(img) {

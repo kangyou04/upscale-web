@@ -190,6 +190,7 @@
                   <button type="button" data-motion="walk">걷기</button>
                   <button type="button" data-motion="run">달리기</button>
                 </div>
+                <button type="button" id="btn-motion-all" class="btn-mini-clear" title="현재 모션을 주인공과 추가 인물 모두에 일괄 적용">👥 전원 동일</button>
               </div>
               <div class="strip-group">
                 <span class="strip-label"><span data-i18n="lensShort">렌즈</span> <strong id="lens-val" class="mono">35mm</strong></span>
@@ -272,6 +273,15 @@
                     <button type="button" data-prop-pose="sitting">앉기</button>
                   </div>
                   <select id="prop-pose-select" class="pose-select" aria-label="추가 인물 20종 포즈 선택"></select>
+                </div>
+                <div id="prop-motion-row" class="stage-pose-row" hidden>
+                  <span class="stage-sub-lbl">개별 모션</span>
+                  <div id="prop-motion-pills" class="bg-pills" role="group" aria-label="선택된 인물 모션">
+                    <button type="button" data-prop-motion="none">정지</button>
+                    <button type="button" data-prop-motion="idle">대기</button>
+                    <button type="button" data-prop-motion="walk">걷기</button>
+                    <button type="button" data-prop-motion="run">달리기</button>
+                  </div>
                 </div>
               </div>
             </div>
