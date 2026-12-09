@@ -398,6 +398,7 @@
                     return `<div class="move-chip-row">
                       <button class="ctrl-chip ${st.moveId === m.id ? "is-active" : ""}" type="button" data-move="${escapeHtml(m.id)}">${escapeHtml(loc.label)}</button>
                       <button class="fav-star-btn ${isFav ? "is-fav" : ""}" type="button" data-fav="${escapeHtml(m.id)}" aria-label="Favorite">${isFav ? "★" : "☆"}</button>
+                      <button class="seq-add-btn" type="button" data-seq-add="${escapeHtml(m.id)}" title="롱테이크 순서에 추가" aria-label="롱테이크 추가">+</button>
                     </div>`;
                   })
                   .join("")}
@@ -426,6 +427,31 @@
       });
     });
 
+    $("studio-move-groups").querySelectorAll("[data-seq-add]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!studio?.addToSequence) return;
+        const curSeq = studio.getState().sequence || [];
+        const maxSeq = studio.MAX_SEQUENCE || 8;
+        if (curSeq.length >= maxSeq) {
+          showToast(`롱테이크는 최대 ${maxSeq}단계까지 조합할 수 있습니다`);
+          return;
+        }
+        const nextSeq = studio.addToSequence(btn.dataset.seqAdd);
+        isManualPromptEdit = false;
+        renderLongtakeBar();
+        renderStudioControls();
+        updateStudioPrompt();
+        if (nextSeq.length >= 2) {
+          const durSel = $("previs-duration");
+          if (durSel && durSel.value === "5" && nextSeq.length >= 3) durSel.value = "8";
+          showToast(`롱테이크 ${nextSeq.length}단계 연속 무빙 적용됨`);
+        }
+      });
+    });
+
+    renderLongtakeBar();
+
     // Subjects (3 built-in + Custom Photo if loaded)
     const subjLabels = { human: d.subjHuman, product: d.subjProduct, sphere: d.subjSphere, custom: d.subjCustom };
     const subjList = hasCustomPhoto ? [...Studio3D.SUBJECTS, { id: "custom", label: d.subjCustom }] : Studio3D.SUBJECTS;
@@ -439,13 +465,27 @@
       });
     });
 
-    // Show 4 mannequin pose pills only when 3D Mannequin subject is active
+    // Show mannequin quick pose pills + 20-pose grouped selector when 3D Mannequin subject is active
     const poseStrip = $("pose-strip-group");
     if (poseStrip) {
       poseStrip.hidden = st.subjectId !== "human";
+      const curPose = st.poseId || "neutral";
       $("studio-poses").querySelectorAll("[data-pose]").forEach((b) => {
-        b.classList.toggle("is-active", b.dataset.pose === (st.poseId || "neutral"));
+        b.classList.toggle("is-active", b.dataset.pose === curPose);
       });
+      const selEl = $("studio-pose-select");
+      if (selEl && !selEl.dataset.ready && Studio3D.POSES) {
+        selEl.dataset.ready = "1";
+        const groups = [...new Set(Studio3D.POSES.map((p) => p.group))];
+        selEl.innerHTML = groups.map((grp) => {
+          const opts = Studio3D.POSES
+            .filter((p) => p.group === grp)
+            .map((p, idx) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
+            .join("");
+          return `<optgroup label="${escapeHtml(grp)} (${Studio3D.POSES.filter((p) => p.group === grp).length})">${opts}</optgroup>`;
+        }).join("");
+      }
+      if (selEl) selEl.value = curPose;
     }
   }
 
@@ -538,12 +578,478 @@
     setTimeout(postCameraHeight, 600);
   }
 
+  let selectedTimingIdx = 0;
+  let isTimelineResizing = false;
+  let hasManualPrevisDuration = false;
+
+  const getTimelinePxPerSec = () => (window.innerWidth <= 760 ? 46 : 54);
+
+  function renderLongtakeTimeline(st) {
+    const wrap = $("longtake-timeline-wrap");
+    const scrollEl = $("tl-scroll");
+    const canvasEl = $("tl-canvas");
+    const blocksEl = $("tl-blocks");
+    const rulerMarksEl = $("tl-ruler-marks");
+    const readoutEl = $("seq-time-readout");
+    const playheadEl = $("tl-playhead");
+    const targetEl = $("tl-timing-target");
+    const durValEl = $("tl-cut-dur-val");
+    const transValEl = $("tl-cut-trans-val");
+    const transGroup = $("tl-trans-group");
+    if (!wrap || !blocksEl) return;
+
+    const seq = st.sequence || [];
+    wrap.hidden = seq.length === 0;
+
+    // Sync timeline duration preset option in #previs-duration
+    const tlOption = $("previs-dur-timeline");
+    const durSel = $("previs-duration");
+    const totalDur = Math.max(0.8, Number(st.seqTotalDuration) || seq.reduce((acc, s) => acc + (Number(s.duration) || 3), 0) || 3);
+    if (tlOption && durSel) {
+      tlOption.hidden = seq.length < 2;
+      tlOption.textContent = totalDur > 24
+        ? `타임라인 길이 (${totalDur.toFixed(1)}초 → 24초 MP4 상한)`
+        : `타임라인 길이 (${totalDur.toFixed(1)}초)`;
+      if (seq.length >= 2 && !hasManualPrevisDuration) {
+        durSel.value = "timeline";
+      } else if (seq.length < 2 && durSel.value === "timeline") {
+        durSel.value = "5";
+      }
+    }
+
+    if (!seq.length) return;
+
+    const pxPerSec = getTimelinePxPerSec();
+    const minTrackW = scrollEl ? Math.max(280, scrollEl.clientWidth - 2) : 640;
+    const desiredSecs = Math.max(12, Math.ceil(totalDur + 2));
+    const canvasW = Math.max(minTrackW, Math.round(desiredSecs * pxPerSec));
+    if (canvasEl) {
+      canvasEl.style.width = `${canvasW}px`;
+      canvasEl.style.setProperty("--px-sec", `${pxPerSec}px`);
+    }
+
+    if (st.editingSeqIndex >= 0 && st.editingSeqIndex < seq.length) {
+      selectedTimingIdx = st.editingSeqIndex;
+    } else if (selectedTimingIdx >= seq.length) {
+      selectedTimingIdx = seq.length - 1;
+    }
+
+    const curTime = Math.max(0, Math.min(totalDur, Number(st.seqCurrentTime) || 0));
+    if (readoutEl) readoutEl.textContent = `${curTime.toFixed(1)}s / ${totalDur.toFixed(1)}s`;
+    if (playheadEl) playheadEl.style.left = `${(curTime * pxPerSec).toFixed(1)}px`;
+
+    const selStep = seq[selectedTimingIdx] || seq[0];
+    const selDur = Number(selStep?.duration) || 3.0;
+    const selTrans = Number(selStep?.transition ?? 0.6);
+    if (targetEl) targetEl.textContent = `${selectedTimingIdx + 1}번 컷 타이밍`;
+    if (durValEl) durValEl.textContent = `${selDur.toFixed(1)}s`;
+    if (transValEl) transValEl.textContent = `${selTrans.toFixed(1)}s`;
+    if (transGroup) transGroup.hidden = seq.length < 2;
+
+    if (rulerMarksEl) {
+      const maxSecTick = Math.floor(canvasW / pxPerSec);
+      const ticks = [];
+      for (let s = 0; s <= maxSecTick; s += 2) {
+        if (Math.abs(s - totalDur) * pxPerSec >= 44) {
+          ticks.push(`<span class="tl-tick" style="left:${(s * pxPerSec).toFixed(1)}px">${s}s</span>`);
+        }
+      }
+      ticks.push(`<span class="tl-tick tl-tick-end" style="left:${(totalDur * pxPerSec).toFixed(1)}px">총 ${totalDur.toFixed(1)}s</span>`);
+      rulerMarksEl.innerHTML = ticks.join("");
+    }
+
+    const tlSignature = seq.map((s) => s.moveId).join("|");
+    if (isTimelineResizing || (blocksEl.dataset.tlSig === tlSignature && blocksEl.querySelectorAll(".tl-block").length === seq.length)) {
+      let accStart = 0;
+      blocksEl.querySelectorAll(".tl-block").forEach((blk, idx) => {
+        const step = seq[idx];
+        if (!step) return;
+        const dur = Number(step.duration) || 3.0;
+        const trans = Number(step.transition ?? 0.6);
+        const startT = accStart;
+        accStart += dur;
+        blk.style.width = `${(dur * pxPerSec).toFixed(1)}px`;
+        blk.classList.toggle("is-selected", idx === selectedTimingIdx);
+        blk.classList.toggle("is-active-play", st.editingSeqIndex < 0 && seq.length >= 2 && idx === st.activeSeqIndex);
+        const durEl = blk.querySelector(".tl-block-dur");
+        if (durEl) durEl.textContent = `${dur.toFixed(1)}s`;
+        const subEl = blk.querySelector(".tl-block-sub");
+        if (subEl) {
+          const transTxt = (seq.length >= 2 && trans >= 0.05) ? ` · 끝전환 ${trans.toFixed(1)}s` : "";
+          subEl.textContent = `${startT.toFixed(1)}-${accStart.toFixed(1)}s${transTxt}`;
+        }
+        const transEl = blk.querySelector(".tl-transition-zone");
+        if (transEl) {
+          const wPct = seq.length >= 2 ? Math.max(0, Math.min(45, (trans / dur) * 100)) : 0;
+          transEl.style.width = `${wPct.toFixed(1)}%`;
+        }
+      });
+      return;
+    }
+
+    blocksEl.dataset.tlSig = tlSignature;
+    let cursor = 0;
+    blocksEl.innerHTML = seq
+      .map((step, idx) => {
+        const mv = Studio3D.MOVES.find((m) => m.id === step.moveId);
+        const loc = mv ? I18N.tMove(mv, activeLang) : { label: step.moveId };
+        const shortName = loc.label.replace(/\s*\([^)]*\)\s*/g, "").trim() || loc.label;
+        const dur = Number(step.duration) || 3.0;
+        const trans = Number(step.transition ?? 0.6);
+        const startT = cursor;
+        cursor += dur;
+        const wPx = (dur * pxPerSec).toFixed(1);
+        const wPct = seq.length >= 2 ? Math.max(0, Math.min(45, (trans / dur) * 100)) : 0;
+        const transTxt = (seq.length >= 2 && trans >= 0.05) ? ` · 끝전환 ${trans.toFixed(1)}s` : "";
+        const selCls = idx === selectedTimingIdx ? "is-selected" : "";
+        const playCls = (st.editingSeqIndex < 0 && seq.length >= 2 && idx === st.activeSeqIndex) ? "is-active-play" : "";
+        return `<div class="tl-block ${selCls} ${playCls}" data-tl-idx="${idx}" data-cut-color="${idx % 8}" style="width:${wPx}px">
+          <div class="tl-block-top"><span class="tl-block-name">${idx + 1}. ${escapeHtml(shortName)}</span><span class="tl-block-dur">${dur.toFixed(1)}s</span></div>
+          <div class="tl-block-sub">${startT.toFixed(1)}-${cursor.toFixed(1)}s${transTxt}</div>
+          <div class="tl-transition-zone" style="width:${wPct.toFixed(1)}%"></div>
+          <div class="tl-resize-handle" data-tl-resize="${idx}" title="드래그해서 ${idx + 1}번 컷 길이 늘이기/줄이기"></div>
+        </div>`;
+      })
+      .join("");
+
+    blocksEl.querySelectorAll(".tl-block").forEach((blk) => {
+      blk.addEventListener("click", (e) => {
+        if (e.target.closest("[data-tl-resize]")) return;
+        const idx = Number(blk.dataset.tlIdx);
+        selectedTimingIdx = idx;
+        studio.focusSequenceStep(idx);
+        renderLongtakeBar();
+        renderStudioControls();
+        updateStudioPrompt();
+      });
+    });
+
+    blocksEl.querySelectorAll("[data-tl-resize]").forEach((handle) => {
+      handle.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const idx = Number(handle.dataset.tlResize);
+        selectedTimingIdx = idx;
+        const curSt = studio.getState();
+        const step = curSt.sequence[idx];
+        if (!step) return;
+        const pxRate = getTimelinePxPerSec();
+        const startX = e.clientX;
+        const startDur = Number(step.duration) || 3.0;
+        const blkEl = handle.closest(".tl-block");
+        isTimelineResizing = true;
+        if (blkEl) blkEl.classList.add("is-resizing");
+        try { handle.setPointerCapture(e.pointerId); } catch {}
+
+        const onMove = (ev) => {
+          const deltaSec = (ev.clientX - startX) / pxRate;
+          const nextDur = Math.max(0.8, Math.min(10.0, Math.round((startDur + deltaSec) * 10) / 10));
+          isManualPromptEdit = false;
+          studio.setSequenceStepTiming(idx, { duration: nextDur });
+        };
+        const onUp = (ev) => {
+          isTimelineResizing = false;
+          if (blkEl) blkEl.classList.remove("is-resizing");
+          try { handle.releasePointerCapture(ev.pointerId); } catch {}
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          renderLongtakeBar();
+          updateStudioPrompt();
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      });
+    });
+  }
+
+  function renderLongtakeBar() {
+    if (!studio) return;
+    const trackEl = $("longtake-track");
+    const badgeEl = $("longtake-badge");
+    const clearBtn = $("btn-seq-clear");
+    const playAllBtn = $("btn-seq-playall");
+    const angleBar = $("longtake-angle-bar");
+    const editLabel = $("seq-edit-label");
+    if (!trackEl) return;
+
+    const st = studio.getState();
+    const seq = st.sequence || [];
+    const editIdx = typeof st.editingSeqIndex === "number" ? st.editingSeqIndex : -1;
+    if (clearBtn) clearBtn.hidden = seq.length === 0;
+    if (playAllBtn) playAllBtn.hidden = !(editIdx >= 0 && seq.length >= 2);
+    if (angleBar) angleBar.hidden = seq.length === 0;
+
+    renderLongtakeTimeline(st);
+
+    if (badgeEl) {
+      const totalTxt = (st.seqTotalDuration || 0).toFixed(1);
+      badgeEl.textContent = editIdx >= 0 && seq[editIdx]
+        ? `${editIdx + 1}번 컷 편집 · ${(Number(seq[editIdx].duration) || 3).toFixed(1)}s`
+        : seq.length >= 2 ? `${seq.length}단계 · 총 ${totalTxt}초`
+        : seq.length === 1 ? "1단계 대기"
+        : "단독 모드";
+      badgeEl.classList.toggle("is-multi", seq.length >= 2 || editIdx >= 0);
+    }
+
+    if (!seq.length) {
+      trackEl.innerHTML = `<span class="longtake-empty">오른쪽 기법의 <strong>+</strong> 버튼이나 <strong>+ 현재 기법 담기</strong>로 2~8개 무빙을 순서대로 이어붙여 보세요</span>`;
+      return;
+    }
+
+    const fmtTag = (step) => {
+      const info = studio.describeAngleOffset?.(step.yaw, step.pitch, step.zoomScale);
+      const ang = info ? info.shortTag : "정면";
+      const dur = `${(Number(step.duration) || 3.0).toFixed(1)}s`;
+      return `${ang} · ${dur}`;
+    };
+
+    const targetStep = editIdx >= 0 && seq[editIdx] ? seq[editIdx] : (seq[st.activeSeqIndex] || seq[0]);
+    if (editLabel && targetStep) {
+      if (editIdx >= 0) {
+        editLabel.textContent = `${editIdx + 1}번 컷 각도 편집 중 (${fmtTag(targetStep)}) · 화면 드래그/줌 또는 프리셋 선택`;
+        editLabel.classList.add("is-focused");
+      } else if (seq.length >= 2) {
+        editLabel.textContent = "▶ 전체 연속 재생 중 · 각 컷이나 타임라인을 클릭하면 컷별 각도·길이를 조절합니다";
+        editLabel.classList.remove("is-focused");
+      } else {
+        editLabel.textContent = `1번 컷 각도 (${fmtTag(targetStep)}) · 기법의 + 버튼으로 다음 컷 추가`;
+        editLabel.classList.add("is-focused");
+      }
+    }
+
+    $("seq-angle-presets")?.querySelectorAll("[data-yaw]").forEach((btn) => {
+      if (!targetStep || editIdx < 0) {
+        btn.classList.remove("is-active");
+        return;
+      }
+      const py = Number(btn.dataset.yaw);
+      const pp = Number(btn.dataset.pitch);
+      const pz = Number(btn.dataset.zoom);
+      const match = Math.abs((targetStep.yaw || 0) - py) < 0.08
+        && Math.abs((targetStep.pitch || 0) - pp) < 0.08
+        && Math.abs((targetStep.zoomScale || 1) - pz) < 0.08;
+      btn.classList.toggle("is-active", match);
+    });
+
+    const seqSignature = seq.map((s) => s.moveId).join("|");
+    if (isTimelineResizing || (trackEl.dataset.seqSig === seqSignature && trackEl.querySelectorAll(".seq-step-chip").length === seq.length)) {
+      trackEl.querySelectorAll(".seq-step-chip").forEach((chip, idx) => {
+        const step = seq[idx];
+        chip.classList.toggle("is-editing", idx === editIdx);
+        chip.classList.toggle("is-playing", editIdx < 0 && seq.length >= 2 && idx === st.activeSeqIndex);
+        const angleBadge = chip.querySelector(".seq-step-angle");
+        if (angleBadge && step) angleBadge.textContent = fmtTag(step);
+      });
+      return;
+    }
+
+    trackEl.dataset.seqSig = seqSignature;
+    trackEl.innerHTML = seq
+      .map((step, idx) => {
+        const mv = Studio3D.MOVES.find((m) => m.id === step.moveId);
+        const loc = mv ? I18N.tMove(mv, activeLang) : { label: step.moveId };
+        const isEditing = idx === editIdx;
+        const isPlaying = editIdx < 0 && seq.length >= 2 && idx === st.activeSeqIndex;
+        const cls = isEditing ? "is-editing" : (isPlaying ? "is-playing" : "");
+        const tag = fmtTag(step);
+        const arrow = idx < seq.length - 1 ? `<span class="seq-arrow">→</span>` : "";
+        return `<span class="seq-step-chip ${cls}" data-seq-idx="${idx}" title="클릭해서 ${idx + 1}번 컷 각도 편집"><span class="seq-step-num">${idx + 1}</span><span>${escapeHtml(loc.label)}</span><span class="seq-step-angle">${escapeHtml(tag)}</span><button type="button" class="seq-step-del" data-seq-del="${idx}" aria-label="단계 삭제">×</button></span>${arrow}`;
+      })
+      .join("");
+
+    trackEl.querySelectorAll("[data-seq-idx]").forEach((chip) => {
+      chip.addEventListener("click", (e) => {
+        if (e.target.closest("[data-seq-del]")) return;
+        const idx = Number(chip.dataset.seqIdx);
+        const curSt = studio.getState();
+        const curSeq = curSt.sequence || [];
+        const nextIdx = (curSt.editingSeqIndex === idx && curSeq.length >= 2) ? -1 : idx;
+        studio.focusSequenceStep(nextIdx);
+        renderLongtakeBar();
+        renderStudioControls();
+        updateStudioPrompt();
+      });
+    });
+
+    trackEl.querySelectorAll("[data-seq-del]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        studio.removeFromSequence(Number(btn.dataset.seqDel));
+        isManualPromptEdit = false;
+        renderLongtakeBar();
+        renderStudioControls();
+        updateStudioPrompt();
+      });
+    });
+  }
+
+  $("btn-seq-playall")?.addEventListener("click", () => {
+    if (!studio?.focusSequenceStep) return;
+    studio.focusSequenceStep(-1);
+    renderLongtakeBar();
+    updateStudioPrompt();
+    showToast("롱테이크 전체 연속 재생 모드");
+  });
+
+  $("seq-angle-presets")?.querySelectorAll("[data-yaw]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!studio?.setSequenceStepAngle) return;
+      const st = studio.getState();
+      if (!st.sequence.length) return;
+      const targetIdx = st.editingSeqIndex >= 0
+        ? st.editingSeqIndex
+        : Math.max(0, Math.min(st.sequence.length - 1, st.activeSeqIndex || 0));
+      studio.setSequenceStepAngle(targetIdx, {
+        yaw: Number(btn.dataset.yaw),
+        pitch: Number(btn.dataset.pitch),
+        zoomScale: Number(btn.dataset.zoom),
+      });
+      isManualPromptEdit = false;
+      renderLongtakeBar();
+      updateStudioPrompt();
+    });
+  });
+
+  $("btn-seq-add-current")?.addEventListener("click", () => {
+    if (!studio?.addToSequence) return;
+    const st = studio.getState();
+    const maxSeq = studio.MAX_SEQUENCE || 8;
+    if ((st.sequence || []).length >= maxSeq) {
+      showToast(`롱테이크는 최대 ${maxSeq}단계까지 조합할 수 있습니다`);
+      return;
+    }
+    const nextSeq = studio.addToSequence(st.moveId);
+    isManualPromptEdit = false;
+    renderLongtakeBar();
+    renderStudioControls();
+    updateStudioPrompt();
+    showToast(nextSeq.length >= 2 ? `롱테이크 ${nextSeq.length}단계 적용 · 컷 클릭 시 각도 개별 편집` : "1단계 담김 · 다음 기법의 + 버튼을 눌러보세요");
+  });
+
+  const showcaseSelectEl = $("seq-showcase-select");
+  if (showcaseSelectEl && Array.isArray(Studio3D.LONGTAKE_SHOWCASES)) {
+    showcaseSelectEl.innerHTML = `<option value="">✨ X 쇼케이스 롱테이크 ▾</option>` +
+      Studio3D.LONGTAKE_SHOWCASES
+        .map((sc) => `<option value="${escapeHtml(sc.id)}">${escapeHtml(sc.label)}</option>`)
+        .join("");
+    showcaseSelectEl.addEventListener("change", () => {
+      const id = showcaseSelectEl.value;
+      if (!id || !studio?.applyShowcaseLongtake) return;
+      const sc = studio.applyShowcaseLongtake(id);
+      if (!sc) return;
+      selectedAtmos.clear();
+      (sc.atmospheres || []).forEach((a) => selectedAtmos.add(a));
+      studio.setAtmospheres([...selectedAtmos]);
+      hasManualPrevisDuration = false;
+      userManualPaused = false;
+      autoPausedForEdit = false;
+      activeScenePreset = "";
+      isManualPromptEdit = false;
+      renderAtmospheres();
+      renderStageBuilder();
+      renderLongtakeBar();
+      renderStudioControls();
+      updateStudioPrompt();
+      showToast(`${sc.label} 적용 · 아래 '프리비즈 영상 저장'으로 바로 MP4 저장 가능`);
+    });
+  }
+
+  $("btn-seq-clear")?.addEventListener("click", () => {
+    if (!studio?.clearSequence) return;
+    studio.clearSequence();
+    if (showcaseSelectEl) showcaseSelectEl.value = "";
+    isManualPromptEdit = false;
+    renderLongtakeBar();
+    renderStudioControls();
+    updateStudioPrompt();
+    showToast("단독 모드로 복귀했습니다");
+  });
+
+  window.addEventListener("cineprompt-seq-step", (ev) => {
+    if (!studio) return;
+    const st = studio.getState();
+    if (st.editingSeqIndex >= 0) return;
+    const idx = Number(ev.detail?.index ?? 0);
+    document.querySelectorAll(".seq-step-chip").forEach((el) => {
+      el.classList.toggle("is-playing", Number(el.dataset.seqIdx) === idx);
+    });
+    document.querySelectorAll(".tl-block").forEach((el) => {
+      el.classList.toggle("is-active-play", Number(el.dataset.tlIdx) === idx);
+    });
+  });
+
+  window.addEventListener("cineprompt-playhead", (ev) => {
+    const playheadEl = $("tl-playhead");
+    const readoutEl = $("seq-time-readout");
+    if (!playheadEl && !readoutEl) return;
+    const total = Math.max(0.8, Number(ev.detail?.total) || 3);
+    const time = Math.max(0, Math.min(total, Number(ev.detail?.time) || 0));
+    if (playheadEl) playheadEl.style.left = `${(time * getTimelinePxPerSec()).toFixed(1)}px`;
+    if (readoutEl) readoutEl.textContent = `${time.toFixed(1)}s / ${total.toFixed(1)}s`;
+  });
+
+  // Timeline ruler click/drag scrubbing
+  const tlRuler = $("tl-ruler");
+  if (tlRuler) {
+    const scrubTo = (clientX) => {
+      if (!studio?.seekSequenceTime) return;
+      const st = studio.getState();
+      if (!st.sequence.length) return;
+      const rect = tlRuler.getBoundingClientRect();
+      const targetSec = Math.max(0, Math.min(st.seqTotalDuration || 3, (clientX - rect.left) / getTimelinePxPerSec()));
+      studio.seekSequenceTime(targetSec);
+    };
+    tlRuler.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      scrubTo(e.clientX);
+      try { tlRuler.setPointerCapture(e.pointerId); } catch {}
+      const onMove = (ev) => scrubTo(ev.clientX);
+      const onUp = (ev) => {
+        try { tlRuler.releasePointerCapture(ev.pointerId); } catch {}
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    });
+  }
+
+  // Per-cut timing +/- buttons
+  const adjustTiming = (deltaDur, deltaTrans) => {
+    if (!studio?.setSequenceStepTiming) return;
+    const st = studio.getState();
+    const seq = st.sequence || [];
+    if (!seq.length) return;
+    const idx = st.editingSeqIndex >= 0 ? st.editingSeqIndex : Math.max(0, Math.min(seq.length - 1, selectedTimingIdx));
+    const step = seq[idx];
+    if (!step) return;
+    isManualPromptEdit = false;
+    studio.setSequenceStepTiming(idx, {
+      duration: deltaDur ? (Number(step.duration) || 3.0) + deltaDur : undefined,
+      transition: deltaTrans ? (Number(step.transition ?? 0.6)) + deltaTrans : undefined,
+    });
+    renderLongtakeBar();
+    updateStudioPrompt();
+  };
+  $("btn-cut-dur-minus")?.addEventListener("click", () => adjustTiming(-0.5, 0));
+  $("btn-cut-dur-plus")?.addEventListener("click", () => adjustTiming(0.5, 0));
+  $("btn-cut-trans-minus")?.addEventListener("click", () => adjustTiming(0, -0.2));
+  $("btn-cut-trans-plus")?.addEventListener("click", () => adjustTiming(0, 0.2));
+  $("previs-duration")?.addEventListener("change", () => {
+    hasManualPrevisDuration = $("previs-duration").value !== "timeline";
+  });
+
   // 3D Pre-vis Video Export (clean WebGL + optional Weather FX, zero HUD/minimap)
   const previsBtn = $("btn-export-previs");
   previsBtn?.addEventListener("click", async () => {
     if (!studio?.exportPrevisVideo || previsBtn.disabled) return;
     const aspect = $("previs-aspect")?.value || "16:9";
-    const durationSec = Number($("previs-duration")?.value || 5);
+    const rawDurVal = $("previs-duration")?.value || "5";
+    const durationSec = rawDurVal === "timeline" ? "timeline" : (Number(rawDurVal) || 5);
     const origText = previsBtn.textContent;
     previsBtn.disabled = true;
     previsBtn.textContent = "렌더링 중 0%";
@@ -629,22 +1135,76 @@
 
   $("studio-poses").querySelectorAll("[data-pose]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      isManualPromptEdit = false;
       studio.setPose(btn.dataset.pose);
       renderStudioControls();
+      updateStudioPrompt();
     });
   });
 
+  $("studio-pose-select")?.addEventListener("change", (e) => {
+    isManualPromptEdit = false;
+    studio.setPose(e.target.value);
+    renderStudioControls();
+    updateStudioPrompt();
+  });
+
+  const stepHeroPose = (dir) => {
+    const list = Studio3D.POSES || [];
+    if (!list.length || !studio) return;
+    const curId = studio.getState().poseId || "neutral";
+    const curIdx = Math.max(0, list.findIndex((p) => p.id === curId));
+    const next = list[(curIdx + dir + list.length) % list.length];
+    isManualPromptEdit = false;
+    studio.setPose(next.id);
+    renderStudioControls();
+    updateStudioPrompt();
+  };
+  $("btn-pose-prev")?.addEventListener("click", () => stepHeroPose(-1));
+  $("btn-pose-next")?.addEventListener("click", () => stepHeroPose(1));
+
   $("move-search").addEventListener("input", renderStudioControls);
 
+  function syncPlayButtons(playing) {
+    const d = ui();
+    const topBtn = $("studio-play-btn");
+    if (topBtn) {
+      topBtn.classList.toggle("is-on", playing);
+      topBtn.setAttribute("aria-pressed", String(playing));
+      topBtn.textContent = playing ? d.playOn : d.playOff;
+    }
+    const vpBtn = $("btn-viewport-play");
+    if (vpBtn) {
+      vpBtn.classList.toggle("is-playing", playing);
+      vpBtn.classList.toggle("is-paused", !playing);
+      vpBtn.setAttribute("aria-pressed", String(playing));
+      vpBtn.textContent = playing ? "⏸ 멈춤" : "▶ 재생";
+    }
+  }
+
   $("studio-play-btn").addEventListener("click", () => {
+    autoPausedForEdit = false;
     const playing = studio.togglePlay();
-    const btn = $("studio-play-btn");
-    btn.classList.toggle("is-on", playing);
-    btn.setAttribute("aria-pressed", String(playing));
-    btn.textContent = playing ? ui().playOn : ui().playOff;
+    userManualPaused = !playing;
+    syncPlayButtons(playing);
   });
 
   $("studio-reset-btn").addEventListener("click", () => {
+    isManualPromptEdit = false;
+    studio.resetView();
+    showToast(ui().resetToast);
+  });
+
+  $("btn-viewport-play")?.addEventListener("click", () => {
+    if (!studio?.togglePlay) return;
+    autoPausedForEdit = false;
+    const playing = studio.togglePlay();
+    userManualPaused = !playing;
+    syncPlayButtons(playing);
+  });
+
+  $("btn-viewport-reset")?.addEventListener("click", () => {
+    if (!studio?.resetView) return;
     isManualPromptEdit = false;
     studio.resetView();
     showToast(ui().resetToast);
@@ -661,12 +1221,12 @@
   // Intuitive zoom slider: right (+) zooms IN (smaller dragZoomScale), left (-) zooms OUT (larger dragZoomScale)
   const setZoomByFactor = (factor) => {
     isManualPromptEdit = false;
-    const clamped = Math.max(0.57, Math.min(1.82, Number(factor) || 1));
+    const clamped = Math.max(0.25, Math.min(1.82, Number(factor) || 1));
     studio.setZoomScale(1 / clamped);
   };
   $("side-zoom").addEventListener("input", (e) => setZoomByFactor(e.target.value));
-  $("btn-zoom-out").addEventListener("click", () => setZoomByFactor((1 / (studio.getState().dragZoomScale || 1)) - 0.18));
-  $("btn-zoom-in").addEventListener("click", () => setZoomByFactor((1 / (studio.getState().dragZoomScale || 1)) + 0.18));
+  $("btn-zoom-out").addEventListener("click", () => setZoomByFactor((1 / (studio.getState().dragZoomScale || 1)) * 0.80));
+  $("btn-zoom-in").addEventListener("click", () => setZoomByFactor((1 / (studio.getState().dragZoomScale || 1)) * 1.22));
   $("side-zoom-presets").querySelectorAll("[data-zoom-factor]").forEach((btn) => {
     btn.addEventListener("click", () => setZoomByFactor(btn.dataset.zoomFactor));
   });
@@ -725,10 +1285,252 @@
     copyText($("prompt-output").value, ui().copyToast, e.currentTarget, ui().copyBtn);
   });
 
+  let activeScenePreset = "solo";
+  let userManualPaused = false;
+  let autoPausedForEdit = false;
+
+  function renderInteractionMode(st) {
+    const mode = st.interactionMode || "camera";
+    const canvasEl = $("studio-canvas");
+    if (canvasEl) canvasEl.dataset.canvasMode = mode;
+    $("canvas-mode-pills")?.querySelectorAll("[data-cmode]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.cmode === mode);
+    });
+    syncPlayButtons(Boolean(st.playing));
+  }
+
+  $("canvas-mode-pills")?.querySelectorAll("[data-cmode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!studio) return;
+      const nextMode = btn.dataset.cmode;
+      const curState = studio.getState();
+      if ((nextMode === "move" || nextMode === "rotate") && curState.playing && !userManualPaused) {
+        autoPausedForEdit = true;
+        studio.setPlaying(false);
+      } else if (nextMode === "camera" && autoPausedForEdit && !userManualPaused && !curState.playing) {
+        autoPausedForEdit = false;
+        studio.setPlaying(true);
+      }
+      studio.setInteractionMode(nextMode);
+    });
+  });
+
+  function renderStageBuilder() {
+    if (!studio) return;
+    const st = studio.getState();
+    renderInteractionMode(st);
+    const props = st.sceneProps || [];
+    const maxProps = studio.MAX_STAGE_PROPS || 10;
+    const badge = $("stage-count-badge");
+    const clearBtn = $("btn-stage-clear");
+    const presetsEl = $("stage-presets");
+    const addBtnsEl = $("stage-add-btns");
+    const chipsEl = $("stage-prop-chips");
+    const editorEl = $("stage-prop-editor");
+    if (!presetsEl || !addBtnsEl) return;
+
+    if (badge) {
+      badge.textContent = `${props.length}/${maxProps}개`;
+      badge.classList.toggle("is-active-count", props.length > 0);
+    }
+    if (clearBtn) clearBtn.hidden = props.length === 0;
+
+    if (!presetsEl.dataset.ready) {
+      presetsEl.dataset.ready = "1";
+      presetsEl.innerHTML = (Studio3D.SCENE_PRESETS || [])
+        .map((pr) => `<button type="button" class="stage-preset-btn ${activeScenePreset === pr.id ? "is-active" : ""}" data-scene-preset="${escapeHtml(pr.id)}">${escapeHtml(pr.label)}</button>`)
+        .join("");
+      presetsEl.querySelectorAll("[data-scene-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeScenePreset = btn.dataset.scenePreset;
+          isManualPromptEdit = false;
+          studio.applyScenePreset(activeScenePreset);
+          renderStageBuilder();
+          updateStudioPrompt();
+        });
+      });
+    } else {
+      presetsEl.querySelectorAll("[data-scene-preset]").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.scenePreset === activeScenePreset);
+      });
+    }
+
+    if (!addBtnsEl.dataset.ready) {
+      addBtnsEl.dataset.ready = "1";
+      addBtnsEl.innerHTML = (Studio3D.SCENE_PROPS || [])
+        .map((sp) => `<button type="button" class="stage-add-btn" data-prop-add="${escapeHtml(sp.id)}">+ ${sp.icon} ${escapeHtml(sp.label)}</button>`)
+        .join("");
+      addBtnsEl.querySelectorAll("[data-prop-add]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const curCount = (studio.getState().sceneProps || []).length;
+          if (curCount >= maxProps) {
+            showToast(`오브제는 최대 ${maxProps}개까지 배치할 수 있습니다`);
+            return;
+          }
+          activeScenePreset = "";
+          isManualPromptEdit = false;
+          studio.addSceneProp(btn.dataset.propAdd);
+          renderStageBuilder();
+          updateStudioPrompt();
+        });
+      });
+    }
+
+    if (chipsEl) {
+      const hasHeroMoved = Math.abs(st.heroX || 0) > 0.05 || Math.abs(st.heroZ || 0) > 0.05 || Math.abs(st.heroRotDeg || 0) > 1;
+      const showChips = props.length > 0 || st.selectedPropId === "__hero__" || hasHeroMoved;
+      chipsEl.hidden = !showChips;
+      const chipsSig = `${st.selectedPropId || ""}|${props.map((p) => `${p.uid}:${p.type}`).join(",")}`;
+      if (showChips && chipsEl.dataset.chipsSig !== chipsSig) {
+        chipsEl.dataset.chipsSig = chipsSig;
+        const heroChip = `<span class="stage-prop-chip ${st.selectedPropId === "__hero__" ? "is-selected" : ""}" data-prop-sel="__hero__">🎯 기본 주인공</span>`;
+        const propChips = props
+          .map((p, idx) => {
+            const spec = (Studio3D.SCENE_PROPS || []).find((s) => s.id === p.type);
+            const isSel = p.uid === st.selectedPropId;
+            return `<span class="stage-prop-chip ${isSel ? "is-selected" : ""}" data-prop-sel="${escapeHtml(p.uid)}">${spec?.icon || "📦"} ${idx + 1}. ${escapeHtml(spec?.label || p.type)}<button type="button" class="seq-step-del" data-prop-del="${escapeHtml(p.uid)}" aria-label="오브제 삭제">×</button></span>`;
+          })
+          .join("");
+        chipsEl.innerHTML = heroChip + propChips;
+
+        chipsEl.querySelectorAll("[data-prop-sel]").forEach((el) => {
+          el.addEventListener("click", (e) => {
+            if (e.target.closest("[data-prop-del]")) return;
+            studio.selectSceneProp(el.dataset.propSel);
+            renderStageBuilder();
+          });
+        });
+        chipsEl.querySelectorAll("[data-prop-del]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            activeScenePreset = "";
+            isManualPromptEdit = false;
+            studio.removeSceneProp(btn.dataset.propDel);
+            renderStageBuilder();
+            updateStudioPrompt();
+          });
+        });
+      }
+    }
+
+    const isHeroSel = st.selectedPropId === "__hero__";
+    const sel = isHeroSel
+      ? { uid: "__hero__", type: "__hero__", x: st.heroX || 0, y: 0, z: st.heroZ || 0, rotDeg: st.heroRotDeg || 0, scale: 1 }
+      : (props.find((p) => p.uid === st.selectedPropId) || null);
+
+    if (editorEl) {
+      editorEl.hidden = !sel;
+      if (sel) {
+        const spec = isHeroSel ? null : (Studio3D.SCENE_PROPS || []).find((s) => s.id === sel.type);
+        $("stage-editor-title").textContent = isHeroSel
+          ? "🎯 기본 주인공 위치·방향 조절"
+          : `${spec?.icon || ""} ${spec?.label || sel.type} 위치·크기 조절`;
+        const delBtn = $("btn-prop-delete");
+        if (delBtn) delBtn.textContent = isHeroSel ? "원위치 (0,0)" : "오브제 삭제";
+        $("prop-x").value = String(sel.x ?? 0);
+        $("prop-val-x").textContent = `${Number(sel.x || 0).toFixed(1)}m`;
+        $("prop-y").closest(".stage-slider-item").hidden = isHeroSel;
+        $("prop-scale").closest(".stage-slider-item").hidden = isHeroSel;
+        $("prop-y").value = String(sel.y ?? 0);
+        $("prop-val-y").textContent = `${Number(sel.y || 0).toFixed(1)}m`;
+        $("prop-z").value = String(sel.z ?? 0);
+        $("prop-val-z").textContent = `${Number(sel.z || 0).toFixed(1)}m`;
+        $("prop-rot").value = String(sel.rotDeg ?? 0);
+        $("prop-val-rot").textContent = `${Math.round(sel.rotDeg || 0)}°`;
+        $("prop-scale").value = String(sel.scale ?? 1);
+        $("prop-val-scale").textContent = `${Number(sel.scale || 1).toFixed(2)}x`;
+        const poseRow = $("prop-pose-row");
+        if (poseRow) {
+          poseRow.hidden = sel.type !== "mannequin";
+          const curPropPose = sel.pose || "neutral";
+          $("prop-pose-pills")?.querySelectorAll("[data-prop-pose]").forEach((b) => {
+            b.classList.toggle("is-active", b.dataset.propPose === curPropPose);
+          });
+          const pSel = $("prop-pose-select");
+          if (pSel && !pSel.dataset.ready && Studio3D.POSES) {
+            pSel.dataset.ready = "1";
+            const groups = [...new Set(Studio3D.POSES.map((p) => p.group))];
+            pSel.innerHTML = groups.map((grp) => {
+              const opts = Studio3D.POSES
+                .filter((p) => p.group === grp)
+                .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
+                .join("");
+              return `<optgroup label="${escapeHtml(grp)}">${opts}</optgroup>`;
+            }).join("");
+          }
+          if (pSel) pSel.value = curPropPose;
+        }
+      }
+    }
+  }
+
+  $("btn-stage-clear")?.addEventListener("click", () => {
+    activeScenePreset = "solo";
+    isManualPromptEdit = false;
+    studio?.clearSceneProps?.();
+    renderStageBuilder();
+    updateStudioPrompt();
+    showToast("배치된 오브제를 모두 비웠습니다");
+  });
+
+  $("btn-prop-delete")?.addEventListener("click", () => {
+    const selId = studio?.getState?.().selectedPropId;
+    if (!selId) return;
+    isManualPromptEdit = false;
+    if (selId === "__hero__") {
+      studio.resetHeroTransform?.();
+    } else {
+      activeScenePreset = "";
+      studio.removeSceneProp(selId);
+    }
+    renderStageBuilder();
+    updateStudioPrompt();
+  });
+
+  [
+    ["prop-x", "x"],
+    ["prop-y", "y"],
+    ["prop-z", "z"],
+    ["prop-rot", "rotDeg"],
+    ["prop-scale", "scale"]
+  ].forEach(([elId, key]) => {
+    $(elId)?.addEventListener("input", (e) => {
+      const selId = studio?.getState?.().selectedPropId;
+      if (!selId) return;
+      isManualPromptEdit = false;
+      studio.updateSceneProp(selId, { [key]: Number(e.target.value) });
+      renderStageBuilder();
+      updateStudioPrompt();
+    });
+  });
+
+  $("prop-pose-pills")?.querySelectorAll("[data-prop-pose]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const selId = studio?.getState?.().selectedPropId;
+      if (!selId) return;
+      isManualPromptEdit = false;
+      studio.updateSceneProp(selId, { pose: btn.dataset.propPose });
+      renderStageBuilder();
+      updateStudioPrompt();
+    });
+  });
+
+  $("prop-pose-select")?.addEventListener("change", (e) => {
+    const selId = studio?.getState?.().selectedPropId;
+    if (!selId) return;
+    isManualPromptEdit = false;
+    studio.updateSceneProp(selId, { pose: e.target.value });
+    renderStageBuilder();
+    updateStudioPrompt();
+  });
+
   // Boot 3D Studio
   studio = Studio3D.create($("studio-canvas"), $("studio-mini"), () => {
     if (studio && studio.getState().dragging) isManualPromptEdit = false;
+    if (studio && (studio.getState().sequence || []).length > 0) renderLongtakeBar();
+    if (studio) renderStageBuilder();
     updateStudioPrompt();
   });
+  renderStageBuilder();
   applyLanguage(activeLang);
 })();
