@@ -477,9 +477,19 @@
     const poseStrip = $("pose-strip-group");
     if (poseStrip) {
       poseStrip.hidden = st.subjectId !== "human";
+      const curMotion = st.motionId || "none";
+      const motionStrip = $("motion-strip-group");
+      if (motionStrip) {
+        motionStrip.hidden = st.subjectId !== "human";
+        $("studio-motions")?.querySelectorAll("[data-motion]").forEach((b) => {
+          const match = b.dataset.motion === curMotion;
+          b.classList.toggle("is-active", match);
+          b.setAttribute("aria-pressed", String(match));
+        });
+      }
       const curPose = st.poseId || "neutral";
       $("studio-poses").querySelectorAll("[data-pose]").forEach((b) => {
-        b.classList.toggle("is-active", b.dataset.pose === curPose);
+        b.classList.toggle("is-active", curMotion === "none" && b.dataset.pose === curPose);
       });
       const selEl = $("studio-pose-select");
       if (selEl && !selEl.dataset.ready && Studio3D.POSES) {
@@ -1173,6 +1183,15 @@
     btn.addEventListener("click", () => {
       isManualPromptEdit = false;
       studio.setPose(btn.dataset.pose);
+      renderStudioControls();
+      updateStudioPrompt();
+    });
+  });
+
+  $("studio-motions")?.querySelectorAll("[data-motion]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      isManualPromptEdit = false;
+      studio.setMotion?.(btn.dataset.motion || "none", 0.35);
       renderStudioControls();
       updateStudioPrompt();
     });

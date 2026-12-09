@@ -63,11 +63,26 @@ function createRiggedMannequin(onReady, opts = {}) {
 
   const groundY = withPlinth ? 0.05 : 0.0;
   let modelRoot = null;
+  let neutralBaseY = groundY;
   let baseHipsY = 103.991;
   let soleOffset = null;
   const bones = {};
   const tmpVec = new THREE.Vector3();
   let currentPose = opts.initialPose || "neutral";
+
+  const CLIP_NAMES = ["agree", "headShake", "idle", "run", "sad_pose", "sneak_pose", "walk"];
+  let mixer = null;
+  const actions = {};
+  let activeMotionId = "none";
+  let activeAction = null;
+
+  function stopAllMotionActions() {
+    Object.values(actions).forEach((act) => {
+      act.stop();
+      act.setEffectiveWeight(0);
+    });
+    activeAction = null;
+  }
 
   function getBone(shortName) {
     return bones[`mixamorig:${shortName}`] || bones[`mixamorig${shortName}`] || bones[shortName] || null;
@@ -272,6 +287,10 @@ function createRiggedMannequin(onReady, opts = {}) {
   // Exact FK-calibrated bone-space poses for Xbot (local +Z = front, LeftArm = +X, RightArm = -X)
   function applyPose(poseId = "neutral") {
     currentPose = poseId;
+    if (activeMotionId !== "none") {
+      activeMotionId = "none";
+      stopAllMotionActions();
+    }
     if (!modelRoot) return;
     resetAllBones();
 
@@ -433,7 +452,50 @@ function createRiggedMannequin(onReady, opts = {}) {
     }
   }
 
-  function mountScene(clonedScene) {
+  function setMotion(motionId = "none", fadeSec = 0.35) {
+    const nextId = motionId && CLIP_NAMES.includes(motionId) ? motionId : "none";
+    activeMotionId = nextId;
+    if (!modelRoot || !mixer) return;
+
+    if (nextId === "none") {
+      stopAllMotionActions();
+      applyPose(currentPose);
+      return;
+    }
+
+    const nextAction = actions[nextId];
+    if (!nextAction) {
+      activeMotionId = "none";
+      stopAllMotionActions();
+      applyPose(currentPose);
+      return;
+    }
+
+    const hips = getBone("Hips");
+    if (hips) hips.position.set(0, baseHipsY, 2.076);
+    modelRoot.position.y = neutralBaseY;
+
+    nextAction.enabled = true;
+    nextAction.setEffectiveTimeScale(1);
+    nextAction.setEffectiveWeight(1);
+
+    if (activeAction && activeAction !== nextAction) {
+      nextAction.reset();
+      nextAction.play();
+      activeAction.crossFadeTo(nextAction, fadeSec, true);
+    } else {
+      nextAction.reset();
+      nextAction.play();
+    }
+    activeAction = nextAction;
+  }
+
+  function updateMotion(dt = 0) {
+    if (activeMotionId === "none" || !mixer || !activeAction) return;
+    if (dt > 0) mixer.update(dt);
+  }
+
+  function mountScene(clonedScene, animations = []) {
     modelRoot = clonedScene;
     // Rotate 180° around Y so Xbot's local +Z front faces our camera at -Z!
     modelRoot.rotation.y = Math.PI;
@@ -465,12 +527,26 @@ function createRiggedMannequin(onReady, opts = {}) {
       modelRoot.position.y += groundY - box.min.y;
       modelRoot.updateMatrixWorld(true);
     }
+    neutralBaseY = modelRoot.position.y;
     const neutralMinFootY = getLowestFootWorldY();
     if (isFinite(neutralMinFootY)) {
       soleOffset = neutralMinFootY - groundY;
     }
 
-    if (savedPose !== "neutral") {
+    mixer = new THREE.AnimationMixer(modelRoot);
+    for (const clip of animations || []) {
+      if (CLIP_NAMES.includes(clip.name)) {
+        const act = mixer.clipAction(clip);
+        act.enabled = true;
+        act.setEffectiveTimeScale(1);
+        act.setEffectiveWeight(0);
+        actions[clip.name] = act;
+      }
+    }
+
+    if (activeMotionId !== "none") {
+      setMotion(activeMotionId, 0);
+    } else if (savedPose !== "neutral") {
       applyPose(savedPose);
     }
     onReady?.();
@@ -478,11 +554,18 @@ function createRiggedMannequin(onReady, opts = {}) {
 
   loadXbotGLTF()
     .then((gltf) => {
-      mountScene(SkeletonUtils.clone(gltf.scene));
+      mountScene(SkeletonUtils.clone(gltf.scene), gltf.animations || []);
     })
     .catch(() => {});
 
-  return { group: root, applyPose, getPose: () => currentPose };
+  return {
+    group: root,
+    applyPose,
+    getPose: () => currentPose,
+    setMotion,
+    getMotion: () => activeMotionId,
+    updateMotion
+  };
 }
 
 function createCarProp() {
@@ -1236,6 +1319,14 @@ function createStudioGL(glCanvas) {
     mannequin.applyPose(poseId);
   }
 
+  function setMotion(motionId, fadeSec = 0.35) {
+    mannequin.setMotion?.(motionId || "none", fadeSec);
+  }
+
+  function stepMotion(dt = 0) {
+    mannequin.updateMotion?.(dt);
+  }
+
   function setCustomImage(img) {
     photoStand.setImage(img);
   }
@@ -1273,6 +1364,8 @@ function createStudioGL(glCanvas) {
     setRenderSize,
     setSubject,
     setPose,
+    setMotion,
+    stepMotion,
     setProps,
     setHeroTransform,
     pickStageObject,

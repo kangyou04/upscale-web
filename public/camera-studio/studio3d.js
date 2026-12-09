@@ -589,6 +589,13 @@
     { id: "reclining", label: "기대어 눕기 (휴식)", group: "앉기·무릎·눕기", en: "reclining and lying back comfortably" }
   ];
 
+  const MOTIONS = [
+    { id: "none", label: "정지", en: "" },
+    { id: "idle", label: "대기", en: "Subject action: breathing gently in a relaxed idle stance" },
+    { id: "walk", label: "걷기", en: "Subject action: walking steadily forward with natural arm and leg swing" },
+    { id: "run", label: "달리기", en: "Subject action: running dynamically forward with energetic stride and momentum" }
+  ];
+
   const SCENE_PROPS = [
     { id: "mannequin", label: "사람 추가", icon: "🧍", shortMini: "P", en: "additional person figure", defaultY: 0 },
     { id: "car", label: "자동차 모형", icon: "🚗", shortMini: "차", en: "sleek sports sedan car", defaultY: 0 },
@@ -958,6 +965,7 @@
       playing: true,
       lang: "ko",
       poseId: "neutral",
+      motionId: "none",
       atmospheres: [],
       customImage: null,
       sceneProps: [],
@@ -3009,6 +3017,9 @@
           : state.moveId;
         // Bullet-Time slows weather particles to 0.025x Matrix ultra-slow motion (instead of dead 0x freeze)
         state.fxTime += activeId === "bullet-time" ? dt * 0.025 : dt;
+        if (state.motionId !== "none") {
+          glEngine?.stepMotion?.((activeId === "bullet-time" ? dt * 0.025 : dt) * state.speed);
+        }
         drawFrame();
         if (state.sequence.length > 0) {
           window.dispatchEvent(new CustomEvent("cineprompt-playhead", {
@@ -3138,7 +3149,11 @@
         state.heroRotDeg = 0;
         glEngine?.setHeroTransform?.({ x: 0, z: 0, rotDeg: 0 });
         state.poseId = sc.poseId || "neutral";
-        if (glEngine) glEngine.setPose(state.poseId);
+        state.motionId = "none";
+        if (glEngine) {
+          glEngine.setMotion?.("none", 0);
+          glEngine.setPose(state.poseId);
+        }
         state.lightId = sc.lightId || "none";
         state.baseLensMm = sc.lensMm || 35;
         state.speed = sc.speed || 1.0;
@@ -3243,7 +3258,11 @@
         state.heroRotDeg = 0;
         glEngine?.setHeroTransform?.({ x: 0, z: 0, rotDeg: 0 });
         state.poseId = "neutral";
-        if (glEngine) glEngine.setPose("neutral");
+        state.motionId = "none";
+        if (glEngine) {
+          glEngine.setMotion?.("none", 0);
+          glEngine.setPose("neutral");
+        }
         state.lightId = "none";
         state.expressionId = "none";
         state.baseLensMm = 35;
@@ -3292,7 +3311,23 @@
       },
       setPose(poseId) {
         state.poseId = poseId || "neutral";
-        if (glEngine) glEngine.setPose(state.poseId);
+        state.motionId = "none";
+        if (glEngine) {
+          glEngine.setMotion?.("none", 0);
+          glEngine.setPose(state.poseId);
+        }
+        onStateChange?.();
+      },
+      setMotion(motionId = "none", fadeSec = 0.35) {
+        state.motionId = MOTIONS.some((m) => m.id === motionId) ? motionId : "none";
+        if (glEngine) {
+          if (state.motionId === "none") {
+            glEngine.setMotion?.("none", fadeSec);
+            glEngine.setPose(state.poseId);
+          } else {
+            glEngine.setMotion?.(state.motionId, fadeSec);
+          }
+        }
         onStateChange?.();
       },
       setExpression(id) {
@@ -3593,10 +3628,15 @@
           if (state.baseLensMm !== 35) lensWord = `Lens: ${state.baseLensMm}mm cinema focal length.`;
         }
 
-        const heroPoseObj = state.subjectId === "human" && state.poseId !== "neutral"
+        const heroMotionObj = state.subjectId === "human" && state.motionId !== "none"
+          ? MOTIONS.find((m) => m.id === state.motionId)
+          : null;
+        const heroPoseObj = !heroMotionObj && state.subjectId === "human" && state.poseId !== "neutral"
           ? POSES.find((p) => p.id === state.poseId)
           : null;
-        const heroPoseWord = heroPoseObj ? `Subject pose: ${heroPoseObj.en}.` : "";
+        const heroPoseWord = heroMotionObj?.en
+          ? `${heroMotionObj.en}.`
+          : (heroPoseObj ? `Subject pose: ${heroPoseObj.en}.` : "");
 
         return {
           move: { ...mv, label: locMv.label, viewpoint: activeViewpoint },
@@ -3682,7 +3722,11 @@
             state.t = i / totalFrames;
             state.fxTime = fxSim;
             const curSeqId = state.sequence.length >= 2 ? (state.sequence[state.activeSeqIndex]?.moveId || state.moveId) : state.moveId;
-            fxSim += curSeqId === "bullet-time" ? (1 / fps) * 0.025 : (1 / fps);
+            const simDt = curSeqId === "bullet-time" ? (1 / fps) * 0.025 : (1 / fps);
+            fxSim += simDt;
+            if (state.motionId !== "none") {
+              glEngine?.stepMotion?.(simDt * state.speed);
+            }
 
             drawFrame(true);
             outCtx.clearRect(0, 0, outW, outH);
@@ -3736,6 +3780,7 @@
     EXPRESSIONS,
     SUBJECTS,
     POSES,
+    MOTIONS,
     SCENE_PROPS,
     SCENE_PRESETS,
     LONGTAKE_SHOWCASES,
