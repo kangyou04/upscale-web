@@ -1654,6 +1654,23 @@ html[data-embed="1"] body {
   opacity: 0.65;
   cursor: wait;
 }
+.btn-previs-copy {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-previs-copy:hover {
+  border-color: var(--lime);
+  color: var(--lime);
+}
 
 .longtake-bar {
   display: flex;
@@ -1884,6 +1901,91 @@ html[data-embed="1"] body {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
+}
+.tl-head-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tl-fit-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.tl-fit-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.tl-fit-btn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.tl-fit-btn:hover {
+  border-color: var(--lime);
+  background: color-mix(in srgb, var(--lime) 18%, var(--surface));
+}
+.previs-bridge-pill {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.previs-bridge-pill:hover {
+  border-color: var(--lime);
+  color: var(--ink);
+}
+.previs-bridge-pill.is-active {
+  background: color-mix(in srgb, var(--lime) 20%, var(--surface));
+  border-color: var(--lime);
+  color: var(--ink);
+  font-weight: 800;
+}
+.move-quick-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.move-qtag {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.move-qtag:hover {
+  border-color: var(--lime);
+  color: var(--ink);
+}
+.move-qtag.is-active {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--lime-ink);
+  font-weight: 800;
 }
 .tl-hint {
   font-size: 11px;

@@ -296,7 +296,12 @@
     $("studio-viewpoint").title = move.viewpoint;
 
     const scene = $("scene-input").value.trim();
-    const cameraOnlyPrompt = parts.filter(Boolean).join(" ");
+    const ensureSentence = (txt) => {
+      const s = String(txt || "").trim();
+      if (!s) return "";
+      return /[.!?]$/.test(s) ? s : `${s}.`;
+    };
+    const cameraOnlyPrompt = parts.filter(Boolean).map(ensureSentence).join(" ");
     const atmosList = (I18N.ATMOSPHERES || []).filter((a) => selectedAtmos.has(a.id));
     const atmosPrompt = atmosList.length
       ? activePromptStyle === "concise"
@@ -329,7 +334,10 @@
 
     if (!isManualPromptEdit) {
       const cleanScene = scene ? (/[.!?]$/.test(scene) ? scene : `${scene}.`) : "";
-      const assembled = [cleanScene, cameraOnlyPrompt, atmosPrompt, modelObj?.suffix || ""].filter(Boolean).join(" ");
+      const bridgeClause = includePrevisBridge
+        ? "Use the attached reference photograph as the photorealistic live-action visual subject and strictly follow the exact camera movement and timing from the attached 3D previs video (never render 3D mannequins or gray grid)."
+        : "";
+      const assembled = [bridgeClause, cleanScene, cameraOnlyPrompt, atmosPrompt, modelObj?.suffix || ""].filter(Boolean).join(" ");
       $("prompt-output").value = assembled;
     }
     $("prompt-manual-badge").hidden = !isManualPromptEdit;
@@ -581,6 +589,7 @@
   let selectedTimingIdx = 0;
   let isTimelineResizing = false;
   let hasManualPrevisDuration = false;
+  let includePrevisBridge = false;
 
   const getTimelinePxPerSec = () => (window.innerWidth <= 760 ? 46 : 54);
 
@@ -964,7 +973,66 @@
     renderLongtakeBar();
     renderStudioControls();
     updateStudioPrompt();
-    showToast("단독 모드로 복귀했습니다");
+    showToast("카메라 컷을 비워 단독 모드로 복귀했습니다");
+  });
+
+  $("btn-scene-reset-all")?.addEventListener("click", () => {
+    if (!studio?.resetAllScene) return;
+    studio.resetAllScene();
+    selectedAtmos.clear();
+    if (showcaseSelectEl) showcaseSelectEl.value = "";
+    activeScenePreset = "solo";
+    hasManualPrevisDuration = false;
+    userManualPaused = false;
+    autoPausedForEdit = false;
+    isManualPromptEdit = false;
+    renderAtmospheres();
+    renderStageBuilder();
+    renderLongtakeBar();
+    renderStudioControls();
+    updateStudioPrompt();
+    showToast("롱테이크·소품·날씨·각도를 기본 상태로 초기화했습니다");
+  });
+
+  $("tl-fit-group")?.querySelectorAll("[data-seq-fit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!studio?.fitSequenceToDuration) return;
+      const target = Number(btn.dataset.seqFit) || 8;
+      const nextTotal = studio.fitSequenceToDuration(target);
+      hasManualPrevisDuration = false;
+      isManualPromptEdit = false;
+      renderLongtakeBar();
+      updateStudioPrompt();
+      showToast(`전체 타임라인을 ${nextTotal.toFixed(1)}초에 자동 맞춤했습니다`);
+    });
+  });
+
+  $("btn-previs-bridge")?.addEventListener("click", (e) => {
+    includePrevisBridge = !includePrevisBridge;
+    const btn = e.currentTarget;
+    btn.classList.toggle("is-active", includePrevisBridge);
+    btn.setAttribute("aria-pressed", String(includePrevisBridge));
+    isManualPromptEdit = false;
+    updateStudioPrompt();
+    showToast(includePrevisBridge ? "프리비즈 MP4 실사 연동 문구를 프롬프트에 포함했습니다" : "프리비즈 연동 문구를 해제했습니다");
+  });
+
+  $("btn-copy-quick-prompt")?.addEventListener("click", (e) => {
+    copyText($("prompt-output").value, ui().copyToast, e.currentTarget, "📋 프롬프트 복사");
+  });
+
+  $("move-quick-tags")?.querySelectorAll("[data-qtag]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const searchEl = $("move-search");
+      if (!searchEl) return;
+      const tag = btn.dataset.qtag || "";
+      const nextVal = searchEl.value.trim() === tag ? "" : tag;
+      searchEl.value = nextVal;
+      $("move-quick-tags").querySelectorAll("[data-qtag]").forEach((b) => {
+        b.classList.toggle("is-active", Boolean(nextVal) && b.dataset.qtag === nextVal);
+      });
+      renderStudioControls();
+    });
   });
 
   window.addEventListener("cineprompt-seq-step", (ev) => {
@@ -1037,8 +1105,8 @@
   };
   $("btn-cut-dur-minus")?.addEventListener("click", () => adjustTiming(-0.5, 0));
   $("btn-cut-dur-plus")?.addEventListener("click", () => adjustTiming(0.5, 0));
-  $("btn-cut-trans-minus")?.addEventListener("click", () => adjustTiming(0, -0.2));
-  $("btn-cut-trans-plus")?.addEventListener("click", () => adjustTiming(0, 0.2));
+  $("btn-cut-trans-minus")?.addEventListener("click", () => adjustTiming(0, -0.1));
+  $("btn-cut-trans-plus")?.addEventListener("click", () => adjustTiming(0, 0.1));
   $("previs-duration")?.addEventListener("change", () => {
     hasManualPrevisDuration = $("previs-duration").value !== "timeline";
   });
