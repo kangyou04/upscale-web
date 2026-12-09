@@ -947,6 +947,7 @@
     const state = {
       moveId: "orbit-360",
       sequence: [],
+      previewSingleMove: false,
       activeSeqIndex: 0,
       editingSeqIndex: -1,
       lightId: "none",
@@ -1857,9 +1858,7 @@
       let cursor = 0;
       const segments = (Array.isArray(seq) ? seq : []).map((step) => {
         const dur = Math.max(0.8, Math.min(10.0, Math.round((Number(step.duration) || 3.0) * 10) / 10));
-        const maxTrans = Math.min(2.0, Math.round(dur * 0.45 * 10) / 10);
-        const rawTrans = step.transition === undefined ? 0.6 : Number(step.transition);
-        const trans = Math.max(0.0, Math.min(maxTrans, Math.round((Number.isFinite(rawTrans) ? rawTrans : 0.6) * 10) / 10));
+        const trans = 0.0;
         const seg = { step, duration: dur, transition: trans, start: cursor, end: cursor + dur };
         cursor = Math.round((cursor + dur) * 100) / 100;
         return seg;
@@ -1928,7 +1927,7 @@
         ? state.editingSeqIndex
         : -1;
 
-      if (seq.length > 0) {
+      if (!state.previewSingleMove && seq.length > 0) {
         const { segments, totalDuration } = getSequenceTiming(seq);
         state.seqTotalDuration = totalDuration;
 
@@ -1945,16 +1944,18 @@
         if (seq.length >= 2) {
           const curTime = state.exportPhaseNorm !== null
             ? Math.max(0, Math.min(0.99999, state.exportPhaseNorm)) * totalDuration
-            : ((timeSec % totalDuration + totalDuration) % totalDuration);
+            : Math.max(0, Math.min(totalDuration, timeSec));
           state.seqCurrentTime = curTime;
-          let idx = segments.findIndex((s) => curTime >= s.start && curTime < s.end);
+          let idx = curTime >= totalDuration - 0.0001
+            ? segments.length - 1
+            : segments.findIndex((s) => curTime >= s.start && curTime < s.end);
           if (idx < 0) idx = segments.length - 1;
           state.activeSeqIndex = idx;
 
           const chainedAngles = resolveChainedStepAngles(segments);
           const seg = segments[idx];
           const curAng = chainedAngles[idx];
-          const localElapsed = Math.max(0, curTime - seg.start);
+          const localElapsed = Math.max(0, Math.min(seg.duration, curTime - seg.start));
           const localP = Math.max(0, Math.min(1, localElapsed / seg.duration));
           const curPose = applyAngleOffset(
             computeSingleMovePose(seg.step.moveId, localP, localElapsed, true),
@@ -2993,6 +2994,15 @@
       if (state.playing && !stageDrag) {
         const prevIdx = state.activeSeqIndex;
         state.t += dt * state.speed;
+        let finishedLongtake = false;
+        if (!state.previewSingleMove && state.sequence.length >= 2 && state.editingSeqIndex < 0) {
+          const totalDur = getSequenceTiming(state.sequence).totalDuration;
+          if (state.t >= totalDur) {
+            state.t = totalDur;
+            state.playing = false;
+            finishedLongtake = true;
+          }
+        }
         const activeStep = state.sequence.length > 0 ? state.sequence[state.activeSeqIndex] : null;
         const activeId = (state.sequence.length >= 2 || (state.editingSeqIndex >= 0 && activeStep))
           ? (activeStep?.moveId || state.moveId)
@@ -3013,6 +3023,7 @@
         if (state.sequence.length >= 2 && state.editingSeqIndex < 0 && state.activeSeqIndex !== prevIdx) {
           window.dispatchEvent(new CustomEvent("cineprompt-seq-step", { detail: { index: state.activeSeqIndex } }));
         }
+        if (finishedLongtake) onStateChange?.();
       } else {
         drawFrame();
       }
@@ -3035,7 +3046,7 @@
           dragZoomScale: ang.zoomScale,
           seqTotalDuration: timing.totalDuration,
           seqCurrentTime: state.seqCurrentTime || 0,
-          sequence: state.sequence.map((s) => ({ duration: 3.0, transition: 0.6, ...s })),
+          sequence: state.sequence.map((s) => ({ duration: 3.0, transition: 0.0, ...s })),
           sceneProps: state.sceneProps.map((p) => ({ ...p })),
         };
       },
@@ -3043,35 +3054,59 @@
         if (!MOVES.some((m) => m.id === id)) return;
         state.moveId = id;
         state.t = 0;
+        state.previewSingleMove = state.sequence.length > 0;
+        state.playing = true;
         // Keep user's custom dragged camera angle so they can test different moves from their chosen framing!
         onStateChange?.();
       },
       addToSequence(id) {
         if (!MOVES.some((m) => m.id === id)) return state.sequence;
+        state.previewSingleMove = false;
+        let nextT = 0;
+        let nextActiveIdx = 0;
         if (state.sequence.length === 0) {
           if (state.moveId && state.moveId !== id) {
             state.sequence = [
-              { moveId: state.moveId, yaw: state.dragYaw, pitch: state.dragPitch, zoomScale: state.dragZoomScale, duration: 3.0, transition: 0.6 },
-              { moveId: id, yaw: 0, pitch: 0, zoomScale: 1.0, duration: 3.0, transition: 0.6 },
+              { moveId: state.moveId, yaw: state.dragYaw, pitch: state.dragPitch, zoomScale: state.dragZoomScale, duration: 3.0, transition: 0.0 },
+              { moveId: id, yaw: state.dragYaw, pitch: state.dragPitch, zoomScale: 1.0, duration: 3.0, transition: 0.0 },
             ];
             state.editingSeqIndex = -1;
           } else {
-            state.sequence = [{ moveId: id, yaw: state.dragYaw, pitch: state.dragPitch, zoomScale: state.dragZoomScale, duration: 3.0, transition: 0.6 }];
+            state.sequence = [{ moveId: id, yaw: state.dragYaw, pitch: state.dragPitch, zoomScale: state.dragZoomScale, duration: 3.0, transition: 0.0 }];
             state.editingSeqIndex = 0;
           }
         } else if (state.sequence.length < 8) {
-          state.sequence = [...state.sequence, { moveId: id, yaw: 0, pitch: 0, zoomScale: 1.0, duration: 3.0, transition: 0.6 }];
+          const prevTotal = getSequenceTiming(state.sequence).totalDuration;
+          const prevStep = state.sequence[state.sequence.length - 1];
+          const wasAtEnd = state.t >= prevTotal - 0.05;
+          state.sequence = [
+            ...state.sequence,
+            {
+              moveId: id,
+              yaw: Number(prevStep?.yaw) || 0,
+              pitch: Number(prevStep?.pitch) || 0,
+              zoomScale: 1.0,
+              duration: 3.0,
+              transition: 0.0,
+            },
+          ];
           state.editingSeqIndex = -1;
+          if (wasAtEnd) {
+            nextT = prevTotal;
+            nextActiveIdx = state.sequence.length - 1;
+          }
         }
         state.moveId = id;
-        state.t = 0;
-        state.activeSeqIndex = Math.max(0, state.editingSeqIndex);
+        state.t = nextT;
+        state.activeSeqIndex = state.editingSeqIndex >= 0 ? state.editingSeqIndex : nextActiveIdx;
+        state.playing = true;
         onStateChange?.();
         return state.sequence.map((s) => ({ ...s }));
       },
       MAX_SEQUENCE: 8,
       removeFromSequence(idx) {
         if (idx < 0 || idx >= state.sequence.length) return state.sequence;
+        state.previewSingleMove = false;
         state.sequence = state.sequence.filter((_, i) => i !== idx);
         if (state.sequence.length === 0) {
           state.editingSeqIndex = -1;
@@ -3087,6 +3122,7 @@
       },
       clearSequence() {
         state.sequence = [];
+        state.previewSingleMove = false;
         state.editingSeqIndex = -1;
         state.t = 0;
         state.activeSeqIndex = 0;
@@ -3122,16 +3158,19 @@
         return { ...sc };
       },
       focusSequenceStep(idx) {
+        state.previewSingleMove = false;
         const i = Number(idx);
         if (!Number.isFinite(i) || i < 0 || i >= state.sequence.length) {
           state.editingSeqIndex = -1;
           state.activeSeqIndex = 0;
+          const totalDur = state.sequence.length >= 2 ? getSequenceTiming(state.sequence).totalDuration : 0;
+          if (totalDur > 0 && state.t >= totalDur - 0.02) state.t = 0;
         } else {
           state.editingSeqIndex = i;
           state.activeSeqIndex = i;
           state.moveId = state.sequence[i].moveId;
+          state.t = 0;
         }
-        state.t = 0;
         onStateChange?.();
       },
       setSequenceStepAngle(idx, opts = {}) {
@@ -3184,10 +3223,7 @@
         }
         seq.forEach((step, idx) => {
           step.duration = scaled[idx];
-          const maxTrans = Math.min(2.0, Math.round(step.duration * 0.45 * 10) / 10);
-          step.transition = idx < seq.length - 1
-            ? Math.max(0.0, Math.min(maxTrans, Math.round((step.transition ?? 0.5) * 10) / 10))
-            : 0.0;
+          step.transition = 0.0;
         });
         state.t = 0;
         state.seqCurrentTime = 0;
@@ -3196,6 +3232,7 @@
       },
       resetAllScene() {
         state.sequence = [];
+        state.previewSingleMove = false;
         state.editingSeqIndex = -1;
         state.activeSeqIndex = 0;
         state.moveId = "orbit-360";
@@ -3226,9 +3263,12 @@
       },
       seekSequenceTime(sec) {
         if (!state.sequence.length) return;
+        state.previewSingleMove = false;
         const { segments, totalDuration } = getSequenceTiming(state.sequence);
-        const clamped = Math.max(0, Math.min(Math.max(0, totalDuration - 0.001), Number(sec) || 0));
-        let idx = segments.findIndex((s) => clamped >= s.start && clamped < s.end);
+        const clamped = Math.max(0, Math.min(totalDuration, Number(sec) || 0));
+        let idx = clamped >= totalDuration - 0.0001
+          ? segments.length - 1
+          : segments.findIndex((s) => clamped >= s.start && clamped < s.end);
         if (idx < 0) idx = segments.length - 1;
         state.editingSeqIndex = -1;
         state.activeSeqIndex = idx;
@@ -3381,12 +3421,22 @@
       },
       MAX_STAGE_PROPS: 10,
       setPlaying(flag) {
-        state.playing = Boolean(flag);
+        const next = Boolean(flag);
+        if (next && state.sequence.length >= 2 && state.editingSeqIndex < 0) {
+          const totalDur = getSequenceTiming(state.sequence).totalDuration;
+          if (state.t >= totalDur - 0.02) state.t = 0;
+        }
+        state.playing = next;
         onStateChange?.();
         return state.playing;
       },
       togglePlay() {
-        state.playing = !state.playing;
+        const next = !state.playing;
+        if (next && state.sequence.length >= 2 && state.editingSeqIndex < 0) {
+          const totalDur = getSequenceTiming(state.sequence).totalDuration;
+          if (state.t >= totalDur - 0.02) state.t = 0;
+        }
+        state.playing = next;
         onStateChange?.();
         return state.playing;
       },
@@ -3425,7 +3475,7 @@
         let speedWord = "";
         let lensWord = "";
 
-        if (Array.isArray(state.sequence) && state.sequence.length >= 2) {
+        if (!state.previewSingleMove && Array.isArray(state.sequence) && state.sequence.length >= 2) {
           const { segments, totalDuration } = getSequenceTiming(state.sequence);
           const stepItems = segments
             .map((seg) => {

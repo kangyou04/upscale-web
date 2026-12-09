@@ -684,13 +684,7 @@
         if (durEl) durEl.textContent = `${dur.toFixed(1)}s`;
         const subEl = blk.querySelector(".tl-block-sub");
         if (subEl) {
-          const transTxt = (seq.length >= 2 && trans >= 0.05) ? ` · 끝전환 ${trans.toFixed(1)}s` : "";
-          subEl.textContent = `${startT.toFixed(1)}-${accStart.toFixed(1)}s${transTxt}`;
-        }
-        const transEl = blk.querySelector(".tl-transition-zone");
-        if (transEl) {
-          const wPct = seq.length >= 2 ? Math.max(0, Math.min(45, (trans / dur) * 100)) : 0;
-          transEl.style.width = `${wPct.toFixed(1)}%`;
+          subEl.textContent = `${startT.toFixed(1)}-${accStart.toFixed(1)}s`;
         }
       });
       return;
@@ -708,14 +702,11 @@
         const startT = cursor;
         cursor += dur;
         const wPx = (dur * pxPerSec).toFixed(1);
-        const wPct = seq.length >= 2 ? Math.max(0, Math.min(45, (trans / dur) * 100)) : 0;
-        const transTxt = (seq.length >= 2 && trans >= 0.05) ? ` · 끝전환 ${trans.toFixed(1)}s` : "";
         const selCls = idx === selectedTimingIdx ? "is-selected" : "";
         const playCls = (st.editingSeqIndex < 0 && seq.length >= 2 && idx === st.activeSeqIndex) ? "is-active-play" : "";
         return `<div class="tl-block ${selCls} ${playCls}" data-tl-idx="${idx}" data-cut-color="${idx % 8}" style="width:${wPx}px">
           <div class="tl-block-top"><span class="tl-block-name">${idx + 1}. ${escapeHtml(shortName)}</span><span class="tl-block-dur">${dur.toFixed(1)}s</span></div>
-          <div class="tl-block-sub">${startT.toFixed(1)}-${cursor.toFixed(1)}s${transTxt}</div>
-          <div class="tl-transition-zone" style="width:${wPct.toFixed(1)}%"></div>
+          <div class="tl-block-sub">${startT.toFixed(1)}-${cursor.toFixed(1)}s</div>
           <div class="tl-resize-handle" data-tl-resize="${idx}" title="드래그해서 ${idx + 1}번 컷 길이 늘이기/줄이기"></div>
         </div>`;
       })
@@ -786,20 +777,23 @@
     const st = studio.getState();
     const seq = st.sequence || [];
     const editIdx = typeof st.editingSeqIndex === "number" ? st.editingSeqIndex : -1;
+    const isPreviewingSingle = Boolean(st.previewSingleMove && seq.length > 0);
     if (clearBtn) clearBtn.hidden = seq.length === 0;
-    if (playAllBtn) playAllBtn.hidden = !(editIdx >= 0 && seq.length >= 2);
+    if (playAllBtn) playAllBtn.hidden = !((editIdx >= 0 || isPreviewingSingle) && seq.length >= 2);
     if (angleBar) angleBar.hidden = seq.length === 0;
 
     renderLongtakeTimeline(st);
 
     if (badgeEl) {
       const totalTxt = (st.seqTotalDuration || 0).toFixed(1);
-      badgeEl.textContent = editIdx >= 0 && seq[editIdx]
+      badgeEl.textContent = isPreviewingSingle
+        ? `기법 미리보기 · (${seq.length}컷 대기)`
+        : editIdx >= 0 && seq[editIdx]
         ? `${editIdx + 1}번 컷 편집 · ${(Number(seq[editIdx].duration) || 3).toFixed(1)}s`
         : seq.length >= 2 ? `${seq.length}단계 · 총 ${totalTxt}초`
         : seq.length === 1 ? "1단계 대기"
         : "단독 모드";
-      badgeEl.classList.toggle("is-multi", seq.length >= 2 || editIdx >= 0);
+      badgeEl.classList.toggle("is-multi", !isPreviewingSingle && (seq.length >= 2 || editIdx >= 0));
     }
 
     if (!seq.length) {
@@ -816,7 +810,10 @@
 
     const targetStep = editIdx >= 0 && seq[editIdx] ? seq[editIdx] : (seq[st.activeSeqIndex] || seq[0]);
     if (editLabel && targetStep) {
-      if (editIdx >= 0) {
+      if (isPreviewingSingle) {
+        editLabel.textContent = "선택한 기법 미리보기 중 · 마음에 들면 '+ 현재 기법 담기' 또는 기법의 '+' 클릭";
+        editLabel.classList.add("is-focused");
+      } else if (editIdx >= 0) {
         editLabel.textContent = `${editIdx + 1}번 컷 각도 편집 중 (${fmtTag(targetStep)}) · 화면 드래그/줌 또는 프리셋 선택`;
         editLabel.classList.add("is-focused");
       } else if (seq.length >= 2) {
@@ -897,9 +894,12 @@
   $("btn-seq-playall")?.addEventListener("click", () => {
     if (!studio?.focusSequenceStep) return;
     studio.focusSequenceStep(-1);
+    studio.setPlaying?.(true);
+    userManualPaused = false;
+    autoPausedForEdit = false;
     renderLongtakeBar();
     updateStudioPrompt();
-    showToast("롱테이크 전체 연속 재생 모드");
+    showToast("롱테이크 처음부터 1회 재생");
   });
 
   $("seq-angle-presets")?.querySelectorAll("[data-yaw]").forEach((btn) => {
@@ -1075,8 +1075,6 @@
   };
   $("btn-cut-dur-minus")?.addEventListener("click", () => adjustTiming(-0.5, 0));
   $("btn-cut-dur-plus")?.addEventListener("click", () => adjustTiming(0.5, 0));
-  $("btn-cut-trans-minus")?.addEventListener("click", () => adjustTiming(0, -0.1));
-  $("btn-cut-trans-plus")?.addEventListener("click", () => adjustTiming(0, 0.1));
   $("previs-duration")?.addEventListener("change", () => {
     hasManualPrevisDuration = $("previs-duration").value !== "timeline";
   });
