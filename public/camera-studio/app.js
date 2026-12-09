@@ -998,6 +998,7 @@
   });
 
   $("btn-copy-quick-prompt")?.addEventListener("click", (e) => {
+    window.parent?.postMessage({ type: "zws-track", event: "camera_prompt_copy", props: { target: "quick" } }, window.location.origin);
     copyText($("prompt-output").value, ui().copyToast, e.currentTarget, "📋 프롬프트 복사");
   });
 
@@ -1095,6 +1096,7 @@
     if (!studio?.exportPrevisVideo || previsBtn.disabled) return;
     const aspect = $("previs-aspect")?.value || "16:9";
     const rawDurVal = $("previs-duration")?.value || "5";
+    window.parent?.postMessage({ type: "zws-track", event: "camera_previs_export", props: { aspect, duration: rawDurVal } }, window.location.origin);
     const durationSec = rawDurVal === "timeline" ? "timeline" : (Number(rawDurVal) || 5);
     const origText = previsBtn.textContent;
     previsBtn.disabled = true;
