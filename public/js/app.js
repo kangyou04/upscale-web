@@ -1,6 +1,7 @@
 import { removeBackgroundInBrowser, removeBackgroundOnServer } from "./bg-remover.js";
 import { upscaleWithKandinsky } from "./kandinsky-client.js";
 import { fitDimensions, probeBrowserAccelerator, upscaleInBrowser } from "./webgpu-upscaler.js";
+import { initAnalytics, trackEvent } from "./analytics.js";
 
 const configEl = document.getElementById("boot-config");
 if (!configEl) {
@@ -498,6 +499,7 @@ async function runUpscale() {
   state.abortController = new AbortController();
   setBusy(true);
   setProgress(isBg ? T.runningBgDownload : T.runningInit, 4, "4%");
+  trackEvent("upscale_start", { mode: state.mode, engine: state.engine, scale: state.scale });
 
   try {
     let outcome;
@@ -596,11 +598,19 @@ async function runUpscale() {
     }
 
     const sec = (outcome.elapsedMs / 1000).toFixed(1);
+    trackEvent("upscale_complete", {
+      mode: state.mode,
+      engine: state.engine,
+      provider: outcome.provider,
+      scale: state.scale,
+      sec: Number(sec),
+    });
     el.stageSpecs.textContent = isBg
       ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${outcome.provider.toUpperCase()}, ${sec}s)`
       : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${outcome.provider.toUpperCase()}, ${sec}s)`;
   } catch (err) {
     if (err?.name === "AbortError") {
+      trackEvent("upscale_abort", { mode: state.mode, engine: state.engine });
       showNotice(T.errAborted, false);
     } else if (err?.code === "AI20_DAILY_LIMIT") {
       serverAi20Remaining = 0;
@@ -725,6 +735,9 @@ function setActiveAppTab(tab, updateHistory = true) {
   const isCamera = tab === "camera";
   activeAppTab = isLyric ? "lyric" : isVoice ? "voice" : is3d ? "3d" : isCamera ? "camera" : "upscale";
   const isUpscale = activeAppTab === "upscale";
+  if (updateHistory) {
+    trackEvent("tab_switch", { tab: activeAppTab });
+  }
 
   appTabs.forEach((btn) => {
     const selected = btn.dataset.appTab === activeAppTab;
@@ -877,6 +890,7 @@ window.addEventListener("message", (event) => {
 });
 
 const initialAppParam = new URLSearchParams(window.location.search).get("app");
+initAnalytics(CONFIG.analytics);
 if (initialAppParam === "lyric" || initialAppParam === "voice" || initialAppParam === "3d" || initialAppParam === "camera") {
   setActiveAppTab(initialAppParam, false);
 }
@@ -1413,6 +1427,7 @@ async function convertBlobFormat(blob, format) {
 el.downloadBtn.addEventListener("click", async () => {
   if (!state.resultUrl || !state.resultBlob) return;
   const fmt = saveFormatSelect?.value || "png";
+  trackEvent("upscale_download", { mode: state.lastResultMode || state.mode, format: fmt, scale: state.scale });
   const baseName = (state.sourceFile?.name || "photo").replace(/\.[^.]+$/, "");
   const suffix = state.lastResultMode === "remove-bg" ? "nobg" : `upscale-x${state.scale}`;
   if (fmt === "png") {

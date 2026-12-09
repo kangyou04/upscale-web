@@ -176,6 +176,12 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
     maxFileBytes: 25 * 1024 * 1024,
     maxWebGpuInputSide: 1536,
     maxKandinskyOutputSide: 8192,
+    analytics: {
+      umamiWebsiteId: env?.UMAMI_WEBSITE_ID || "",
+      umamiSrc: env?.UMAMI_SRC || "https://cloud.umami.is/script.js",
+      posthogKey: env?.POSTHOG_KEY || "",
+      posthogHost: env?.POSTHOG_HOST || "https://us.i.posthog.com",
+    },
   }).replace(/</g, "\\u003c");
 
   const langItems = [
@@ -720,6 +726,7 @@ ${head}
   </div>
 
   <script id="boot-config" type="application/json">${bootConfig}</script>
+  ${env?.UMAMI_WEBSITE_ID ? `<script defer src="${escapeHtml(env?.UMAMI_SRC || "https://cloud.umami.is/script.js")}" data-website-id="${escapeHtml(env.UMAMI_WEBSITE_ID)}"></script>` : ""}
   <script type="module" src="/js/app.js"></script>
 </body>
 </html>`;
