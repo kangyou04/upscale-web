@@ -999,7 +999,7 @@
       let nextZoom = cur.zoomScale;
       if (typeof zoomScaleSet === "number") nextZoom = zoomScaleSet;
       else if (typeof zoomScaleMul === "number") nextZoom = cur.zoomScale * zoomScaleMul;
-      nextZoom = Math.max(0.55, Math.min(4.0, nextZoom));
+      nextZoom = Math.max(0.18, Math.min(4.0, nextZoom));
       if ("dragYaw" in target) {
         target.dragYaw = nextYaw;
         target.dragPitch = nextPitch;
@@ -1153,8 +1153,10 @@
     }
 
     // Compute exact 3D camera pose (pos, target, roll, fovDeg, blur) for a single move at phase p (0..1)
-    function computeSingleMovePose(moveId, p, timeSec) {
-      const wave = 0.5 - 0.5 * Math.cos(p * Math.PI * 2); // smooth 0 -> 1 -> 0
+    function computeSingleMovePose(moveId, p, timeSec, oneWay = false) {
+      const wave = oneWay
+        ? (0.5 - 0.5 * Math.cos(p * Math.PI)) // smooth 0 -> 1 for continuous long-take cuts
+        : (0.5 - 0.5 * Math.cos(p * Math.PI * 2)); // smooth 0 -> 1 -> 0 for single-move loop
       const baseFov = lensToFovDeg(state.baseLensMm);
 
       let pos = [0, 1.65, -5.2];
@@ -1865,6 +1867,61 @@
       return { segments, totalDuration: cursor || 3.0 };
     }
 
+    function resolveChainedStepAngles(segments) {
+      const resolved = [];
+      for (let i = 0; i < segments.length; i++) {
+        const step = segments[i].step;
+        let zoom = Number(step.zoomScale ?? 1.0) || 1.0;
+        if (i > 0 && Math.abs(zoom - 1.0) < 0.04) {
+          const prevSeg = segments[i - 1];
+          const prevAng = resolved[i - 1];
+          const prevEndPose = applyAngleOffset(
+            computeSingleMovePose(prevSeg.step.moveId, 1, prevSeg.duration, true),
+            prevAng.yaw,
+            prevAng.pitch,
+            prevAng.zoomScale
+          );
+          const prevEndDist = Math.hypot(
+            prevEndPose.pos[0] - prevEndPose.target[0],
+            prevEndPose.pos[1] - prevEndPose.target[1],
+            prevEndPose.pos[2] - prevEndPose.target[2]
+          ) || 1;
+          const curStartPose = applyAngleOffset(
+            computeSingleMovePose(step.moveId, 0, 0, true),
+            step.yaw,
+            step.pitch,
+            1.0
+          );
+          const curStartDist = Math.hypot(
+            curStartPose.pos[0] - curStartPose.target[0],
+            curStartPose.pos[1] - curStartPose.target[1],
+            curStartPose.pos[2] - curStartPose.target[2]
+          ) || 1;
+          const curEndPose = applyAngleOffset(
+            computeSingleMovePose(step.moveId, 1, segments[i].duration, true),
+            step.yaw,
+            step.pitch,
+            1.0
+          );
+          const curEndDist = Math.hypot(
+            curEndPose.pos[0] - curEndPose.target[0],
+            curEndPose.pos[1] - curEndPose.target[1],
+            curEndPose.pos[2] - curEndPose.target[2]
+          ) || 1;
+          zoom = Math.max(0.18, Math.min(2.8, prevEndDist / curStartDist));
+          if (curEndDist * zoom < 0.95) {
+            zoom = Math.min(2.8, Math.max(zoom, 0.95 / curEndDist));
+          }
+        }
+        resolved.push({
+          yaw: Number(step.yaw) || 0,
+          pitch: Number(step.pitch) || 0,
+          zoomScale: zoom,
+        });
+      }
+      return resolved;
+    }
+
     function computeCameraPose(timeSec) {
       const seq = Array.isArray(state.sequence) ? state.sequence : [];
       const focusIdx = (state.exportPhaseNorm === null && state.editingSeqIndex >= 0 && state.editingSeqIndex < seq.length)
@@ -1881,7 +1938,7 @@
           const p = (timeSec % dur) / dur;
           state.activeSeqIndex = focusIdx;
           state.seqCurrentTime = seg.start + p * dur;
-          const basePose = computeSingleMovePose(seg.step.moveId, p, p * dur);
+          const basePose = computeSingleMovePose(seg.step.moveId, p, p * dur, false);
           return applyAngleOffset(basePose, seg.step.yaw, seg.step.pitch, seg.step.zoomScale);
         }
 
@@ -1894,27 +1951,30 @@
           if (idx < 0) idx = segments.length - 1;
           state.activeSeqIndex = idx;
 
+          const chainedAngles = resolveChainedStepAngles(segments);
           const seg = segments[idx];
+          const curAng = chainedAngles[idx];
           const localElapsed = Math.max(0, curTime - seg.start);
           const localP = Math.max(0, Math.min(1, localElapsed / seg.duration));
           const curPose = applyAngleOffset(
-            computeSingleMovePose(seg.step.moveId, localP, localElapsed),
-            seg.step.yaw,
-            seg.step.pitch,
-            seg.step.zoomScale
+            computeSingleMovePose(seg.step.moveId, localP, localElapsed, true),
+            curAng.yaw,
+            curAng.pitch,
+            curAng.zoomScale
           );
 
           const blendWindow = seg.transition;
-          const hasNext = (state.exportPhaseNorm === null || idx < seq.length - 1) && blendWindow >= 0.05;
+          const hasNext = idx < seq.length - 1 && blendWindow >= 0.05;
           if (hasNext && localElapsed > seg.duration - blendWindow) {
             const nextIdx = (idx + 1) % seq.length;
             const nextStep = segments[nextIdx].step;
+            const nextAng = chainedAngles[nextIdx];
             const alpha = Math.max(0, Math.min(1, (localElapsed - (seg.duration - blendWindow)) / blendWindow));
             const nextPose = applyAngleOffset(
-              computeSingleMovePose(nextStep.moveId, 0, 0),
-              nextStep.yaw,
-              nextStep.pitch,
-              nextStep.zoomScale
+              computeSingleMovePose(nextStep.moveId, 0, 0, true),
+              nextAng.yaw,
+              nextAng.pitch,
+              nextAng.zoomScale
             );
             return blendCameraPose(curPose, nextPose, alpha);
           }
@@ -3082,7 +3142,7 @@
         if (!step) return;
         if (typeof opts.yaw === "number") step.yaw = opts.yaw;
         if (typeof opts.pitch === "number") step.pitch = Math.max(-0.95, Math.min(1.38, opts.pitch));
-        if (typeof opts.zoomScale === "number") step.zoomScale = Math.max(0.55, Math.min(4.0, opts.zoomScale));
+        if (typeof opts.zoomScale === "number") step.zoomScale = Math.max(0.18, Math.min(4.0, opts.zoomScale));
         state.editingSeqIndex = targetIdx;
         state.activeSeqIndex = targetIdx;
         state.moveId = step.moveId;
@@ -3211,7 +3271,7 @@
         if (state.sequence.length >= 2 && state.editingSeqIndex < 0) {
           state.editingSeqIndex = Math.max(0, Math.min(state.sequence.length - 1, state.activeSeqIndex));
         }
-        writeAngleDelta(0, 0, Math.max(0.55, Math.min(4.0, Number(scale) || 1)));
+        writeAngleDelta(0, 0, Math.max(0.18, Math.min(4.0, Number(scale) || 1)));
         onStateChange?.();
       },
       setLang(lang) {

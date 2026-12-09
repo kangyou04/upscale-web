@@ -1745,24 +1745,6 @@ html[data-embed="1"] body {
   color: var(--lime-ink);
   border-color: var(--lime);
 }
-.seq-showcase-select {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--lime) 55%, var(--border));
-  background: color-mix(in srgb, var(--lime) 14%, var(--surface));
-  color: var(--ink);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 800;
-  cursor: pointer;
-  max-width: 230px;
-}
-.seq-showcase-select:hover,
-.seq-showcase-select:focus-visible {
-  border-color: var(--lime);
-  outline: none;
-}
 .longtake-track {
   display: flex;
   align-items: center;

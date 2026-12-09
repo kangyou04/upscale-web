@@ -937,38 +937,9 @@
     showToast(nextSeq.length >= 2 ? `롱테이크 ${nextSeq.length}단계 적용 · 컷 클릭 시 각도 개별 편집` : "1단계 담김 · 다음 기법의 + 버튼을 눌러보세요");
   });
 
-  const showcaseSelectEl = $("seq-showcase-select");
-  if (showcaseSelectEl && Array.isArray(Studio3D.LONGTAKE_SHOWCASES)) {
-    showcaseSelectEl.innerHTML = `<option value="">✨ X 쇼케이스 롱테이크 ▾</option>` +
-      Studio3D.LONGTAKE_SHOWCASES
-        .map((sc) => `<option value="${escapeHtml(sc.id)}">${escapeHtml(sc.label)}</option>`)
-        .join("");
-    showcaseSelectEl.addEventListener("change", () => {
-      const id = showcaseSelectEl.value;
-      if (!id || !studio?.applyShowcaseLongtake) return;
-      const sc = studio.applyShowcaseLongtake(id);
-      if (!sc) return;
-      selectedAtmos.clear();
-      (sc.atmospheres || []).forEach((a) => selectedAtmos.add(a));
-      studio.setAtmospheres([...selectedAtmos]);
-      hasManualPrevisDuration = false;
-      userManualPaused = false;
-      autoPausedForEdit = false;
-      activeScenePreset = "";
-      isManualPromptEdit = false;
-      renderAtmospheres();
-      renderStageBuilder();
-      renderLongtakeBar();
-      renderStudioControls();
-      updateStudioPrompt();
-      showToast(`${sc.label} 적용 · 아래 '프리비즈 영상 저장'으로 바로 MP4 저장 가능`);
-    });
-  }
-
   $("btn-seq-clear")?.addEventListener("click", () => {
     if (!studio?.clearSequence) return;
     studio.clearSequence();
-    if (showcaseSelectEl) showcaseSelectEl.value = "";
     isManualPromptEdit = false;
     renderLongtakeBar();
     renderStudioControls();
@@ -980,7 +951,6 @@
     if (!studio?.resetAllScene) return;
     studio.resetAllScene();
     selectedAtmos.clear();
-    if (showcaseSelectEl) showcaseSelectEl.value = "";
     activeScenePreset = "solo";
     hasManualPrevisDuration = false;
     userManualPaused = false;
@@ -1289,7 +1259,7 @@
   // Intuitive zoom slider: right (+) zooms IN (smaller dragZoomScale), left (-) zooms OUT (larger dragZoomScale)
   const setZoomByFactor = (factor) => {
     isManualPromptEdit = false;
-    const clamped = Math.max(0.25, Math.min(1.82, Number(factor) || 1));
+    const clamped = Math.max(0.25, Math.min(5.00, Number(factor) || 1));
     studio.setZoomScale(1 / clamped);
   };
   $("side-zoom").addEventListener("input", (e) => setZoomByFactor(e.target.value));

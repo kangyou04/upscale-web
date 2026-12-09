@@ -93,68 +93,10 @@
               </div>
             </div>
 
-            <div class="viewport-strip">
-              <div class="strip-group">
-                <span class="strip-label" data-i18n="subjectLabel">피사체</span>
-                <div id="studio-subjects" class="bg-pills"></div>
-                <label class="btn-photo-upload" for="custom-photo-file">
-                  <span data-i18n="uploadPhotoBtn">+ 내 사진(I2V)</span>
-                  <input id="custom-photo-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-                </label>
-                <button id="btn-clear-photo" class="btn-mini-clear" type="button" hidden data-i18n="clearPhotoBtn">사진 해제</button>
-              </div>
-              <div class="strip-group" id="pose-strip-group">
-                <span class="strip-label" data-i18n="poseLabel">포즈</span>
-                <div id="studio-poses" class="bg-pills">
-                  <button type="button" class="is-active" data-pose="neutral" data-i18n="poseNeutral">차렷 자세</button>
-                  <button type="button" data-pose="hips" data-i18n="poseHips">허리에 손</button>
-                  <button type="button" data-pose="crossed" data-i18n="poseCrossed">팔짱 끼기</button>
-                  <button type="button" data-pose="contrapposto" data-i18n="poseModel">모델 포즈</button>
-                  <button type="button" data-pose="sitting">앉기</button>
-                </div>
-                <div class="pose-select-wrap">
-                  <button type="button" id="btn-pose-prev" class="pose-step-btn" title="이전 포즈">◀</button>
-                  <select id="studio-pose-select" class="pose-select" aria-label="20종 전체 포즈 선택"></select>
-                  <button type="button" id="btn-pose-next" class="pose-step-btn" title="다음 포즈">▶</button>
-                </div>
-              </div>
-              <div class="strip-group">
-                <span class="strip-label"><span data-i18n="lensShort">렌즈</span> <strong id="lens-val" class="mono">35mm</strong></span>
-                <input id="studio-lens" type="range" min="14" max="135" step="1" value="35" aria-label="렌즈 초점거리" />
-              </div>
-              <div class="strip-group">
-                <span class="strip-label"><span data-i18n="speedShort">속도</span> <strong id="speed-val" class="mono">1.0x</strong></span>
-                <input id="studio-speed" type="range" min="0.3" max="2.5" step="0.1" value="1.0" aria-label="카메라 이동 속도" />
-              </div>
-            </div>
-
-            <div class="previs-bar" aria-label="3D 프리비즈 영상 저장">
-              <span class="previs-label">🎬 3D 프리비즈 영상 <small>(UI 제외 · AI 레퍼런스용)</small></span>
-              <div class="previs-controls">
-                <select id="previs-aspect" aria-label="영상 비율">
-                  <option value="16:9" selected>16:9 가로 (720p)</option>
-                  <option value="9:16">9:16 세로 (쇼츠)</option>
-                </select>
-                <select id="previs-duration" aria-label="영상 길이">
-                  <option value="3">3초</option>
-                  <option value="5" selected>5초</option>
-                  <option value="8">8초 (롱테이크)</option>
-                  <option value="15">15초 (롱테이크)</option>
-                  <option value="24">24초 (최대)</option>
-                  <option value="timeline" id="previs-dur-timeline" hidden>타임라인 길이 (6.0초)</option>
-                </select>
-                <button type="button" id="btn-export-previs" class="btn-previs-export">프리비즈 영상 저장 ↓</button>
-                <button type="button" id="btn-copy-quick-prompt" class="btn-previs-copy" title="아래 최종 통합 영문 프롬프트를 스크롤 없이 바로 복사">📋 프롬프트 복사</button>
-              </div>
-            </div>
-
             <div class="longtake-bar" id="longtake-bar" aria-label="롱테이크 연속 카메라 무빙 큐">
               <div class="longtake-head">
                 <span class="longtake-title">🎞 롱테이크 연속 무빙 <small id="longtake-badge" class="mono">단독 모드</small></span>
                 <div class="longtake-actions">
-                  <select id="seq-showcase-select" class="seq-showcase-select" aria-label="추천 시네마 롱테이크 쇼케이스">
-                    <option value="">✨ X 쇼케이스 롱테이크 ▾</option>
-                  </select>
                   <button type="button" id="btn-seq-playall" class="btn-seq-playall" hidden>▶ 전체 재생</button>
                   <button type="button" id="btn-seq-add-current" class="btn-seq-add">+ 현재 기법 담기</button>
                   <button type="button" id="btn-seq-clear" class="btn-mini-clear" hidden>컷 비우기</button>
@@ -218,6 +160,61 @@
                     <button type="button" id="btn-cut-trans-plus" class="tl-step-btn" title="끝 전환 구간 0.1초 늘이기">+0.1s</button>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <div class="viewport-strip">
+              <div class="strip-group">
+                <span class="strip-label" data-i18n="subjectLabel">피사체</span>
+                <div id="studio-subjects" class="bg-pills"></div>
+                <label class="btn-photo-upload" for="custom-photo-file">
+                  <span data-i18n="uploadPhotoBtn">+ 내 사진(I2V)</span>
+                  <input id="custom-photo-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                </label>
+                <button id="btn-clear-photo" class="btn-mini-clear" type="button" hidden data-i18n="clearPhotoBtn">사진 해제</button>
+              </div>
+              <div class="strip-group" id="pose-strip-group">
+                <span class="strip-label" data-i18n="poseLabel">포즈</span>
+                <div id="studio-poses" class="bg-pills">
+                  <button type="button" class="is-active" data-pose="neutral" data-i18n="poseNeutral">차렷 자세</button>
+                  <button type="button" data-pose="hips" data-i18n="poseHips">허리에 손</button>
+                  <button type="button" data-pose="crossed" data-i18n="poseCrossed">팔짱 끼기</button>
+                  <button type="button" data-pose="contrapposto" data-i18n="poseModel">모델 포즈</button>
+                  <button type="button" data-pose="sitting">앉기</button>
+                </div>
+                <div class="pose-select-wrap">
+                  <button type="button" id="btn-pose-prev" class="pose-step-btn" title="이전 포즈">◀</button>
+                  <select id="studio-pose-select" class="pose-select" aria-label="20종 전체 포즈 선택"></select>
+                  <button type="button" id="btn-pose-next" class="pose-step-btn" title="다음 포즈">▶</button>
+                </div>
+              </div>
+              <div class="strip-group">
+                <span class="strip-label"><span data-i18n="lensShort">렌즈</span> <strong id="lens-val" class="mono">35mm</strong></span>
+                <input id="studio-lens" type="range" min="14" max="135" step="1" value="35" aria-label="렌즈 초점거리" />
+              </div>
+              <div class="strip-group">
+                <span class="strip-label"><span data-i18n="speedShort">속도</span> <strong id="speed-val" class="mono">1.0x</strong></span>
+                <input id="studio-speed" type="range" min="0.3" max="2.5" step="0.1" value="1.0" aria-label="카메라 이동 속도" />
+              </div>
+            </div>
+
+            <div class="previs-bar" aria-label="3D 프리비즈 영상 저장">
+              <span class="previs-label">🎬 3D 프리비즈 영상 <small>(UI 제외 · AI 레퍼런스용)</small></span>
+              <div class="previs-controls">
+                <select id="previs-aspect" aria-label="영상 비율">
+                  <option value="16:9" selected>16:9 가로 (720p)</option>
+                  <option value="9:16">9:16 세로 (쇼츠)</option>
+                </select>
+                <select id="previs-duration" aria-label="영상 길이">
+                  <option value="3">3초</option>
+                  <option value="5" selected>5초</option>
+                  <option value="8">8초 (롱테이크)</option>
+                  <option value="15">15초 (롱테이크)</option>
+                  <option value="24">24초 (최대)</option>
+                  <option value="timeline" id="previs-dur-timeline" hidden>타임라인 길이 (6.0초)</option>
+                </select>
+                <button type="button" id="btn-export-previs" class="btn-previs-export">프리비즈 영상 저장 ↓</button>
+                <button type="button" id="btn-copy-quick-prompt" class="btn-previs-copy" title="아래 최종 통합 영문 프롬프트를 스크롤 없이 바로 복사">📋 프롬프트 복사</button>
               </div>
             </div>
 
@@ -400,7 +397,7 @@
               </div>
               <div class="zoom-range-row">
                 <button id="btn-zoom-out" class="zoom-step-btn" type="button" title="−">−</button>
-                <input id="side-zoom" class="side-range" type="range" min="0.25" max="1.82" step="0.05" value="1.00" aria-label="사이드 카메라 거리 줌" />
+                <input id="side-zoom" class="side-range" type="range" min="0.25" max="5.00" step="0.05" value="1.00" aria-label="사이드 카메라 거리 줌" />
                 <button id="btn-zoom-in" class="zoom-step-btn" type="button" title="+">+</button>
               </div>
               <div class="side-quick-row" id="side-zoom-presets">
