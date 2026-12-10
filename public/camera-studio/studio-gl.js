@@ -1350,7 +1350,9 @@ function createStudioGL(glCanvas) {
     photoStand.setImage(img);
   }
 
-  function renderPose(pose) {
+  const tmpSize = new THREE.Vector2();
+
+  function applyCameraPose(pose) {
     camera.position.set(-pose.pos[0], pose.pos[1], pose.pos[2]);
     lookTarget.set(-pose.target[0], pose.target[1], pose.target[2]);
     if (Math.abs(camera.fov - pose.fov) > 0.05) {
@@ -1366,7 +1368,80 @@ function createStudioGL(glCanvas) {
     }
     camera.lookAt(lookTarget);
     if (pose.roll) camera.rotateZ(-pose.roll);
+  }
+
+  function renderPose(pose) {
+    renderer.setScissorTest(false);
+    renderer.getSize(tmpSize);
+    const w = Math.max(1, tmpSize.x);
+    const h = Math.max(1, tmpSize.y);
+    const fullAspect = w / h;
+    if (Math.abs(camera.aspect - fullAspect) > 0.001) {
+      camera.aspect = fullAspect;
+      camera.updateProjectionMatrix();
+    }
+    renderer.setViewport(0, 0, w, h);
+    applyCameraPose(pose);
     renderer.render(scene, camera);
+  }
+
+  function renderDualPose(poseA, poseB, layout = "side", wipeRatio = 0.5) {
+    renderer.getSize(tmpSize);
+    const w = Math.max(2, tmpSize.x);
+    const h = Math.max(2, tmpSize.y);
+    const prevAutoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setScissorTest(true);
+
+    if (layout === "wipe") {
+      const splitX = Math.max(1, Math.min(w - 1, Math.round(w * wipeRatio)));
+      const fullAspect = w / h;
+      if (Math.abs(camera.aspect - fullAspect) > 0.001) {
+        camera.aspect = fullAspect;
+        camera.updateProjectionMatrix();
+      }
+      // Left: CAM A
+      renderer.setViewport(0, 0, w, h);
+      renderer.setScissor(0, 0, splitX, h);
+      applyCameraPose(poseA);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      // Right: CAM B
+      renderer.setViewport(0, 0, w, h);
+      renderer.setScissor(splitX, 0, w - splitX, h);
+      applyCameraPose(poseB);
+      renderer.clear();
+      renderer.render(scene, camera);
+    } else {
+      const halfW = Math.floor(w / 2);
+      const rightW = w - halfW;
+      // Left half: CAM A
+      camera.aspect = halfW / h;
+      camera.updateProjectionMatrix();
+      renderer.setViewport(0, 0, halfW, h);
+      renderer.setScissor(0, 0, halfW, h);
+      applyCameraPose(poseA);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      // Right half: CAM B
+      camera.aspect = rightW / h;
+      camera.updateProjectionMatrix();
+      renderer.setViewport(halfW, 0, rightW, h);
+      renderer.setScissor(halfW, 0, rightW, h);
+      applyCameraPose(poseB);
+      renderer.clear();
+      renderer.render(scene, camera);
+
+      // Restore full aspect
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, w, h);
+    renderer.autoClear = prevAutoClear;
   }
 
   function setRenderSize(w, h, pixelRatio) {
@@ -1392,6 +1467,7 @@ function createStudioGL(glCanvas) {
     setExportMode,
     setCustomImage,
     renderPose,
+    renderDualPose,
     dispose() {
       pmrem.dispose();
       envTex.dispose();

@@ -984,8 +984,66 @@
       dragZoomScale: 1.0,
       dragging: false,
       lastX: 0,
-      lastY: 0
+      lastY: 0,
+      // Dual Camera A/B Cut Comparison
+      dualCam: {
+        enabled: false,
+        activeSlot: "A", // "A" | "B"
+        layout: "side",  // "side" | "wipe"
+        wipeRatio: 0.5,
+        sync: false,
+        otherSlot: null
+      }
     };
+
+    function captureActiveCameraSlot() {
+      return {
+        moveId: state.moveId,
+        dragYaw: Number(state.dragYaw) || 0,
+        dragPitch: Number(state.dragPitch) || 0,
+        dragZoomScale: Number(state.dragZoomScale) || 1.0,
+        baseLensMm: Number(state.baseLensMm) || 35,
+        speed: Number(state.speed) || 1.0
+      };
+    }
+
+    function applyCameraSlot(slot) {
+      if (!slot) return;
+      if (slot.moveId && MOVES.some((m) => m.id === slot.moveId)) state.moveId = slot.moveId;
+      state.dragYaw = Number(slot.dragYaw) || 0;
+      state.dragPitch = Math.max(-0.95, Math.min(1.38, Number(slot.dragPitch) || 0));
+      state.dragZoomScale = Math.max(0.18, Math.min(4.0, Number(slot.dragZoomScale) || 1.0));
+      state.baseLensMm = Math.max(14, Math.min(135, Number(slot.baseLensMm) || 35));
+      state.speed = Math.max(0.3, Math.min(2.5, Number(slot.speed) || 1.0));
+    }
+
+    function switchDualSlotInternal(targetSlot) {
+      if (!state.dualCam.enabled) return false;
+      const next = targetSlot === "B" ? "B" : "A";
+      if (state.dualCam.activeSlot === next) return false;
+      const prevActive = captureActiveCameraSlot();
+      const incoming = state.dualCam.otherSlot || prevActive;
+      state.dualCam.otherSlot = prevActive;
+      applyCameraSlot(incoming);
+      state.dualCam.activeSlot = next;
+      return true;
+    }
+
+    function computePoseForSlot(slot, timeSec) {
+      const s = slot || captureActiveCameraSlot();
+      const prevLens = state.baseLensMm;
+      try {
+        state.baseLensMm = Math.max(14, Math.min(135, Number(s.baseLensMm) || 35));
+        const cycle = 4.6;
+        const speedRatio = (Number(s.speed) || 1.0) / Math.max(0.1, Number(state.speed) || 1.0);
+        const effTime = timeSec * speedRatio;
+        const p = ((effTime % cycle) + cycle) % cycle / cycle;
+        const basePose = computeSingleMovePose(s.moveId || "orbit-360", p, p * cycle);
+        return applyAngleOffset(basePose, Number(s.dragYaw) || 0, Number(s.dragPitch) || 0, Number(s.dragZoomScale) || 1.0);
+      } finally {
+        state.baseLensMm = prevLens;
+      }
+    }
 
     function getActiveAngleObj() {
       if (state.sequence.length > 0 && state.editingSeqIndex >= 0 && state.sequence[state.editingSeqIndex]) {
@@ -1010,9 +1068,17 @@
       else if (typeof zoomScaleMul === "number") nextZoom = cur.zoomScale * zoomScaleMul;
       nextZoom = Math.max(0.18, Math.min(4.0, nextZoom));
       if ("dragYaw" in target) {
+        const prevZoom = cur.zoomScale || 1.0;
         target.dragYaw = nextYaw;
         target.dragPitch = nextPitch;
         target.dragZoomScale = nextZoom;
+        if (state.dualCam.enabled && state.dualCam.sync && state.dualCam.otherSlot) {
+          const os = state.dualCam.otherSlot;
+          const zoomRatio = prevZoom > 0 ? (nextZoom / prevZoom) : 1.0;
+          os.dragYaw = (Number(os.dragYaw) || 0) + dyaw;
+          os.dragPitch = Math.max(-0.95, Math.min(1.38, (Number(os.dragPitch) || 0) + dpitch));
+          os.dragZoomScale = Math.max(0.18, Math.min(4.0, (Number(os.dragZoomScale) || 1.0) * zoomRatio));
+        }
       } else {
         target.yaw = nextYaw;
         target.pitch = nextPitch;
@@ -2031,16 +2097,122 @@
     window.addEventListener("cineprompt-gl-ready", tryAttachGL);
 
     let isRecordingVideo = false;
+    function drawDualOverlay(w, h, poseA, poseB) {
+      const layout = state.dualCam.layout || "side";
+      const activeSlot = state.dualCam.activeSlot || "A";
+      const splitX = layout === "wipe"
+        ? Math.max(24, Math.min(w - 24, Math.round(w * (state.dualCam.wipeRatio || 0.5))))
+        : Math.floor(w / 2);
+
+      // Active pane subtle border highlight
+      ctx.save();
+      if (layout === "side") {
+        const isA = activeSlot === "A";
+        ctx.strokeStyle = isA ? "rgba(226, 248, 85, 0.85)" : "rgba(56, 189, 248, 0.85)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(isA ? 1.5 : splitX + 1.5, 1.5, (isA ? splitX : w - splitX) - 3, h - 3);
+      }
+
+      // Center divider line
+      ctx.strokeStyle = layout === "wipe" ? "#e2f855" : "rgba(255, 255, 255, 0.42)";
+      ctx.lineWidth = layout === "wipe" ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(splitX, 0);
+      ctx.lineTo(splitX, h);
+      ctx.stroke();
+
+      // Wipe handle knob
+      if (layout === "wipe") {
+        const cy = h / 2;
+        ctx.fillStyle = "rgba(17, 18, 21, 0.92)";
+        ctx.strokeStyle = "#e2f855";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(splitX, cy, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#e2f855";
+        ctx.font = "700 12px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("◀▶", splitX, cy + 0.5);
+      }
+
+      // Slot badges (CAM A on left, CAM B on right)
+      const slotA = activeSlot === "A" ? captureActiveCameraSlot() : (state.dualCam.otherSlot || captureActiveCameraSlot());
+      const slotB = activeSlot === "B" ? captureActiveCameraSlot() : (state.dualCam.otherSlot || captureActiveCameraSlot());
+      const mvA = MOVES.find((m) => m.id === slotA.moveId) || MOVES[0];
+      const mvB = MOVES.find((m) => m.id === slotB.moveId) || MOVES[0];
+      const locA = (window.CINEPROMPT_I18N?.tMove?.(mvA, state.lang)?.label || mvA.label).replace(/\s*\([^)]*\)\s*/g, "").trim();
+      const locB = (window.CINEPROMPT_I18N?.tMove?.(mvB, state.lang)?.label || mvB.label).replace(/\s*\([^)]*\)\s*/g, "").trim();
+
+      const drawBadge = (x, y, label, detail, color, isActive, alignRight = false) => {
+        ctx.save();
+        ctx.font = "700 12px 'JetBrains Mono', ui-monospace, monospace";
+        const tagTxt = isActive ? `● ${label}` : label;
+        const fullTxt = `${tagTxt} · ${detail}`;
+        const tw = ctx.measureText(fullTxt).width;
+        const padX = 10;
+        const boxW = tw + padX * 2;
+        const boxH = 26;
+        const bx = alignRight ? Math.max(8, x - boxW) : x;
+        ctx.fillStyle = isActive ? "rgba(17, 18, 21, 0.9)" : "rgba(17, 18, 21, 0.72)";
+        ctx.strokeStyle = isActive ? color : "rgba(255,255,255,0.22)";
+        ctx.lineWidth = isActive ? 1.8 : 1;
+        ctx.beginPath();
+        ctx.roundRect(bx, y, boxW, boxH, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = color;
+        ctx.fillText(tagTxt, bx + padX, y + boxH / 2 + 0.5);
+        const tagW = ctx.measureText(tagTxt).width;
+        ctx.fillStyle = "rgba(245, 245, 242, 0.9)";
+        ctx.font = "600 11px 'Pretendard Variable', system-ui, sans-serif";
+        ctx.fillText(` · ${detail}`, bx + padX + tagW, y + boxH / 2 + 0.5);
+        ctx.restore();
+      };
+
+      const eqMmA = Math.round(24 / (2 * Math.tan((poseA.fov * Math.PI) / 360)));
+      const eqMmB = Math.round(24 / (2 * Math.tan((poseB.fov * Math.PI) / 360)));
+      const distA = Math.hypot(poseA.pos[0], poseA.pos[1] - 1.5, poseA.pos[2]).toFixed(1);
+      const distB = Math.hypot(poseB.pos[0], poseB.pos[1] - 1.5, poseB.pos[2]).toFixed(1);
+
+      drawBadge(14, 14, "CAM A", `${locA} · ${eqMmA}mm · ${distA}m`, "#e2f855", activeSlot === "A", false);
+      drawBadge(w - 14, 14, "CAM B", `${locB} · ${eqMmB}mm · ${distB}m`, "#38bdf8", activeSlot === "B", true);
+      ctx.restore();
+    }
+
     function drawFrame(hideHud = false) {
       const w = canvas.width;
       const h = canvas.height;
       const light = LIGHTS.find((l) => l.id === state.lightId) || LIGHTS[0];
       const pose = computeCameraPose(state.t);
+      const isDual = Boolean(state.dualCam.enabled && !hideHud);
+
+      let poseA = pose;
+      let poseB = null;
+      if (isDual) {
+        const otherPose = computePoseForSlot(state.dualCam.otherSlot, state.t);
+        if (state.dualCam.activeSlot === "A") {
+          poseA = pose;
+          poseB = otherPose;
+        } else {
+          poseA = otherPose;
+          poseB = pose;
+        }
+      }
 
       if (glEngine) {
         // Hybrid WebGL mode: Three.js renders smooth studio mannequin + shadows; Canvas 2D renders weather FX + HUD!
         ctx.clearRect(0, 0, w, h);
-        glEngine.renderPose(pose);
+        if (isDual && glEngine.renderDualPose) {
+          glEngine.renderDualPose(poseA, poseB, state.dualCam.layout, state.dualCam.wipeRatio);
+        } else {
+          glEngine.renderPose(pose);
+        }
       } else {
         // Fallback pure Canvas 2D perspective mode
         const forward = norm(sub(pose.target, pose.pos));
@@ -2158,6 +2330,14 @@
       }
 
       if (hideHud) return;
+
+      if (isDual) {
+        drawDualOverlay(w, h, poseA, poseB);
+        if (mctx && miniCanvas) {
+          drawMiniLocator(mctx, miniCanvas.width, miniCanvas.height, poseA, poseB, state.dualCam.activeSlot);
+        }
+        return;
+      }
 
       // 6. Subtle cinema viewfinder frame guides & live telemetry
       ctx.strokeStyle = "rgba(255,255,255,0.16)";
@@ -2636,15 +2816,20 @@
       ctx.restore();
     }
 
-    function drawCamMarker(c, x, y, tx, ty) {
+    function drawCamMarker(c, x, y, tx, ty, opts = null) {
       const ang = Math.atan2(ty - y, tx - x);
       const dist = Math.hypot(tx - x, ty - y);
       const coneLen = Math.min(26, Math.max(12, dist * 0.55));
       const spread = 0.34;
+      const strokeCol = opts?.stroke || "#f59e0b";
+      const coneCol = opts?.cone || "rgba(245, 158, 11, 0.22)";
+      const lineCol = opts?.line || "rgba(245, 158, 11, 0.72)";
+      const bgCol = opts?.bg || "rgba(254, 243, 199, 0.96)";
+      const tag = opts?.tag || "";
 
       // Translucent FOV cone pointing from camera toward subject
       c.save();
-      c.fillStyle = "rgba(245, 158, 11, 0.22)";
+      c.fillStyle = coneCol;
       c.beginPath();
       c.moveTo(x, y);
       c.lineTo(x + Math.cos(ang - spread) * coneLen, y + Math.sin(ang - spread) * coneLen);
@@ -2653,7 +2838,7 @@
       c.fill();
 
       // Dashed sightline
-      c.strokeStyle = "rgba(245, 158, 11, 0.72)";
+      c.strokeStyle = lineCol;
       c.lineWidth = 1.2;
       c.setLineDash([3, 2]);
       c.beginPath();
@@ -2662,19 +2847,25 @@
       c.stroke();
       c.setLineDash([]);
 
-      // High-visibility bright badge behind dark camera emoji for maximum contrast
-      c.fillStyle = "rgba(254, 243, 199, 0.96)";
-      c.strokeStyle = "#f59e0b";
-      c.lineWidth = 1.6;
+      // High-visibility bright badge behind camera icon/letter
+      c.fillStyle = bgCol;
+      c.strokeStyle = strokeCol;
+      c.lineWidth = opts?.active ? 2.2 : 1.6;
       c.beginPath();
-      c.arc(x, y, 11.5, 0, Math.PI * 2);
+      c.arc(x, y, tag ? 9.5 : 11.5, 0, Math.PI * 2);
       c.fill();
       c.stroke();
 
-      c.font = "14px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillText("🎥", x, y + 0.5);
+      if (tag) {
+        c.fillStyle = "#111215";
+        c.font = "800 11px 'JetBrains Mono', ui-monospace, monospace";
+        c.fillText(tag, x, y + 0.5);
+      } else {
+        c.font = "14px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+        c.fillText("🎥", x, y + 0.5);
+      }
       c.restore();
     }
 
@@ -2691,7 +2882,7 @@
       c.restore();
     }
 
-    function drawMiniLocator(c, mw, mh, pose) {
+    function drawMiniLocator(c, mw, mh, pose, poseB = null, activeDualSlot = "A") {
       const uiMini = window.CINEPROMPT_I18N?.UI?.[state.lang];
       const lblTop = uiMini?.miniTop || "TOP (위)";
       const lblSide = uiMini?.miniSide || "SIDE (옆)";
@@ -2733,7 +2924,26 @@
           c.restore();
         }
       }
-      drawCamMarker(c, cx, cz, tcx, tcy);
+      if (poseB) {
+        let cxB = Math.max(15, Math.min(half - 15, tcx + poseB.pos[0] * scale));
+        let czB = Math.max(28, Math.min(mh - 15, tcy - poseB.pos[2] * scale));
+        let cxA = cx;
+        if (Math.hypot(cxA - cxB, cz - czB) < 10) {
+          cxA = Math.max(12, cxA - 6);
+          cxB = Math.min(half - 12, cxB + 6);
+        }
+        const optA = { tag: "A", bg: "#e2f855", stroke: "#111215", cone: "rgba(226,248,85,0.22)", line: "rgba(226,248,85,0.78)", active: activeDualSlot === "A" };
+        const optB = { tag: "B", bg: "#38bdf8", stroke: "#111215", cone: "rgba(56,189,248,0.22)", line: "rgba(56,189,248,0.78)", active: activeDualSlot === "B" };
+        if (activeDualSlot === "B") {
+          drawCamMarker(c, cxA, cz, tcx, tcy, optA);
+          drawCamMarker(c, cxB, czB, tcx, tcy, optB);
+        } else {
+          drawCamMarker(c, cxB, czB, tcx, tcy, optB);
+          drawCamMarker(c, cxA, cz, tcx, tcy, optA);
+        }
+      } else {
+        drawCamMarker(c, cx, cz, tcx, tcy);
+      }
 
       // Right half: SIDE VIEW (dist, Y height)
       const scx = half + half * 0.68;
@@ -2767,13 +2977,29 @@
           c.restore();
         }
       }
-      drawCamMarker(c, csx, csy, scx, sy);
+      if (poseB) {
+        const horizDistB = Math.hypot(poseB.pos[0], poseB.pos[2]);
+        const csxB = Math.max(half + 15, Math.min(mw - 15, scx - horizDistB * 6.4));
+        const csyB = Math.max(28, Math.min(floorY - 6, floorY - poseB.pos[1] * 8.6));
+        const optA = { tag: "A", bg: "#e2f855", stroke: "#111215", cone: "rgba(226,248,85,0.22)", line: "rgba(226,248,85,0.78)", active: activeDualSlot === "A" };
+        const optB = { tag: "B", bg: "#38bdf8", stroke: "#111215", cone: "rgba(56,189,248,0.22)", line: "rgba(56,189,248,0.78)", active: activeDualSlot === "B" };
+        if (activeDualSlot === "B") {
+          drawCamMarker(c, csx, csy, scx, sy, optA);
+          drawCamMarker(c, csxB, csyB, scx, sy, optB);
+        } else {
+          drawCamMarker(c, csxB, csyB, scx, sy, optB);
+          drawCamMarker(c, csx, csy, scx, sy, optA);
+        }
+      } else {
+        drawCamMarker(c, csx, csy, scx, sy);
+      }
     }
 
     // Drag-to-orbit + direct viewport Move/Rotate raycasting + 2-finger pinch-to-zoom + wheel
     const activePointers = new Map();
     let lastPinchDist = 0;
     let stageDrag = null;
+    let wipeDragging = false;
     let pointerDownPos = null;
     let pointerMovedPx = 0;
 
@@ -2843,6 +3069,24 @@
       pointerMovedPx = 0;
 
       if (activePointers.size === 1) {
+        if (state.dualCam.enabled) {
+          const rect = canvas.getBoundingClientRect();
+          const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+          if (state.dualCam.layout === "wipe") {
+            const splitPx = rect.width * (state.dualCam.wipeRatio || 0.5);
+            if (Math.abs((e.clientX - rect.left) - splitPx) <= 22) {
+              wipeDragging = true;
+              state.dragging = false;
+              return;
+            }
+          } else {
+            const clickedSlot = relX < 0.5 ? "A" : "B";
+            if (switchDualSlotInternal(clickedSlot)) {
+              onStateChange?.();
+            }
+          }
+        }
+
         const { ndcX, ndcY } = getCanvasNdc(e.clientX, e.clientY);
         const effMode = e.shiftKey ? "move" : state.interactionMode;
 
@@ -2928,6 +3172,12 @@
         return;
       }
 
+      if (wipeDragging) {
+        const rect = canvas.getBoundingClientRect();
+        state.dualCam.wipeRatio = Math.max(0.08, Math.min(0.92, (e.clientX - rect.left) / Math.max(1, rect.width)));
+        return;
+      }
+
       if (stageDrag) {
         if (stageDrag.mode === "move") {
           const dx = e.clientX - stageDrag.startClientX;
@@ -2959,6 +3209,12 @@
       activePointers.delete(e.pointerId);
       if (activePointers.size < 2) lastPinchDist = 0;
 
+      if (wipeDragging) {
+        wipeDragging = false;
+        onStateChange?.();
+        return;
+      }
+
       if (stageDrag) {
         stageDrag = null;
         onStateChange?.();
@@ -2988,6 +3244,11 @@
     canvas.addEventListener("pointercancel", endPointer);
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
+      if (state.dualCam.enabled && state.dualCam.layout === "side") {
+        const rect = canvas.getBoundingClientRect();
+        const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+        switchDualSlotInternal(relX < 0.5 ? "A" : "B");
+      }
       if (state.sequence.length >= 2 && state.editingSeqIndex < 0) {
         state.editingSeqIndex = Math.max(0, Math.min(state.sequence.length - 1, state.activeSeqIndex));
       }
@@ -3284,6 +3545,12 @@
         state.t = 0;
         state.seqCurrentTime = 0;
         state.playing = true;
+        state.dualCam.enabled = false;
+        state.dualCam.activeSlot = "A";
+        state.dualCam.layout = "side";
+        state.dualCam.wipeRatio = 0.5;
+        state.dualCam.sync = false;
+        state.dualCam.otherSlot = null;
         onStateChange?.();
       },
       seekSequenceTime(sec) {
@@ -3362,6 +3629,9 @@
       },
       setSpeed(v) {
         state.speed = Math.max(0.3, Math.min(2.5, Number(v) || 1));
+        if (state.dualCam.enabled && state.dualCam.sync && state.dualCam.otherSlot) {
+          state.dualCam.otherSlot.speed = state.speed;
+        }
         onStateChange?.();
       },
       setLens(mm) {
@@ -3796,6 +4066,178 @@
           isRecordingVideo = false;
           drawFrame(false);
         }
+      },
+      getDualState() {
+        const active = captureActiveCameraSlot();
+        const other = state.dualCam.otherSlot ? { ...state.dualCam.otherSlot } : { ...active };
+        const slotA = state.dualCam.activeSlot === "A" ? active : other;
+        const slotB = state.dualCam.activeSlot === "B" ? active : other;
+        return {
+          enabled: Boolean(state.dualCam.enabled),
+          activeSlot: state.dualCam.activeSlot || "A",
+          layout: state.dualCam.layout || "side",
+          wipeRatio: Number(state.dualCam.wipeRatio) || 0.5,
+          sync: Boolean(state.dualCam.sync),
+          slotA,
+          slotB
+        };
+      },
+      setDualCompare(enabled) {
+        const next = Boolean(enabled);
+        if (next === state.dualCam.enabled) return;
+        state.dualCam.enabled = next;
+        if (next) {
+          // Exit sequence edit conflict cleanly so A/B compares standalone shots
+          if (!state.dualCam.otherSlot) {
+            const cur = captureActiveCameraSlot();
+            // Create a naturally contrasting B angle so user immediately sees 2 different cuts!
+            state.dualCam.otherSlot = {
+              ...cur,
+              dragYaw: cur.dragYaw + 0.72,
+              dragPitch: Math.max(-0.5, Math.min(0.85, cur.dragPitch + 0.14)),
+              dragZoomScale: Math.max(0.45, Math.min(2.2, cur.dragZoomScale * 0.82)),
+              baseLensMm: cur.baseLensMm === 35 ? 85 : cur.baseLensMm
+            };
+          }
+          state.dualCam.activeSlot = "A";
+        }
+        onStateChange?.();
+      },
+      setDualActiveSlot(slot) {
+        if (!state.dualCam.enabled) return;
+        if (switchDualSlotInternal(slot)) {
+          onStateChange?.();
+        }
+      },
+      setDualLayout(layout) {
+        state.dualCam.layout = layout === "wipe" ? "wipe" : "side";
+        onStateChange?.();
+      },
+      setDualSync(enabled) {
+        const next = Boolean(enabled);
+        state.dualCam.sync = next;
+        if (next && state.dualCam.otherSlot) {
+          state.dualCam.otherSlot.speed = state.speed;
+          state.t = 0;
+        }
+        onStateChange?.();
+      },
+      syncDualAngle() {
+        if (!state.dualCam.enabled || !state.dualCam.otherSlot) return;
+        state.dualCam.otherSlot.dragYaw = Number(state.dragYaw) || 0;
+        state.dualCam.otherSlot.dragPitch = Number(state.dragPitch) || 0;
+        state.dualCam.otherSlot.dragZoomScale = Number(state.dragZoomScale) || 1.0;
+        state.dualCam.otherSlot.speed = Number(state.speed) || 1.0;
+        state.t = 0;
+        onStateChange?.();
+      },
+      copyDualSlot(fromSlot = "A") {
+        if (!state.dualCam.enabled) return;
+        const src = fromSlot === "B" ? "B" : "A";
+        const active = captureActiveCameraSlot();
+        if (state.dualCam.activeSlot === src) {
+          state.dualCam.otherSlot = { ...active };
+        } else if (state.dualCam.otherSlot) {
+          applyCameraSlot(state.dualCam.otherSlot);
+        }
+        onStateChange?.();
+      },
+      swapDualSlots() {
+        if (!state.dualCam.enabled || !state.dualCam.otherSlot) return;
+        const active = captureActiveCameraSlot();
+        const other = { ...state.dualCam.otherSlot };
+        state.dualCam.otherSlot = active;
+        applyCameraSlot(other);
+        onStateChange?.();
+      },
+      commitDualSlot(slot) {
+        if (!state.dualCam.enabled) return;
+        const target = slot === "B" ? "B" : "A";
+        if (state.dualCam.activeSlot !== target && state.dualCam.otherSlot) {
+          applyCameraSlot(state.dualCam.otherSlot);
+        }
+        state.dualCam.enabled = false;
+        state.dualCam.activeSlot = "A";
+        onStateChange?.();
+      },
+      exportSnapshot() {
+        return {
+          version: 1,
+          moveId: state.moveId,
+          dragYaw: Number(state.dragYaw) || 0,
+          dragPitch: Number(state.dragPitch) || 0,
+          dragZoomScale: Number(state.dragZoomScale) || 1.0,
+          baseLensMm: Number(state.baseLensMm) || 35,
+          speed: Number(state.speed) || 1.0,
+          lightId: state.lightId || "none",
+          subjectId: state.subjectId || "human",
+          expressionId: state.expressionId || "none",
+          poseId: state.poseId || "neutral",
+          motionId: state.motionId || "none",
+          heroX: Number(state.heroX) || 0,
+          heroZ: Number(state.heroZ) || 0,
+          heroRotDeg: Number(state.heroRotDeg) || 0,
+          atmospheres: Array.isArray(state.atmospheres) ? [...state.atmospheres] : [],
+          sceneProps: Array.isArray(state.sceneProps) ? state.sceneProps.map((p) => ({ ...p })) : [],
+          sequence: Array.isArray(state.sequence) ? state.sequence.map((s) => ({ ...s })) : []
+        };
+      },
+      applySnapshot(snap, { cameraOnly = false } = {}) {
+        if (!snap || typeof snap !== "object") return;
+        applyCameraSlot(snap);
+        if (!cameraOnly) {
+          if (snap.lightId && LIGHTS.some((l) => l.id === snap.lightId)) state.lightId = snap.lightId;
+          if (snap.expressionId && EXPRESSIONS.some((e) => e.id === snap.expressionId)) state.expressionId = snap.expressionId;
+          if (snap.subjectId && SUBJECTS.some((s) => s.id === snap.subjectId)) {
+            state.subjectId = snap.subjectId;
+            if (glEngine) glEngine.setSubject(state.subjectId);
+          }
+          state.heroX = Number(snap.heroX) || 0;
+          state.heroZ = Number(snap.heroZ) || 0;
+          state.heroRotDeg = Number(snap.heroRotDeg) || 0;
+          glEngine?.setHeroTransform?.({ x: state.heroX, z: state.heroZ, rotDeg: state.heroRotDeg });
+          state.poseId = snap.poseId && POSES.some((p) => p.id === snap.poseId) ? snap.poseId : "neutral";
+          state.motionId = snap.motionId && MOTIONS.some((m) => m.id === snap.motionId) ? snap.motionId : "none";
+          if (glEngine) {
+            if (state.motionId === "none") {
+              glEngine.setMotion?.("none", 0);
+              glEngine.setPose(state.poseId);
+            } else {
+              glEngine.setMotion?.(state.motionId, 0.2);
+            }
+          }
+          state.atmospheres = Array.isArray(snap.atmospheres) ? [...snap.atmospheres] : [];
+          if (Array.isArray(snap.sceneProps)) {
+            state.sceneProps = snap.sceneProps.slice(0, MAX_STAGE_PROPS).map((p, idx) => ({
+              uid: p.uid || `p_${Date.now()}_${idx}`,
+              type: p.type,
+              x: Number(p.x) || 0,
+              y: Number(p.y) || 0,
+              z: Number(p.z) || 0,
+              rotDeg: Number(p.rotDeg) || 0,
+              scale: Number(p.scale) || 1,
+              pose: p.pose || "neutral",
+              motion: p.motion || "none"
+            }));
+            state.selectedPropId = null;
+            glEngine?.setProps?.(state.sceneProps, null);
+          }
+          if (Array.isArray(snap.sequence)) {
+            state.sequence = snap.sequence.slice(0, 8).map((s) => ({
+              moveId: s.moveId,
+              yaw: Number(s.yaw) || 0,
+              pitch: Number(s.pitch) || 0,
+              zoomScale: Number(s.zoomScale) || 1.0,
+              duration: Number(s.duration) || 3.0,
+              transition: Number(s.transition) || 0.0
+            }));
+            state.editingSeqIndex = state.sequence.length === 1 ? 0 : -1;
+            state.activeSeqIndex = 0;
+            state.previewSingleMove = false;
+          }
+        }
+        state.t = 0;
+        onStateChange?.();
       },
       destroy() {
         if (rafId) cancelAnimationFrame(rafId);
