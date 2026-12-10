@@ -369,6 +369,7 @@ ${head}
               <div class="stage-single" id="stage-single" hidden>
                 <img id="source-preview" alt="${escapeHtml(t.beforeLabel)}">
                 <canvas id="eraser-canvas" class="eraser-canvas" hidden aria-label="AI 지우개 마스크 브러시"></canvas>
+                <div id="eraser-cursor" class="eraser-cursor" hidden aria-hidden="true"></div>
               </div>
 
               <div class="compare-stage" id="compare-stage">
@@ -532,7 +533,7 @@ ${head}
             </div>
 
             <div class="dock-secondary-row">
-              <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+              <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
               <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="${escapeHtml(t.dropTitle)}">
                 <span class="drop-icon-wrap" aria-hidden="true">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -564,18 +565,22 @@ ${head}
             <div class="dock-eraser-row" id="eraser-controls" hidden>
               <div class="eraser-head">
                 <div class="eraser-brush-wrap">
-                  <label class="field-label" for="eraser-brush-size">${lang === "ko" ? "브러시 크기" : "Brush Size"}</label>
+                  <div class="eraser-tool-group" role="group" aria-label="${lang === "ko" ? "마스크 도구" : "Mask tool"}">
+                    <button type="button" class="tool-btn eraser-tool-btn is-selected" data-eraser-tool="paint" aria-pressed="true">🖌 ${lang === "ko" ? "칠하기" : "Paint"}</button>
+                    <button type="button" class="tool-btn eraser-tool-btn" data-eraser-tool="erase" aria-pressed="false">🩹 ${lang === "ko" ? "마스크 지우기" : "Unmask"}</button>
+                  </div>
+                  <label class="field-label" for="eraser-brush-size">${lang === "ko" ? "크기" : "Size"}</label>
                   <input id="eraser-brush-size" class="range-input eraser-range" type="range" min="8" max="96" step="2" value="32">
                   <output class="num field-value" id="eraser-brush-val">32px</output>
                 </div>
                 <div class="eraser-actions">
                   <button type="button" class="tool-btn eraser-auto-btn" id="eraser-auto-corner-btn" title="${lang === "ko" ? "우하단 코너 마크(✦) 영역을 자동 선택합니다" : "Auto-select bottom-right corner mark"}">✦ ${lang === "ko" ? "우하단 마크 자동 선택" : "Auto Corner Mark"}</button>
                   <button type="button" class="tool-btn" id="eraser-undo-btn" disabled>${lang === "ko" ? "되돌리기" : "Undo"}</button>
-                  <button type="button" class="tool-btn" id="eraser-clear-btn" disabled>${lang === "ko" ? "마스크 초기화" : "Clear Mask"}</button>
+                  <button type="button" class="tool-btn" id="eraser-clear-btn" disabled>${lang === "ko" ? "초기화" : "Clear"}</button>
                   <button type="button" class="tool-btn" id="eraser-continue-btn" hidden>${lang === "ko" ? "결과 이어서 편집" : "Edit Result"}</button>
                 </div>
               </div>
-              <p class="eraser-hint">${lang === "ko" ? "사진 위에서 지울 로고·텍스트·잡티를 빨간 브러시로 문지르거나 ✦ 자동 선택 후 실행하세요 (100% 브라우저 처리 · 본인 소유 이미지 정리용)" : "Paint over logos, text, or blemishes on the image (or click Auto Corner Mark) and erase locally in your browser."}</p>
+              <p class="eraser-hint">${lang === "ko" ? "사진 위에서 지울 영역을 빨간 브러시로 칠하세요 · 우클릭 드래그로 마스크 부분 지우기 · 여러 영역을 칠하면 각각 개별 크롭해 선명하게 복원합니다" : "Paint areas to remove · Right-click drag to unmask · Multiple separate areas are cropped individually for crisp restoration."}</p>
             </div>
 
             <div class="dock-meta-row" id="metadata-controls" hidden>
@@ -600,6 +605,23 @@ ${head}
                 <summary>${lang === "ko" ? "전체 메타데이터 태그 보기" : "View all raw metadata tags"}</summary>
                 <div class="meta-raw-list" id="meta-raw-list"></div>
               </details>
+            </div>
+
+            <div class="dock-batch-row" id="batch-panel" hidden>
+              <div class="batch-head">
+                <div class="batch-title-wrap">
+                  <span class="batch-title">📦 ${lang === "ko" ? "일괄 처리 큐" : "Batch Queue"}</span>
+                  <span class="batch-count num" id="batch-count">0 / 10</span>
+                  <span class="batch-mode-chip" id="batch-mode-chip"></span>
+                </div>
+                <div class="batch-actions">
+                  <button type="button" class="btn btn--primary batch-run-btn" id="batch-run-btn">▶ ${lang === "ko" ? "일괄 실행" : "Run Batch"}</button>
+                  <button type="button" class="tool-btn tool-btn--save" id="batch-zip-btn" disabled>⬇ ${lang === "ko" ? "ZIP 다운로드" : "Download ZIP"}</button>
+                  <button type="button" class="tool-btn" id="batch-clear-btn">${lang === "ko" ? "큐 비우기" : "Clear Queue"}</button>
+                </div>
+              </div>
+              <div class="batch-list" id="batch-list"></div>
+              <p class="batch-hint">${lang === "ko" ? "최대 10장까지 한 번에 올려 선택한 모드(업스케일 · 배경 제거 · AI 지우개 우하단 자동 · 메타데이터 삭제)로 일괄 처리 후 ZIP으로 저장할 수 있습니다" : "Drop up to 10 images to batch-process with the selected mode (Upscale, Remove BG, Auto Corner Eraser, or Metadata Strip) and download as one ZIP."}</p>
             </div>
 
             <div id="notice-box" class="notice-box" role="status" aria-live="polite" hidden></div>

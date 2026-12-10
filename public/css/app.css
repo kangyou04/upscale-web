@@ -558,9 +558,175 @@ html[data-theme="dark"] .btn--primary .btn-spark {
   height: 100%;
   padding: var(--space-sm);
   object-fit: contain;
-  cursor: crosshair;
+  cursor: none;
   touch-action: none;
   z-index: 4;
+}
+
+.eraser-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  border: 2px solid #ef4444;
+  background: rgba(239, 68, 68, 0.16);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+}
+
+.eraser-cursor.is-unmask {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.eraser-tool-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.eraser-tool-btn.is-selected {
+  background: var(--color-lime) !important;
+  border-color: var(--color-lime) !important;
+  color: #111215 !important;
+  font-weight: 800;
+}
+
+.dock-batch-row {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--color-lime) 42%, var(--color-rim));
+  background: var(--color-paper-2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.batch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.batch-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.batch-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.batch-count {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.batch-mode-chip {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-paper-3);
+  border: 1px solid var(--color-rim);
+  color: var(--color-ink);
+}
+
+.batch-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.batch-run-btn {
+  min-height: 38px !important;
+  padding: 0 14px !important;
+  font-size: 12.5px !important;
+}
+
+.batch-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.batch-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-rim);
+  background: var(--color-paper);
+  min-width: 0;
+}
+
+.batch-item.is-done {
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
+.batch-item.is-running {
+  border-color: var(--color-lime);
+}
+
+.batch-item.is-error {
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.batch-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--color-paper-3);
+}
+
+.batch-item-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.batch-item-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.batch-item-status {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.batch-item.is-done .batch-item-status {
+  color: #22c55e;
+  font-weight: 700;
+}
+
+.batch-item.is-error .batch-item-status {
+  color: #ef4444;
+}
+
+.batch-hint {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--color-muted);
 }
 
 .dock-eraser-row {
