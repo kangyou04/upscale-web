@@ -152,7 +152,7 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
   const extraCopy = {
     ko: {
       heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI 지우개 · 메타데이터`,
-      eraserTitle: "AI 지우개 (LaMa)",
+      eraserTitle: "AI 지우개",
       eraserBadge: "무료 무제한",
       eraserDesc: "사진 위 불필요한 로고·텍스트·날짜 스탬프·잡티를 브러시로 문지르거나 ✦ 우하단 마크 자동 선택으로 깔끔하게 지웁니다. 지울 주변만 512×512로 정밀 복원하고 나머지 원본은 100% 그대로 보존합니다.",
       eraserWhere: "방문자 기기 내부 (미전송)",
@@ -167,13 +167,13 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
       metaMode: "JPEG EXIF · PNG AI 청크 · WebP",
       metaBest: "SNS 업로드 전 GPS 삭제, AI 프롬프트 확인",
       q4: "AI 지우개로 지우면 원본 화질이 뭉개지지 않나요?",
-      a4: "지울 영역 주변만 512×512로 잘라 LaMa WebGPU 모델로 복원한 뒤 마스크 안쪽만 원본 위에 합성합니다. 브러시로 칠하지 않은 나머지 영역은 1픽셀도 건드리지 않아 원본 화질이 그대로 유지됩니다.",
+      a4: "지울 영역 주변만 정밀하게 복원한 뒤 마스크 안쪽만 원본 위에 합성합니다. 브러시로 칠하지 않은 나머지 영역은 1픽셀도 건드리지 않아 원본 화질이 그대로 유지됩니다.",
       q5: "메타데이터 뷰어에서 어떤 정보를 볼 수 있고, 삭제하면 안전해지나요?",
       a5: "촬영 기기·렌즈·노출값·GPS 위도/경도(지도 위치 포함)와 Stable Diffusion(A1111)·ComfyUI·NovelAI의 숨겨진 AI 프롬프트를 확인할 수 있습니다. '메타데이터 완전 삭제'를 누르면 모든 EXIF·GPS·XMP·AI 프롬프트 청크가 0건으로 제거된 깨끗한 파일이 생성되며, 모든 과정은 내 브라우저 안에서만 처리됩니다.",
     },
     en: {
       heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI Eraser · Metadata`,
-      eraserTitle: "AI Eraser (LaMa)",
+      eraserTitle: "AI Eraser",
       eraserBadge: "Free & Unlimited",
       eraserDesc: "Brush over unwanted logos, text, date stamps, or blemishes — or use one-click Auto Corner Mark. Only the masked area is inpainted with a 512×512 context crop while unmasked pixels stay 100% lossless.",
       eraserWhere: "On your device (no upload)",
@@ -188,7 +188,7 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
       metaMode: "JPEG EXIF · PNG AI chunks · WebP",
       metaBest: "Remove GPS before posting, inspect AI prompts",
       q4: "Does AI Eraser degrade the rest of my original photo?",
-      a4: "No. It crops a 512×512 context region around your brush mask, runs LaMa locally via WebGPU, and blends only the masked pixels back onto your full-resolution original. Unmasked areas remain pixel-identical.",
+      a4: "No. It restores only the region around your brush mask locally via WebGPU and blends only the masked pixels back onto your full-resolution original. Unmasked areas remain pixel-identical.",
       q5: "What metadata can I inspect and remove?",
       a5: "You can inspect camera make/model, lens, exposure settings, GPS coordinates (with map link), and embedded AI generation prompts from Stable Diffusion (A1111), ComfyUI, and NovelAI. Clicking 'Strip All Metadata' produces a clean file verified to have 0 metadata tags, entirely inside your browser.",
     },
@@ -575,7 +575,7 @@ ${head}
                   <button type="button" class="tool-btn" id="eraser-continue-btn" hidden>${lang === "ko" ? "결과 이어서 편집" : "Edit Result"}</button>
                 </div>
               </div>
-              <p class="eraser-hint">${lang === "ko" ? "사진 위에서 지울 로고·텍스트·잡티를 빨간 브러시로 문지르거나 ✦ 자동 선택 후 실행하세요 (LaMa WebGPU · 100% 브라우저 처리 · 본인 소유 이미지 정리용)" : "Paint over logos, text, or blemishes on the image (or click Auto Corner Mark) and run LaMa inpainting locally in your browser."}</p>
+              <p class="eraser-hint">${lang === "ko" ? "사진 위에서 지울 로고·텍스트·잡티를 빨간 브러시로 문지르거나 ✦ 자동 선택 후 실행하세요 (100% 브라우저 처리 · 본인 소유 이미지 정리용)" : "Paint over logos, text, or blemishes on the image (or click Auto Corner Mark) and erase locally in your browser."}</p>
             </div>
 
             <div class="dock-meta-row" id="metadata-controls" hidden>
