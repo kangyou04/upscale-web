@@ -12,6 +12,25 @@
   ];
 
   const FAV_STORAGE_KEY = "cineprompt.favs.v1";
+  const USER_PRESETS_KEY = "cineprompt.userPresets.v1";
+  const MAX_USER_PRESETS = 24;
+
+  function loadUserPresets() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(USER_PRESETS_KEY) || "[]");
+      if (Array.isArray(raw)) {
+        return raw.filter((p) => p && typeof p === "object" && p.id && p.snapshot).slice(0, MAX_USER_PRESETS);
+      }
+    } catch {}
+    return [];
+  }
+
+  function saveUserPresets(list) {
+    try { localStorage.setItem(USER_PRESETS_KEY, JSON.stringify(list.slice(0, MAX_USER_PRESETS))); } catch {}
+  }
+
+  let userPresets = loadUserPresets();
+  let activeUserPresetId = null;
 
   function loadFavorites() {
     try {
@@ -969,6 +988,7 @@
     renderAtmospheres();
     renderStageBuilder();
     renderLongtakeBar();
+    renderDualCamBar();
     renderStudioControls();
     updateStudioPrompt();
     showToast("롱테이크·소품·날씨·각도를 기본 상태로 초기화했습니다");
@@ -1615,13 +1635,380 @@
     });
   });
 
+  // ==================== DUAL CAMERA A/B CUT COMPARE ====================
+  function formatSlotSummary(slot) {
+    if (!slot || !studio) return "";
+    const mv = Studio3D.MOVES.find((m) => m.id === slot.moveId) || Studio3D.MOVES[0];
+    const loc = mv ? I18N.tMove(mv, activeLang) : { label: slot.moveId || "orbit-360" };
+    const shortName = loc.label.replace(/\s*\([^)]*\)\s*/g, "").trim() || loc.label;
+    const mm = Math.round(Number(slot.baseLensMm) || 35);
+    const ang = studio.describeAngleOffset?.(Number(slot.dragYaw) || 0, Number(slot.dragPitch) || 0, Number(slot.dragZoomScale) || 1.0);
+    const angTag = ang ? ang.shortTag : "정면";
+    return `${shortName} · ${mm}mm · ${angTag}`;
+  }
+
+  function renderDualCamBar() {
+    if (!studio?.getDualState) return;
+    const ds = studio.getDualState();
+    const topBtn = $("btn-dual-toggle-top");
+    const bar = $("dual-cam-bar");
+    if (topBtn) {
+      topBtn.classList.toggle("is-on", ds.enabled);
+      topBtn.setAttribute("aria-pressed", String(ds.enabled));
+      topBtn.textContent = ds.enabled ? `⚖ 듀얼 비교 중 (${ds.activeSlot})` : "⚖ 듀얼 비교";
+    }
+    if (!bar) return;
+    bar.hidden = !ds.enabled;
+    if (!ds.enabled) return;
+
+    $("btn-dual-slot-a")?.classList.toggle("is-active", ds.activeSlot === "A");
+    $("btn-dual-slot-b")?.classList.toggle("is-active", ds.activeSlot === "B");
+    $("dual-card-a")?.classList.toggle("is-active", ds.activeSlot === "A");
+    $("dual-card-b")?.classList.toggle("is-active", ds.activeSlot === "B");
+
+    bar.querySelectorAll("[data-dual-layout]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.dualLayout === ds.layout);
+    });
+
+    const syncBtn = $("btn-dual-sync");
+    if (syncBtn) {
+      syncBtn.classList.toggle("is-sync-on", Boolean(ds.sync));
+      syncBtn.setAttribute("aria-pressed", String(Boolean(ds.sync)));
+      syncBtn.textContent = ds.sync ? "🔗 A/B 싱크 ON" : "🔗 A/B 싱크";
+    }
+    const copyBtn = $("btn-dual-copy-ab");
+    if (copyBtn) {
+      copyBtn.textContent = ds.activeSlot === "A" ? "A→B 복제" : "B→A 복제";
+    }
+    const commitBtn = $("btn-dual-commit");
+    if (commitBtn) {
+      commitBtn.textContent = `CAM ${ds.activeSlot} 확정`;
+    }
+
+    const sumA = $("dual-summary-a");
+    const sumB = $("dual-summary-b");
+    if (sumA) sumA.textContent = formatSlotSummary(ds.slotA);
+    if (sumB) sumB.textContent = formatSlotSummary(ds.slotB);
+
+    const hintEl = bar.querySelector(".dual-cam-hint");
+    if (hintEl) {
+      hintEl.textContent = ds.layout === "wipe"
+        ? "가운데 슬라이더(◀▶)를 좌우로 드래그해 A/B 컷을 겹쳐 비교하세요 · CAM A/B 버튼으로 활성 카메라 전환"
+        : "좌/우 화면을 각각 클릭·드래그·휠로 독립 조작하거나, 오른쪽 기법·렌즈·내 프리셋을 활성 카메라에 바로 적용해 비교하세요";
+    }
+  }
+
+  function copyDualSlotPrompt(slotName, btnEl) {
+    if (!studio?.getDualState) return;
+    const ds = studio.getDualState();
+    const prevSlot = ds.activeSlot;
+    if (ds.enabled && prevSlot !== slotName) {
+      studio.setDualActiveSlot(slotName);
+      updateStudioPrompt();
+    }
+    const txt = $("prompt-output")?.value || "";
+    if (ds.enabled && prevSlot !== slotName) {
+      studio.setDualActiveSlot(prevSlot);
+      updateStudioPrompt();
+    }
+    copyText(txt, `CAM ${slotName} 프롬프트를 복사했습니다`, btnEl, `${slotName} 프롬프트 복사`);
+  }
+
+  $("btn-dual-toggle-top")?.addEventListener("click", () => {
+    if (!studio?.getDualState) return;
+    const next = !studio.getDualState().enabled;
+    studio.setDualCompare(next);
+    isManualPromptEdit = false;
+    renderDualCamBar();
+    renderStudioControls();
+    updateStudioPrompt();
+    showToast(next ? "듀얼 카메라 비교 시작 · 좌(CAM A) / 우(CAM B)를 각각 드래그해 비교하세요" : "듀얼 카메라 비교를 종료했습니다");
+  });
+
+  $("btn-dual-close")?.addEventListener("click", () => {
+    if (!studio?.setDualCompare) return;
+    studio.setDualCompare(false);
+    renderDualCamBar();
+    updateStudioPrompt();
+    showToast("듀얼 카메라 비교를 종료했습니다");
+  });
+
+  document.querySelectorAll("[data-dual-slot]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      studio?.setDualActiveSlot?.(btn.dataset.dualSlot);
+      isManualPromptEdit = false;
+      renderDualCamBar();
+      renderStudioControls();
+      updateStudioPrompt();
+    });
+  });
+
+  document.querySelectorAll("[data-dual-pick]").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("button")) return;
+      studio?.setDualActiveSlot?.(card.dataset.dualPick);
+      isManualPromptEdit = false;
+      renderDualCamBar();
+      renderStudioControls();
+      updateStudioPrompt();
+    });
+  });
+
+  document.querySelectorAll("[data-dual-layout]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      studio?.setDualLayout?.(btn.dataset.dualLayout);
+      renderDualCamBar();
+    });
+  });
+
+  $("btn-dual-sync")?.addEventListener("click", () => {
+    if (!studio?.getDualState) return;
+    const next = !studio.getDualState().sync;
+    studio.setDualSync?.(next);
+    renderDualCamBar();
+    showToast(next ? "A/B 싱크 ON · 드래그·줌·속도·위상이 두 카메라에 동시 연동됩니다" : "A/B 싱크 OFF · 각 카메라를 독립 조작합니다");
+  });
+
+  $("btn-dual-sync-angle")?.addEventListener("click", () => {
+    if (!studio?.syncDualAngle) return;
+    const cur = studio.getDualState?.().activeSlot || "A";
+    studio.syncDualAngle();
+    isManualPromptEdit = false;
+    renderDualCamBar();
+    updateStudioPrompt();
+    showToast(`CAM ${cur} 기준으로 두 카메라의 각도·거리·타이밍을 맞췄습니다 (기법·렌즈 유지)`);
+  });
+
+  $("btn-dual-copy-ab")?.addEventListener("click", () => {
+    if (!studio?.getDualState) return;
+    const cur = studio.getDualState().activeSlot;
+    studio.copyDualSlot(cur);
+    renderDualCamBar();
+    showToast(cur === "A" ? "CAM A 세팅을 CAM B로 복제했습니다" : "CAM B 세팅을 CAM A로 복제했습니다");
+  });
+
+  $("btn-dual-swap")?.addEventListener("click", () => {
+    studio?.swapDualSlots?.();
+    isManualPromptEdit = false;
+    renderDualCamBar();
+    renderStudioControls();
+    updateStudioPrompt();
+    showToast("CAM A와 CAM B를 서로 교체했습니다");
+  });
+
+  $("btn-dual-commit")?.addEventListener("click", () => {
+    if (!studio?.getDualState) return;
+    const cur = studio.getDualState().activeSlot;
+    studio.commitDualSlot(cur);
+    isManualPromptEdit = false;
+    renderDualCamBar();
+    renderStudioControls();
+    updateStudioPrompt();
+    showToast(`CAM ${cur} 컷으로 확정했습니다`);
+  });
+
+  $("btn-copy-prompt-a")?.addEventListener("click", (e) => copyDualSlotPrompt("A", e.currentTarget));
+  $("btn-copy-prompt-b")?.addEventListener("click", (e) => copyDualSlotPrompt("B", e.currentTarget));
+
+  // ==================== USER CUSTOM PRESETS (SAVE / LOAD / JSON IO) ====================
+  function buildAutoPresetName(snap) {
+    const mv = Studio3D.MOVES.find((m) => m.id === snap.moveId) || Studio3D.MOVES[0];
+    const loc = mv ? I18N.tMove(mv, activeLang) : { label: snap.moveId || "프리셋" };
+    const shortName = loc.label.replace(/\s*\([^)]*\)\s*/g, "").trim() || loc.label;
+    const mm = Math.round(Number(snap.baseLensMm) || 35);
+    const ang = studio?.describeAngleOffset?.(snap.dragYaw, snap.dragPitch, snap.dragZoomScale);
+    return ang ? `${shortName} · ${mm}mm · ${ang.shortTag}` : `${shortName} · ${mm}mm`;
+  }
+
+  function renderUserPresets() {
+    const listEl = $("user-preset-list");
+    const countEl = $("user-preset-count");
+    if (countEl) countEl.textContent = `${userPresets.length}/${MAX_USER_PRESETS}`;
+    if (!listEl) return;
+
+    if (!userPresets.length) {
+      listEl.innerHTML = `<span class="user-preset-empty">마음에 드는 카메라 각도·렌즈·기법 세팅을 저장해 두고 원클릭으로 불러오세요 (듀얼 모드에서는 활성 카메라 A/B에 즉시 적용)</span>`;
+      return;
+    }
+
+    listEl.innerHTML = userPresets
+      .map((pr) => {
+        const snap = pr.snapshot || {};
+        const mm = Math.round(Number(snap.baseLensMm) || 35);
+        const isAct = pr.id === activeUserPresetId;
+        const hasMmInName = new RegExp(`\\b${mm}mm\\b`, "i").test(String(pr.name || ""));
+        const metaHtml = hasMmInName ? "" : `<span class="user-preset-meta mono">${mm}mm</span>`;
+        return `<span class="user-preset-chip ${isAct ? "is-active" : ""}" data-preset-load="${escapeHtml(pr.id)}" title="클릭해서 프리셋 적용 (${mm}mm)">
+          <span>${escapeHtml(pr.name)}</span>
+          ${metaHtml}
+          <button type="button" class="user-preset-del" data-preset-del="${escapeHtml(pr.id)}" aria-label="프리셋 삭제">×</button>
+        </span>`;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-preset-load]").forEach((chip) => {
+      chip.addEventListener("click", (e) => {
+        if (e.target.closest("[data-preset-del]")) return;
+        const id = chip.dataset.presetLoad;
+        const found = userPresets.find((p) => p.id === id);
+        if (!found || !studio?.applySnapshot) return;
+        const dual = studio.getDualState?.();
+        const isDual = Boolean(dual?.enabled);
+        activeUserPresetId = id;
+        isManualPromptEdit = false;
+
+        if (isDual) {
+          studio.applySnapshot(found.snapshot, { cameraOnly: true });
+          showToast(`"${found.name}" → CAM ${dual.activeSlot}에 적용했습니다`);
+        } else {
+          studio.applySnapshot(found.snapshot, { cameraOnly: false });
+          selectedAtmos = new Set(Array.isArray(found.snapshot.atmospheres) ? found.snapshot.atmospheres : []);
+          if (typeof found.sceneText === "string" && $("scene-input")) {
+            $("scene-input").value = found.sceneText;
+            updateTranslateHint();
+          }
+          if (found.modelId) activeModel = found.modelId;
+          if (found.promptStyle) {
+            activePromptStyle = found.promptStyle;
+            $("prompt-style-pills")?.querySelectorAll("[data-pstyle]").forEach((b) => {
+              b.classList.toggle("is-active", b.dataset.pstyle === activePromptStyle);
+            });
+          }
+          renderAtmospheres();
+          renderModels();
+          renderStageBuilder();
+          renderLongtakeBar();
+          showToast(`프리셋 "${found.name}"을(를) 불러왔습니다`);
+        }
+        renderDualCamBar();
+        renderUserPresets();
+        renderStudioControls();
+        updateStudioPrompt();
+      });
+    });
+
+    listEl.querySelectorAll("[data-preset-del]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.presetDel;
+        const target = userPresets.find((p) => p.id === id);
+        userPresets = userPresets.filter((p) => p.id !== id);
+        if (activeUserPresetId === id) activeUserPresetId = null;
+        saveUserPresets(userPresets);
+        renderUserPresets();
+        showToast(target ? `프리셋 "${target.name}"을(를) 삭제했습니다` : "프리셋을 삭제했습니다");
+      });
+    });
+  }
+
+  function saveCurrentAsPreset() {
+    if (!studio?.exportSnapshot) return;
+    if (userPresets.length >= MAX_USER_PRESETS) {
+      showToast(`프리셋은 최대 ${MAX_USER_PRESETS}개까지 저장할 수 있습니다`);
+      return;
+    }
+    const snap = studio.exportSnapshot();
+    const inputEl = $("preset-name-input");
+    const customName = (inputEl?.value || "").trim();
+    const name = customName || buildAutoPresetName(snap);
+    const entry = {
+      id: `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      createdAt: Date.now(),
+      sceneText: $("scene-input")?.value || "",
+      modelId: activeModel,
+      promptStyle: activePromptStyle,
+      snapshot: snap
+    };
+    userPresets = [entry, ...userPresets].slice(0, MAX_USER_PRESETS);
+    activeUserPresetId = entry.id;
+    saveUserPresets(userPresets);
+    if (inputEl) inputEl.value = "";
+    renderUserPresets();
+    showToast(`프리셋 "${name}" 저장 완료`);
+  }
+
+  $("btn-preset-save")?.addEventListener("click", saveCurrentAsPreset);
+  $("preset-name-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      saveCurrentAsPreset();
+    }
+  });
+
+  $("btn-preset-export")?.addEventListener("click", () => {
+    if (!userPresets.length) {
+      showToast("내보낼 저장 프리셋이 없습니다");
+      return;
+    }
+    const payload = { app: "camera-studio", version: 1, exportedAt: new Date().toISOString(), presets: userPresets };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `camera-studio-presets-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast(`프리셋 ${userPresets.length}개를 JSON으로 내보냈습니다`);
+  });
+
+  $("preset-import-file")?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || "{}"));
+        const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.presets) ? parsed.presets : []);
+        const valid = list.filter((p) => p && typeof p === "object" && p.snapshot && typeof p.snapshot === "object");
+        if (!valid.length) {
+          showToast("유효한 프리셋 데이터가 없습니다");
+          return;
+        }
+        const existingIds = new Set(userPresets.map((p) => p.id));
+        const merged = [...userPresets];
+        let added = 0;
+        for (const item of valid) {
+          if (merged.length >= MAX_USER_PRESETS) break;
+          const id = item.id && !existingIds.has(item.id)
+            ? String(item.id)
+            : `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          existingIds.add(id);
+          merged.push({
+            id,
+            name: String(item.name || "가져온 프리셋").slice(0, 32),
+            createdAt: Number(item.createdAt) || Date.now(),
+            sceneText: typeof item.sceneText === "string" ? item.sceneText : "",
+            modelId: item.modelId || "Pure",
+            promptStyle: item.promptStyle || "natural",
+            snapshot: item.snapshot
+          });
+          added += 1;
+        }
+        userPresets = merged;
+        saveUserPresets(userPresets);
+        renderUserPresets();
+        showToast(`프리셋 ${added}개를 불러왔습니다`);
+      } catch {
+        showToast("프리셋 JSON 파일을 읽지 못했습니다");
+      }
+    };
+    reader.readAsText(file);
+  });
+
   // Boot 3D Studio
   studio = Studio3D.create($("studio-canvas"), $("studio-mini"), () => {
     if (studio && studio.getState().dragging) isManualPromptEdit = false;
     if (studio && (studio.getState().sequence || []).length > 0) renderLongtakeBar();
+    if (studio) renderDualCamBar();
     if (studio) renderStageBuilder();
     updateStudioPrompt();
   });
+  renderDualCamBar();
+  renderUserPresets();
   renderStageBuilder();
   applyLanguage(activeLang);
 })();
