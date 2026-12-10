@@ -320,6 +320,7 @@ ${head}
             <div class="stage-frame" id="stage-frame">
               <div class="stage-single" id="stage-single" hidden>
                 <img id="source-preview" alt="${escapeHtml(t.beforeLabel)}">
+                <canvas id="eraser-canvas" class="eraser-canvas" hidden aria-label="AI 지우개 마스크 브러시"></canvas>
               </div>
 
               <div class="compare-stage" id="compare-stage">
@@ -428,6 +429,7 @@ ${head}
                 <div class="mode-track" role="radiogroup" aria-label="${escapeHtml(t.modeSectionLabel)}">
                   <button type="button" class="mode-pill is-selected" data-mode="upscale" role="radio" aria-checked="true">${escapeHtml(t.modeUpscale)}</button>
                   <button type="button" class="mode-pill" data-mode="remove-bg" role="radio" aria-checked="false">${escapeHtml(t.modeRemoveBg)}</button>
+                  <button type="button" class="mode-pill" data-mode="erase" role="radio" aria-checked="false">${escapeHtml(lang === "ko" ? "AI 지우개" : lang === "ja" ? "AI消しゴム" : lang === "zh" ? "AI消除" : "AI Eraser")}</button>
                 </div>
               </div>
 
@@ -508,6 +510,23 @@ ${head}
                 <output class="num field-value" id="creativity-output">4</output>
               </div>
               <input id="creativity-input" class="range-input" type="range" min="0" max="8" step="1" value="4">
+            </div>
+
+            <div class="dock-eraser-row" id="eraser-controls" hidden>
+              <div class="eraser-head">
+                <div class="eraser-brush-wrap">
+                  <label class="field-label" for="eraser-brush-size">${lang === "ko" ? "브러시 크기" : "Brush Size"}</label>
+                  <input id="eraser-brush-size" class="range-input eraser-range" type="range" min="8" max="96" step="2" value="32">
+                  <output class="num field-value" id="eraser-brush-val">32px</output>
+                </div>
+                <div class="eraser-actions">
+                  <button type="button" class="tool-btn eraser-auto-btn" id="eraser-auto-corner-btn" title="${lang === "ko" ? "우하단 코너 마크(✦) 영역을 자동 선택합니다" : "Auto-select bottom-right corner mark"}">✦ ${lang === "ko" ? "우하단 마크 자동 선택" : "Auto Corner Mark"}</button>
+                  <button type="button" class="tool-btn" id="eraser-undo-btn" disabled>${lang === "ko" ? "되돌리기" : "Undo"}</button>
+                  <button type="button" class="tool-btn" id="eraser-clear-btn" disabled>${lang === "ko" ? "마스크 초기화" : "Clear Mask"}</button>
+                  <button type="button" class="tool-btn" id="eraser-continue-btn" hidden>${lang === "ko" ? "결과 이어서 편집" : "Edit Result"}</button>
+                </div>
+              </div>
+              <p class="eraser-hint">${lang === "ko" ? "사진 위에서 지울 로고·텍스트·잡티를 빨간 브러시로 문지르거나 ✦ 자동 선택 후 실행하세요 (LaMa WebGPU · 100% 브라우저 처리 · 본인 소유 이미지 정리용)" : "Paint over logos, text, or blemishes on the image (or click Auto Corner Mark) and run LaMa inpainting locally in your browser."}</p>
             </div>
 
             <div id="notice-box" class="notice-box" role="status" aria-live="polite" hidden></div>

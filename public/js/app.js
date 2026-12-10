@@ -1,4 +1,5 @@
 import { removeBackgroundInBrowser, removeBackgroundOnServer } from "./bg-remover.js";
+import { eraseInBrowser } from "./lama-eraser.js";
 import { upscaleWithKandinsky } from "./kandinsky-client.js";
 import { fitDimensions, probeBrowserAccelerator, upscaleInBrowser } from "./webgpu-upscaler.js";
 import { initAnalytics, trackEvent } from "./analytics.js";
@@ -145,6 +146,15 @@ const el = {
   downloadBtn: document.getElementById("download-btn"),
   sendToCameraBtn: document.getElementById("send-to-camera-btn"),
   clearBtn: document.getElementById("clear-btn"),
+  eraserCanvas: document.getElementById("eraser-canvas"),
+  eraserControls: document.getElementById("eraser-controls"),
+  eraserBrushSize: document.getElementById("eraser-brush-size"),
+  eraserBrushVal: document.getElementById("eraser-brush-val"),
+  eraserAutoCornerBtn: document.getElementById("eraser-auto-corner-btn"),
+  eraserUndoBtn: document.getElementById("eraser-undo-btn"),
+  eraserClearBtn: document.getElementById("eraser-clear-btn"),
+  eraserContinueBtn: document.getElementById("eraser-continue-btn"),
+  engineGroup: document.querySelector(".dock-group--engine"),
   loupePanel: document.getElementById("loupe-panel"),
   loupeSizeInput: document.getElementById("loupe-size-input"),
   loupeSizeOutput: document.getElementById("loupe-size-output"),
@@ -300,6 +310,13 @@ function updateExpectedSpecs() {
     }
     return;
   }
+  if (state.mode === "erase") {
+    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} → ${T.metaOutput} ${width}×${height} px (AI Eraser · LaMa)`;
+    if (!el.noticeBox.classList.contains("is-error")) {
+      showNotice("");
+    }
+    return;
+  }
   const maxSide =
     state.engine === "webgpu"
       ? CONFIG.maxWebGpuInputSide
@@ -317,6 +334,7 @@ function updateExpectedSpecs() {
 
 function syncEngineControls() {
   const isBg = state.mode === "remove-bg";
+  const isErase = state.mode === "erase";
 
   el.modeButtons.forEach((btn) => {
     const active = btn.dataset.mode === state.mode;
@@ -330,6 +348,13 @@ function syncEngineControls() {
     btn.setAttribute("aria-checked", String(active));
   });
 
+  if (el.engineGroup) {
+    el.engineGroup.hidden = isErase;
+  }
+  if (el.eraserControls) {
+    el.eraserControls.hidden = !isErase;
+  }
+
   if (el.engineWebGpuNote) {
     el.engineWebGpuNote.textContent = isBg ? T.engineWebGpuNoteBg : T.engineWebGpuNote;
   }
@@ -340,14 +365,22 @@ function syncEngineControls() {
     el.engineKandinskyBadge.textContent = isBg ? T.engineKandinskyBadgeBg : T.engineKandinskyBadge;
   }
   if (el.runBtnLabel) {
-    el.runBtnLabel.textContent = isBg ? T.runBtnBg : T.runBtn;
+    el.runBtnLabel.textContent = isErase
+      ? (CONFIG.lang === "ko" ? "AI 지우개 실행" : "Erase Marked Area")
+      : (isBg ? T.runBtnBg : T.runBtn);
   }
 
   const isKandinsky = state.engine === "kandinsky";
   if (el.scaleGroup) {
-    el.scaleGroup.hidden = isBg;
+    el.scaleGroup.hidden = isBg || isErase;
   }
-  el.creativityGroup.hidden = isBg || !isKandinsky;
+  el.creativityGroup.hidden = isBg || isErase || !isKandinsky;
+
+  if (isErase && state.sourceBitmap && !el.stageSingle.hidden) {
+    syncEraserOverlay();
+  } else if (el.eraserCanvas) {
+    el.eraserCanvas.hidden = true;
+  }
 
   const scale1Btn = el.scaleButtons.find((btn) => Number(btn.dataset.scale) === 1);
   if (scale1Btn) {
@@ -436,6 +469,8 @@ async function loadImageFile(file) {
   el.compareStage.hidden = true;
   el.stageSingle.hidden = false;
   el.clearBtn.disabled = false;
+  if (el.eraserContinueBtn) el.eraserContinueBtn.hidden = true;
+  initEraserMaskForBitmap(bitmap);
   resetStageZoom();
   updateExpectedSpecs();
 }
@@ -488,11 +523,21 @@ async function runUpscale() {
     return;
   }
   const isBg = state.mode === "remove-bg";
-  if (state.engine === "kandinsky" && AI20_DAILY_LIMIT > 0 && getAi20Remaining() <= 0) {
+  const isErase = state.mode === "erase";
+  if (isErase && !eraserState.hasMask) {
+    showNotice(
+      CONFIG.lang === "ko"
+        ? "지울 영역을 사진 위에서 빨간 브러시로 칠하거나 '✦ 우하단 마크 자동 선택'을 먼저 눌러주세요."
+        : "Paint over the area to remove or click Auto Corner Mark first.",
+      true,
+    );
+    return;
+  }
+  if (!isErase && state.engine === "kandinsky" && AI20_DAILY_LIMIT > 0 && getAi20Remaining() <= 0) {
     showNotice(formatAi20Message(T.ai20BetaExhausted, 0), true);
     return;
   }
-  if (!isBg && state.engine === "webgpu" && state.scale === 1) {
+  if (!isBg && !isErase && state.engine === "webgpu" && state.scale === 1) {
     showNotice(T.errWebGpuScale1, true);
     return;
   }
@@ -500,12 +545,42 @@ async function runUpscale() {
   showNotice("");
   state.abortController = new AbortController();
   setBusy(true);
-  setProgress(isBg ? T.runningBgDownload : T.runningInit, 4, "4%");
-  trackEvent("upscale_start", { mode: state.mode, engine: state.engine, scale: state.scale });
+  setProgress(
+    isErase
+      ? (CONFIG.lang === "ko" ? "AI 지우개(LaMa) 모델 준비 중..." : "Preparing LaMa AI Eraser...")
+      : (isBg ? T.runningBgDownload : T.runningInit),
+    4,
+    "4%",
+  );
+  trackEvent("upscale_start", { mode: state.mode, engine: isErase ? "lama-webgpu" : state.engine, scale: state.scale });
 
   try {
     let outcome;
-    if (isBg) {
+    if (isErase) {
+      outcome = await eraseInBrowser({
+        imageBitmap: state.sourceBitmap,
+        maskCanvas: el.eraserCanvas,
+        wasmPath: CONFIG.ortWasmPath,
+        signal: state.abortController.signal,
+        onProgress: ({ stage, percent, loadedMb, totalMb, provider }) => {
+          let label = CONFIG.lang === "ko" ? "AI 지우개 처리 중..." : "Erasing marked region...";
+          if (stage === "download") {
+            label = loadedMb && totalMb
+              ? (CONFIG.lang === "ko" ? `LaMa 모델 다운로드 (${loadedMb}/${totalMb} MB · 1회 캐시)` : `Downloading LaMa (${loadedMb}/${totalMb} MB)`)
+              : (CONFIG.lang === "ko" ? "LaMa 모델 로드 중..." : "Loading LaMa model...");
+          } else if (stage === "init") {
+            label = CONFIG.lang === "ko" ? "WebGPU 세션 초기화 중..." : "Initializing WebGPU session...";
+          } else if (stage === "infer") {
+            label = CONFIG.lang === "ko"
+              ? `주변 픽셀 복원 중 (${(provider || "webgpu").toUpperCase()})...`
+              : `Inpainting region (${(provider || "webgpu").toUpperCase()})...`;
+          } else if (stage === "composite") {
+            label = CONFIG.lang === "ko" ? "원본 무손실 합성 중..." : "Compositing result...";
+          }
+          setProgress(label, percent, `${percent}%`);
+        },
+      });
+    } else if (isBg) {
       if (state.engine === "webgpu") {
         outcome = await removeBackgroundInBrowser({
           imageBitmap: state.sourceBitmap,
@@ -571,9 +646,13 @@ async function runUpscale() {
     el.compareBefore.src = state.referenceUrl;
     el.compareAfter.src = state.resultUrl;
     el.compareTagLeft.textContent = T.beforeLabel;
-    el.compareTagRight.textContent = isBg ? T.afterLabelBg : T.afterLabel;
+    el.compareTagRight.textContent = isErase
+      ? (CONFIG.lang === "ko" ? "AI 지우개 결과" : "Erased")
+      : (isBg ? T.afterLabelBg : T.afterLabel);
     el.compareDemoBanner.hidden = true;
     el.stageSingle.hidden = true;
+    if (el.eraserCanvas) el.eraserCanvas.hidden = true;
+    if (el.eraserContinueBtn) el.eraserContinueBtn.hidden = !isErase;
     el.compareStage.hidden = false;
     resetStageZoom();
     setComparePosition(isBg ? 35 : 50);
@@ -1199,8 +1278,211 @@ el.modeButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     if (btn.disabled) return;
     state.mode = btn.dataset.mode;
+    if (state.mode === "erase" && state.sourceBitmap) {
+      el.compareStage.hidden = true;
+      el.stageSingle.hidden = false;
+    }
     syncEngineControls();
+    updateExpectedSpecs();
   });
+});
+
+// ==================== AI ERASER (LaMa BRUSH & AUTO CORNER) ====================
+const eraserState = {
+  brushSize: 32,
+  drawing: false,
+  lastPt: null,
+  hasMask: false,
+  history: [],
+};
+
+function updateEraserButtons() {
+  if (el.eraserUndoBtn) el.eraserUndoBtn.disabled = eraserState.history.length === 0;
+  if (el.eraserClearBtn) el.eraserClearBtn.disabled = !eraserState.hasMask;
+}
+
+function initEraserMaskForBitmap(bitmap) {
+  if (!el.eraserCanvas || !bitmap) return;
+  el.eraserCanvas.width = bitmap.width;
+  el.eraserCanvas.height = bitmap.height;
+  const ctx = el.eraserCanvas.getContext("2d", { willReadFrequently: true });
+  ctx.clearRect(0, 0, bitmap.width, bitmap.height);
+  eraserState.history = [];
+  eraserState.hasMask = false;
+  updateEraserButtons();
+  syncEraserOverlay();
+}
+
+function syncEraserOverlay() {
+  if (!el.eraserCanvas) return;
+  const show = state.mode === "erase" && Boolean(state.sourceBitmap) && !el.stageSingle.hidden;
+  el.eraserCanvas.hidden = !show;
+}
+
+function pushEraserHistory() {
+  if (!el.eraserCanvas || !el.eraserCanvas.width) return;
+  const ctx = el.eraserCanvas.getContext("2d", { willReadFrequently: true });
+  const snap = ctx.getImageData(0, 0, el.eraserCanvas.width, el.eraserCanvas.height);
+  eraserState.history.push(snap);
+  if (eraserState.history.length > 15) eraserState.history.shift();
+}
+
+function getEraserImageCoords(clientX, clientY) {
+  const canvas = el.eraserCanvas;
+  if (!canvas || !canvas.width || !canvas.height) return null;
+  const rect = canvas.getBoundingClientRect();
+  const cs = getComputedStyle(canvas);
+  const padL = parseFloat(cs.paddingLeft) || 0;
+  const padR = parseFloat(cs.paddingRight) || 0;
+  const padT = parseFloat(cs.paddingTop) || 0;
+  const padB = parseFloat(cs.paddingBottom) || 0;
+  const boxW = Math.max(1, rect.width - padL - padR);
+  const boxH = Math.max(1, rect.height - padT - padB);
+  const imgRatio = canvas.width / canvas.height;
+  const boxRatio = boxW / boxH;
+  let drawW = boxW;
+  let drawH = boxH;
+  let offsetX = 0;
+  let offsetY = 0;
+  if (imgRatio > boxRatio) {
+    drawH = boxW / imgRatio;
+    offsetY = (boxH - drawH) / 2;
+  } else {
+    drawW = boxH * imgRatio;
+    offsetX = (boxW - drawW) / 2;
+  }
+  const relX = (clientX - rect.left - padL - offsetX) / drawW;
+  const relY = (clientY - rect.top - padT - offsetY) / drawH;
+  if (relX < 0 || relX > 1 || relY < 0 || relY > 1) return null;
+  const scaleToImg = canvas.width / drawW;
+  return {
+    x: relX * canvas.width,
+    y: relY * canvas.height,
+    radius: Math.max(4, (eraserState.brushSize * 0.5) * scaleToImg),
+  };
+}
+
+function drawEraserStroke(fromPt, toPt) {
+  const ctx = el.eraserCanvas?.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return;
+  ctx.save();
+  ctx.strokeStyle = "rgba(239, 68, 68, 0.72)";
+  ctx.fillStyle = "rgba(239, 68, 68, 0.72)";
+  ctx.lineWidth = toPt.radius * 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (fromPt) {
+    ctx.beginPath();
+    ctx.moveTo(fromPt.x, fromPt.y);
+    ctx.lineTo(toPt.x, toPt.y);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(toPt.x, toPt.y, toPt.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  eraserState.hasMask = true;
+  updateEraserButtons();
+}
+
+el.eraserCanvas?.addEventListener("pointerdown", (e) => {
+  if (state.mode !== "erase" || !state.sourceBitmap) return;
+  if (e.button !== 0 && e.pointerType === "mouse") return;
+  const pt = getEraserImageCoords(e.clientX, e.clientY);
+  if (!pt) return;
+  e.stopPropagation();
+  e.preventDefault();
+  el.eraserCanvas.setPointerCapture(e.pointerId);
+  pushEraserHistory();
+  eraserState.drawing = true;
+  eraserState.lastPt = pt;
+  drawEraserStroke(null, pt);
+});
+
+el.eraserCanvas?.addEventListener("pointermove", (e) => {
+  if (!eraserState.drawing) return;
+  const pt = getEraserImageCoords(e.clientX, e.clientY);
+  if (!pt) return;
+  e.stopPropagation();
+  drawEraserStroke(eraserState.lastPt, pt);
+  eraserState.lastPt = pt;
+});
+
+const endEraserDraw = (e) => {
+  if (!eraserState.drawing) return;
+  eraserState.drawing = false;
+  eraserState.lastPt = null;
+  if (el.eraserCanvas?.hasPointerCapture?.(e.pointerId)) {
+    el.eraserCanvas.releasePointerCapture(e.pointerId);
+  }
+};
+el.eraserCanvas?.addEventListener("pointerup", endEraserDraw);
+el.eraserCanvas?.addEventListener("pointercancel", endEraserDraw);
+
+el.eraserBrushSize?.addEventListener("input", () => {
+  eraserState.brushSize = Number(el.eraserBrushSize.value) || 32;
+  if (el.eraserBrushVal) el.eraserBrushVal.textContent = `${eraserState.brushSize}px`;
+});
+
+el.eraserAutoCornerBtn?.addEventListener("click", () => {
+  if (!state.sourceBitmap || !el.eraserCanvas) {
+    showNotice(T.errNoImage, true);
+    return;
+  }
+  el.compareStage.hidden = true;
+  el.stageSingle.hidden = false;
+  syncEraserOverlay();
+  pushEraserHistory();
+  const W = state.sourceBitmap.width;
+  const H = state.sourceBitmap.height;
+  const shortSide = Math.min(W, H);
+  const isLarge = W > 1024 && H > 1024;
+  const wmSize = shortSide < 420 ? Math.max(18, Math.round(shortSide * 0.16)) : (isLarge ? 96 : 48);
+  const margin = shortSide < 420 ? Math.max(8, Math.round(shortSide * 0.08)) : (isLarge ? 64 : 32);
+  const pad = Math.round(wmSize * 0.16);
+  const x = Math.max(0, W - margin - wmSize - pad);
+  const y = Math.max(0, H - margin - wmSize - pad);
+  const w = Math.min(W - x, wmSize + pad * 2);
+  const h = Math.min(H - y, wmSize + pad * 2);
+  const ctx = el.eraserCanvas.getContext("2d", { willReadFrequently: true });
+  ctx.save();
+  ctx.fillStyle = "rgba(239, 68, 68, 0.72)";
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+  eraserState.hasMask = true;
+  updateEraserButtons();
+  showNotice("");
+});
+
+el.eraserUndoBtn?.addEventListener("click", () => {
+  if (!eraserState.history.length || !el.eraserCanvas) return;
+  const prev = eraserState.history.pop();
+  const ctx = el.eraserCanvas.getContext("2d", { willReadFrequently: true });
+  ctx.putImageData(prev, 0, 0);
+  const data = prev.data;
+  let any = false;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] > 20) { any = true; break; }
+  }
+  eraserState.hasMask = any;
+  updateEraserButtons();
+});
+
+el.eraserClearBtn?.addEventListener("click", () => {
+  if (!el.eraserCanvas) return;
+  pushEraserHistory();
+  const ctx = el.eraserCanvas.getContext("2d", { willReadFrequently: true });
+  ctx.clearRect(0, 0, el.eraserCanvas.width, el.eraserCanvas.height);
+  eraserState.hasMask = false;
+  updateEraserButtons();
+});
+
+el.eraserContinueBtn?.addEventListener("click", async () => {
+  if (!state.resultBlob) return;
+  const nextFile = new File([state.resultBlob], `erased-${state.sourceFile?.name || "image.png"}`, { type: "image/png" });
+  await loadImageFile(nextFile);
+  syncEraserOverlay();
 });
 
 el.engineButtons.forEach((btn) => {
@@ -1443,7 +1725,9 @@ el.downloadBtn.addEventListener("click", async () => {
   const fmt = saveFormatSelect?.value || "png";
   trackEvent("upscale_download", { mode: state.lastResultMode || state.mode, format: fmt, scale: state.scale });
   const baseName = (state.sourceFile?.name || "photo").replace(/\.[^.]+$/, "");
-  const suffix = state.lastResultMode === "remove-bg" ? "nobg" : `upscale-x${state.scale}`;
+  const suffix = state.lastResultMode === "erase"
+    ? "erased"
+    : (state.lastResultMode === "remove-bg" ? "nobg" : `upscale-x${state.scale}`);
   if (fmt === "png") {
     const link = document.createElement("a");
     link.href = state.resultUrl;
