@@ -406,6 +406,10 @@ ${head}
                     <span id="download-btn-label">${escapeHtml(t.btnDownload)}</span>
                   </button>
                 </div>
+                <button type="button" class="tool-btn" id="send-to-camera-btn" disabled title="${lang === "ko" ? "결과 이미지를 3D 카메라 스튜디오 레퍼런스로 바로 적용" : "Send result to 3D Camera Studio"}">
+                  <span aria-hidden="true">🎥</span>
+                  <span>${lang === "ko" ? "3D 카메라" : "3D Camera"}</span>
+                </button>
                 <button type="button" class="tool-btn" id="clear-btn" disabled>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
