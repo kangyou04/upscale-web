@@ -378,6 +378,18 @@ export default {
       });
     }
 
+    if (pathname === "/api/analytics-config" && request.method === "GET") {
+      return Response.json(
+        {
+          umamiWebsiteId: env?.UMAMI_WEBSITE_ID || "",
+          umamiSrc: env?.UMAMI_SRC || "https://cloud.umami.is/script.js",
+          posthogKey: env?.POSTHOG_KEY || "",
+          posthogHost: env?.POSTHOG_HOST || "https://us.i.posthog.com",
+        },
+        { headers: { "cache-control": "public, max-age=300" } },
+      );
+    }
+
     if (pathname === "/" || pathname === "/en" || pathname === "/ja" || pathname === "/zh") {
       const lang = resolveLangFromPath(pathname);
       const appParam = url.searchParams.get("app") || "";

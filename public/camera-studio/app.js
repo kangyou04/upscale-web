@@ -125,7 +125,53 @@
     updateThemeButton();
   }
 
+  // ==================== ANALYTICS (EMBED + STANDALONE) ====================
+  function trackCameraEvent(eventName, props = {}) {
+    if (!eventName) return;
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "zws-track", event: eventName, props }, window.location.origin);
+      } else {
+        if (typeof window.umami?.track === "function") window.umami.track(eventName, props);
+        if (typeof window.posthog?.capture === "function") window.posthog.capture(eventName, props);
+      }
+    } catch {}
+  }
+
+  function initStandaloneAnalytics() {
+    if (window.parent && window.parent !== window) return;
+    fetch("/api/analytics-config")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((cfg) => {
+        if (!cfg || typeof cfg !== "object") return;
+        if (cfg.umamiWebsiteId && !document.querySelector('script[data-website-id]')) {
+          const s = document.createElement("script");
+          s.defer = true;
+          s.src = cfg.umamiSrc || "https://cloud.umami.is/script.js";
+          s.dataset.websiteId = cfg.umamiWebsiteId;
+          document.head.appendChild(s);
+        }
+      })
+      .catch(() => {});
+  }
+  initStandaloneAnalytics();
+
   // ==================== CUSTOM I2V PHOTO STAND ====================
+  function loadCustomPhotoDataUrl(dataUrl, toastMsg) {
+    if (!dataUrl || typeof dataUrl !== "string") return;
+    const img = new Image();
+    img.onload = () => {
+      hasCustomPhoto = true;
+      $("btn-clear-photo").hidden = false;
+      studio?.setCustomImage?.(img);
+      studio?.setSubject?.("custom");
+      renderStudioControls();
+      updateStudioPrompt();
+      showToast(toastMsg || ui().photoLoadedToast);
+    };
+    img.src = dataUrl;
+  }
+
   function loadCustomPhotoFile(file) {
     if (!file || !file.type.startsWith("image/")) return;
     if (customPhotoUrl) URL.revokeObjectURL(customPhotoUrl);
@@ -591,10 +637,14 @@
     if (e.key === "ai-photo-upscale.theme" && e.newValue) setTheme(e.newValue);
   });
   window.addEventListener("message", (e) => {
+    if (e.origin && e.origin !== window.location.origin) return;
     const msg = e.data;
     if (!msg || typeof msg !== "object") return;
     if ((msg.type === "theme" || msg.type === "set-theme") && (msg.theme === "light" || msg.theme === "dark")) setTheme(msg.theme);
     if (msg.type === "lang" && I18N.SUPPORTED_LANGS.includes(msg.lang)) applyLanguage(msg.lang);
+    if (msg.type === "load-ref-image" && typeof msg.dataUrl === "string") {
+      loadCustomPhotoDataUrl(msg.dataUrl, "업스케일 결과 이미지를 2D 레퍼런스로 적용했습니다");
+    }
   });
 
   if (document.documentElement.dataset.embed === "1" && window.parent !== window) {
@@ -1018,7 +1068,7 @@
   });
 
   $("btn-copy-quick-prompt")?.addEventListener("click", (e) => {
-    window.parent?.postMessage({ type: "zws-track", event: "camera_prompt_copy", props: { target: "quick" } }, window.location.origin);
+    trackCameraEvent("camera_prompt_copy", { target: "quick" });
     copyText($("prompt-output").value, ui().copyToast, e.currentTarget, "📋 프롬프트 복사");
   });
 
@@ -1116,7 +1166,7 @@
     if (!studio?.exportPrevisVideo || previsBtn.disabled) return;
     const aspect = $("previs-aspect")?.value || "16:9";
     const rawDurVal = $("previs-duration")?.value || "5";
-    window.parent?.postMessage({ type: "zws-track", event: "camera_previs_export", props: { aspect, duration: rawDurVal } }, window.location.origin);
+    trackCameraEvent("camera_previs_export", { aspect, duration: rawDurVal });
     const durationSec = rawDurVal === "timeline" ? "timeline" : (Number(rawDurVal) || 5);
     const origText = previsBtn.textContent;
     previsBtn.disabled = true;
@@ -1722,6 +1772,7 @@
     renderDualCamBar();
     renderStudioControls();
     updateStudioPrompt();
+    trackCameraEvent("camera_dual_toggle", { enabled: next });
     showToast(next ? "듀얼 카메라 비교 시작 · 좌(CAM A) / 우(CAM B)를 각각 드래그해 비교하세요" : "듀얼 카메라 비교를 종료했습니다");
   });
 
@@ -1794,6 +1845,23 @@
     renderStudioControls();
     updateStudioPrompt();
     showToast("CAM A와 CAM B를 서로 교체했습니다");
+  });
+
+  $("btn-dual-png")?.addEventListener("click", () => {
+    if (!studio?.captureCompositePngDataUrl) return;
+    try {
+      const dataUrl = studio.captureCompositePngDataUrl();
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `camera-studio-ab-compare-${new Date().toISOString().slice(0, 10)}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      trackCameraEvent("camera_dual_snapshot_png", { layout: studio.getDualState?.()?.layout || "side" });
+      showToast("A/B 비교 스틸컷 PNG를 저장했습니다");
+    } catch {
+      showToast("이미지 저장에 실패했습니다");
+    }
   });
 
   $("btn-dual-commit")?.addEventListener("click", () => {
@@ -1896,6 +1964,7 @@
         if (activeUserPresetId === id) activeUserPresetId = null;
         saveUserPresets(userPresets);
         renderUserPresets();
+        renderStoryboardSheet();
         showToast(target ? `프리셋 "${target.name}"을(를) 삭제했습니다` : "프리셋을 삭제했습니다");
       });
     });
@@ -1925,8 +1994,165 @@
     saveUserPresets(userPresets);
     if (inputEl) inputEl.value = "";
     renderUserPresets();
+    renderStoryboardSheet();
+    trackCameraEvent("camera_preset_save", { total: userPresets.length, lens: snap.baseLensMm });
     showToast(`프리셋 "${name}" 저장 완료`);
   }
+
+  // ==================== PRESET URL SHARE LINK ====================
+  function encodePresetParam(payload) {
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function decodePresetParam(str) {
+    try {
+      const padded = str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4);
+      const bin = atob(padded);
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      return null;
+    }
+  }
+
+  function applySharedPresetFromUrl() {
+    const param = new URLSearchParams(window.location.search).get("preset");
+    if (!param || !studio?.applySnapshot) return;
+    const data = decodePresetParam(param);
+    if (!data || !data.s) return;
+    const snap = {
+      moveId: data.s.m || "orbit-360",
+      dragYaw: Number(data.s.y) || 0,
+      dragPitch: Number(data.s.p) || 0,
+      dragZoomScale: Number(data.s.z) || 1.0,
+      baseLensMm: Number(data.s.l) || 35,
+      speed: Number(data.s.sp) || 1.0,
+      lightId: data.s.lt || "none",
+      subjectId: data.s.sb || "human",
+      poseId: data.s.po || "neutral",
+      motionId: data.s.mo || "none",
+      atmospheres: Array.isArray(data.s.at) ? data.s.at : []
+    };
+    studio.applySnapshot(snap, { cameraOnly: false });
+    selectedAtmos = new Set(snap.atmospheres);
+    if (typeof data.t === "string" && $("scene-input")) {
+      $("scene-input").value = data.t;
+      updateTranslateHint();
+    }
+    renderAtmospheres();
+    renderStudioControls();
+    updateStudioPrompt();
+    showToast("공유된 카메라 프리셋을 불러왔습니다");
+  }
+
+  $("btn-preset-share-link")?.addEventListener("click", (e) => {
+    if (!studio?.exportSnapshot) return;
+    const snap = studio.exportSnapshot();
+    const compact = {
+      v: 1,
+      t: ($("scene-input")?.value || "").slice(0, 140),
+      s: {
+        m: snap.moveId,
+        y: Number((snap.dragYaw || 0).toFixed(3)),
+        p: Number((snap.dragPitch || 0).toFixed(3)),
+        z: Number((snap.dragZoomScale || 1).toFixed(3)),
+        l: Math.round(snap.baseLensMm || 35),
+        sp: Number((snap.speed || 1).toFixed(2)),
+        lt: snap.lightId || "none",
+        sb: snap.subjectId || "human",
+        po: snap.poseId || "neutral",
+        mo: snap.motionId || "none",
+        at: Array.isArray(snap.atmospheres) ? snap.atmospheres : []
+      }
+    };
+    const encoded = encodePresetParam(compact);
+    const shareUrl = `${window.location.origin}/camera-studio/?preset=${encoded}`;
+    trackCameraEvent("camera_preset_share_link", { move: snap.moveId, lens: snap.baseLensMm });
+    copyText(shareUrl, "프리셋 공유 링크를 복사했습니다! 링크를 열면 동일한 각도·렌즈가 바로 적용됩니다", e.currentTarget, "🔗 링크 공유");
+  });
+
+  // ==================== STORYBOARD MULTI-CUT SHOT LIST ====================
+  function buildStoryboardText() {
+    if (!userPresets.length || !studio?.buildPromptForSnapshot) return "";
+    // Chronological order (oldest saved = Shot 1)
+    const ordered = [...userPresets].reverse();
+    const lines = ordered.map((pr, idx) => {
+      const camPrompt = studio.buildPromptForSnapshot(pr.snapshot);
+      const scenePart = (pr.sceneText || "").trim();
+      const body = [scenePart ? `Scene: ${scenePart}` : "", camPrompt].filter(Boolean).join(" | ");
+      return `Shot ${idx + 1} [${pr.name}]: ${body}`;
+    });
+    return lines.join("\n");
+  }
+
+  function renderStoryboardSheet() {
+    const panel = $("storyboard-panel");
+    const out = $("storyboard-output");
+    const cnt = $("storyboard-count");
+    if (!panel || !out) return;
+    if (cnt) cnt.textContent = `${userPresets.length} cuts`;
+    if (!panel.hidden) {
+      out.value = userPresets.length
+        ? buildStoryboardText()
+        : "저장된 내 프리셋이 없습니다. 먼저 '+ 현재 세팅 저장'으로 컷을 1개 이상 저장해 주세요.";
+    }
+  }
+
+  $("btn-storyboard-toggle")?.addEventListener("click", () => {
+    const panel = $("storyboard-panel");
+    if (!panel) return;
+    panel.hidden = !panel.hidden;
+    renderStoryboardSheet();
+  });
+
+  $("btn-storyboard-close")?.addEventListener("click", () => {
+    const panel = $("storyboard-panel");
+    if (panel) panel.hidden = true;
+  });
+
+  $("btn-storyboard-copy")?.addEventListener("click", (e) => {
+    const text = buildStoryboardText();
+    if (!text) {
+      showToast("복사할 프리셋 컷이 없습니다. 먼저 프리셋을 저장해 주세요");
+      return;
+    }
+    trackCameraEvent("camera_storyboard_copy", { cuts: userPresets.length });
+    copyText(text, `스토리보드 ${userPresets.length}컷 샷 리스트를 복사했습니다`, e.currentTarget, "전체 샷 리스트 복사");
+  });
+
+  // ==================== KEYBOARD SHORTCUTS ====================
+  window.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.target?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      $("btn-viewport-play")?.click();
+    } else if (e.key === "d" || e.key === "D") {
+      e.preventDefault();
+      $("btn-dual-toggle-top")?.click();
+    } else if (e.key === "1") {
+      if (studio?.getDualState?.()?.enabled) {
+        e.preventDefault();
+        $("btn-dual-slot-a")?.click();
+      }
+    } else if (e.key === "2") {
+      if (studio?.getDualState?.()?.enabled) {
+        e.preventDefault();
+        $("btn-dual-slot-b")?.click();
+      }
+    } else if (e.key === "r" || e.key === "R") {
+      e.preventDefault();
+      $("btn-viewport-reset")?.click();
+    } else if (e.key === "s" || e.key === "S") {
+      e.preventDefault();
+      saveCurrentAsPreset();
+    }
+  });
 
   $("btn-preset-save")?.addEventListener("click", saveCurrentAsPreset);
   $("preset-name-input")?.addEventListener("keydown", (e) => {
@@ -2011,4 +2237,5 @@
   renderUserPresets();
   renderStageBuilder();
   applyLanguage(activeLang);
+  applySharedPresetFromUrl();
 })();

@@ -143,6 +143,7 @@ const el = {
   fullscreenBtn: document.getElementById("fullscreen-btn"),
   fullscreenLabel: document.getElementById("fullscreen-label"),
   downloadBtn: document.getElementById("download-btn"),
+  sendToCameraBtn: document.getElementById("send-to-camera-btn"),
   clearBtn: document.getElementById("clear-btn"),
   loupePanel: document.getElementById("loupe-panel"),
   loupeSizeInput: document.getElementById("loupe-size-input"),
@@ -389,6 +390,7 @@ function clearResultOnly() {
   el.loupeToggleBtn.classList.remove("is-active");
   el.loupeToggleBtn.disabled = true;
   el.downloadBtn.disabled = true;
+  if (el.sendToCameraBtn) el.sendToCameraBtn.disabled = true;
   el.loupeImages.forEach((img) => img.removeAttribute("src"));
 }
 
@@ -582,6 +584,7 @@ async function runUpscale() {
 
     el.loupeToggleBtn.disabled = false;
     el.downloadBtn.disabled = false;
+    if (el.sendToCameraBtn) el.sendToCameraBtn.disabled = false;
     el.clearBtn.disabled = false;
 
     const outBmp = await createImageBitmap(outcome.resultBlob);
@@ -825,6 +828,17 @@ appTabs.forEach((btn) => {
 });
 
 let pendingVoicePayload = null;
+let pendingCameraRefPayload = null;
+
+cameraFrame?.addEventListener("load", () => {
+  if (pendingCameraRefPayload && cameraFrame?.contentWindow) {
+    const payload = pendingCameraRefPayload;
+    pendingCameraRefPayload = null;
+    setTimeout(() => {
+      cameraFrame.contentWindow?.postMessage({ type: "load-ref-image", ...payload }, window.location.origin);
+    }, 280);
+  }
+});
 
 lyricFrame?.addEventListener("load", () => {
   if (pendingLyricPayload && lyricFrame?.contentWindow) {
@@ -1453,6 +1467,25 @@ el.downloadBtn.addEventListener("click", async () => {
   } finally {
     el.downloadBtn.disabled = false;
   }
+});
+
+el.sendToCameraBtn?.addEventListener("click", () => {
+  if (!state.resultBlob) return;
+  trackEvent("upscale_to_camera_ref", { mode: state.lastResultMode || state.mode, scale: state.scale });
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result || "");
+    if (!dataUrl) return;
+    const payload = { dataUrl, name: state.sourceFile?.name || "upscaled.png" };
+    const wasLoaded = cameraLoaded;
+    setActiveAppTab("camera", true);
+    if (wasLoaded && cameraFrame?.contentWindow) {
+      cameraFrame.contentWindow.postMessage({ type: "load-ref-image", ...payload }, window.location.origin);
+    } else {
+      pendingCameraRefPayload = payload;
+    }
+  };
+  reader.readAsDataURL(state.resultBlob);
 });
 
 el.clearBtn.addEventListener("click", resetAll);

@@ -109,6 +109,7 @@
                   <button type="button" id="btn-dual-sync-angle" class="dual-act-btn" title="기법·렌즈는 유지한 채 두 카메라의 각도·거리·타이밍만 똑같이 맞춤">📐 각도 맞추기</button>
                   <button type="button" id="btn-dual-copy-ab" class="dual-act-btn" title="현재 활성 카메라 세팅을 다른 카메라에 복제">복제</button>
                   <button type="button" id="btn-dual-swap" class="dual-act-btn" title="CAM A와 CAM B 서로 교체">A⇄B</button>
+                  <button type="button" id="btn-dual-png" class="dual-act-btn" title="현재 A/B 비교 화면을 PNG 이미지로 저장">📷 PNG 저장</button>
                   <button type="button" id="btn-dual-commit" class="dual-act-btn is-primary" title="현재 선택한 카메라 컷으로 확정하고 비교 종료">이 컷 확정</button>
                   <button type="button" id="btn-dual-close" class="btn-mini-clear">비교 끄기</button>
                 </div>
@@ -138,6 +139,8 @@
                 <div class="user-preset-io">
                   <input id="preset-name-input" class="preset-name-input" type="text" maxlength="32" placeholder="프리셋 이름 (비우면 자동 생성)" aria-label="저장할 프리셋 이름" />
                   <button type="button" id="btn-preset-save" class="btn-preset-save">+ 현재 세팅 저장</button>
+                  <button type="button" id="btn-preset-share-link" class="btn-mini-clear" title="현재 카메라 세팅을 URL 링크로 복사해 공유">🔗 링크 공유</button>
+                  <button type="button" id="btn-storyboard-toggle" class="btn-mini-clear" title="저장된 프리셋을 순서대로 묶어 멀티 컷 스토리보드 시트 생성">🎬 샷 리스트</button>
                   <button type="button" id="btn-preset-export" class="btn-mini-clear" title="저장된 프리셋을 JSON 파일로 백업">내보내기</button>
                   <label class="btn-mini-clear preset-import-lbl" for="preset-import-file" title="JSON 프리셋 파일 불러오기">
                     가져오기
@@ -148,6 +151,17 @@
               <div id="user-preset-list" class="user-preset-list">
                 <span class="user-preset-empty">마음에 드는 카메라 각도·렌즈·기법 세팅을 저장해 두고 원클릭으로 불러오세요 (듀얼 모드에서는 활성 카메라 A/B에 즉시 적용)</span>
               </div>
+              <div id="storyboard-panel" class="storyboard-panel" hidden>
+                <div class="storyboard-head">
+                  <span class="storyboard-title">🎬 멀티 컷 스토리보드 시트 <small id="storyboard-count" class="mono">0 cuts</small></span>
+                  <div class="storyboard-actions">
+                    <button type="button" id="btn-storyboard-copy" class="btn-preset-save">전체 샷 리스트 복사</button>
+                    <button type="button" id="btn-storyboard-close" class="btn-mini-clear">닫기</button>
+                  </div>
+                </div>
+                <textarea id="storyboard-output" class="storyboard-output mono" rows="5" readonly aria-label="멀티 컷 스토리보드 샷 리스트"></textarea>
+              </div>
+              <div class="shortcut-hint mono">단축키: Space 재생/멈춤 · D 듀얼비교 · 1/2 CAM A·B · R 각도리셋 · S 프리셋저장</div>
             </div>
 
             <div class="longtake-bar" id="longtake-bar" aria-label="롱테이크 연속 카메라 무빙 큐">

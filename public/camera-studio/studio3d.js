@@ -4239,6 +4239,40 @@
         state.t = 0;
         onStateChange?.();
       },
+      captureCompositePngDataUrl() {
+        drawFrame(false);
+        const w = canvas.width || 960;
+        const h = canvas.height || 540;
+        const out = document.createElement("canvas");
+        out.width = w;
+        out.height = h;
+        const octx = out.getContext("2d");
+        octx.fillStyle = "#111215";
+        octx.fillRect(0, 0, w, h);
+        const glCanvas = glEngine?.getCanvas?.();
+        if (glCanvas && glCanvas.width > 0 && glCanvas.height > 0) {
+          try { octx.drawImage(glCanvas, 0, 0, w, h); } catch {}
+        }
+        try { octx.drawImage(canvas, 0, 0, w, h); } catch {}
+        return out.toDataURL("image/png");
+      },
+      buildPromptForSnapshot(snap) {
+        if (!snap || typeof snap !== "object") return "";
+        const mv = MOVES.find((m) => m.id === snap.moveId) || MOVES[0];
+        const mm = Math.round(Number(snap.baseLensMm) || 35);
+        const ang = describeAngleOffset(Number(snap.dragYaw) || 0, Number(snap.dragPitch) || 0, Number(snap.dragZoomScale) || 1.0);
+        const ensureDot = (s) => {
+          const t = String(s || "").trim();
+          return !t ? "" : /[.!?]$/.test(t) ? t : `${t}.`;
+        };
+        const parts = [];
+        if (ang?.promptEn) parts.push(ensureDot(ang.promptEn));
+        if (mv?.en) parts.push(ensureDot(mv.en));
+        if (mm !== 35) parts.push(`Shot on a ${mm}mm cinema lens.`);
+        const light = LIGHTS.find((l) => l.id === snap.lightId);
+        if (light && light.id !== "none" && light.en) parts.push(ensureDot(light.en));
+        return parts.filter(Boolean).join(" ");
+      },
       destroy() {
         if (rafId) cancelAnimationFrame(rafId);
       }
