@@ -276,13 +276,25 @@ export async function eraseInBrowser({
   const origCtx = origCanvas.getContext("2d", { willReadFrequently: true });
   origCtx.drawImage(imageBitmap, 0, 0, W, H);
 
-  // Normalize mask to exact image dimensions
+  // Normalize mask to exact image dimensions & binarize alpha (0 or 255) so semi-transparent brush (0.72) blends 100%!
   const normMaskCanvas = document.createElement("canvas");
   normMaskCanvas.width = W;
   normMaskCanvas.height = H;
   const normMaskCtx = normMaskCanvas.getContext("2d", { willReadFrequently: true });
   normMaskCtx.drawImage(maskCanvas, 0, 0, W, H);
-  const fullMaskData = normMaskCtx.getImageData(0, 0, W, H).data;
+  const fullMaskImg = normMaskCtx.getImageData(0, 0, W, H);
+  const fullMaskData = fullMaskImg.data;
+  for (let i = 0; i < fullMaskData.length; i += 4) {
+    if (fullMaskData[i + 3] > 20) {
+      fullMaskData[i] = 255;
+      fullMaskData[i + 1] = 255;
+      fullMaskData[i + 2] = 255;
+      fullMaskData[i + 3] = 255;
+    } else {
+      fullMaskData[i + 3] = 0;
+    }
+  }
+  normMaskCtx.putImageData(fullMaskImg, 0, 0);
 
   const components = findMaskComponents(fullMaskData, W, H);
   if (!components.length) {
