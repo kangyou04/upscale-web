@@ -10,7 +10,9 @@
     "KANDINSKY_SPACE_URL": "https://kangyou04-ai-photo-upscale.hf.space",
     "KANDINSKY_CLOUDRUN_URL": "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run",
     "GOOGLE_SITE_VERIFICATION": "OJrdWqHQaWa2qHXWT5R6n-8FOEnZn3HNh9u1pYyng5Y",
-    "NAVER_SITE_VERIFICATION": "0412f0bd4c9e2536b908634a1118323d71c4e2ea"
+    "NAVER_SITE_VERIFICATION": "0412f0bd4c9e2536b908634a1118323d71c4e2ea",
+    "UMAMI_WEBSITE_ID": "0700b38c-729c-49a8-9ea6-ea8f18407206",
+    "UMAMI_SRC": "https://cloud.umami.is/script.js"
   },
   "assets": {
     "directory": "./public",
