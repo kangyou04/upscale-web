@@ -322,7 +322,7 @@ function updateExpectedSpecs() {
     return;
   }
   if (state.mode === "erase") {
-    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} → ${T.metaOutput} ${width}×${height} px (AI Eraser · LaMa)`;
+    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} → ${T.metaOutput} ${width}×${height} px (AI Eraser)`;
     if (!el.noticeBox.classList.contains("is-error")) {
       showNotice("");
     }
@@ -576,7 +576,7 @@ async function runUpscale() {
     isMeta
       ? (CONFIG.lang === "ko" ? "EXIF · GPS · AI 메타데이터 완전 삭제 중..." : "Stripping all metadata...")
       : isErase
-        ? (CONFIG.lang === "ko" ? "AI 지우개(LaMa) 모델 준비 중..." : "Preparing LaMa AI Eraser...")
+        ? (CONFIG.lang === "ko" ? "AI 지우개 준비 중..." : "Preparing AI Eraser...")
         : (isBg ? T.runningBgDownload : T.runningInit),
     isMeta ? 40 : 4,
     isMeta ? "40%" : "4%",
@@ -600,8 +600,8 @@ async function runUpscale() {
           let label = CONFIG.lang === "ko" ? "AI 지우개 처리 중..." : "Erasing marked region...";
           if (stage === "download") {
             label = loadedMb && totalMb
-              ? (CONFIG.lang === "ko" ? `LaMa 모델 다운로드 (${loadedMb}/${totalMb} MB · 1회 캐시)` : `Downloading LaMa (${loadedMb}/${totalMb} MB)`)
-              : (CONFIG.lang === "ko" ? "LaMa 모델 로드 중..." : "Loading LaMa model...");
+              ? (CONFIG.lang === "ko" ? `AI 지우개 모델 다운로드 (${loadedMb}/${totalMb} MB · 1회 캐시)` : `Downloading AI Eraser model (${loadedMb}/${totalMb} MB)`)
+              : (CONFIG.lang === "ko" ? "AI 지우개 모델 로드 중..." : "Loading AI Eraser model...");
           } else if (stage === "init") {
             label = CONFIG.lang === "ko" ? "WebGPU 세션 초기화 중..." : "Initializing WebGPU session...";
           } else if (stage === "infer") {
