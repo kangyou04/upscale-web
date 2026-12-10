@@ -149,6 +149,52 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
   const canonicalPath = LANG_PATHS[lang] || "/";
   const appMeta = APP_OG_META[appParam]?.[lang] || APP_OG_META[appParam]?.ko || null;
   const ogImagePath = APP_OG_IMAGES[appParam] || "/assets/demo-hd.jpg";
+  const extraCopy = {
+    ko: {
+      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI 지우개 · 메타데이터`,
+      eraserTitle: "AI 지우개 (LaMa)",
+      eraserBadge: "무료 무제한",
+      eraserDesc: "사진 위 불필요한 로고·텍스트·날짜 스탬프·잡티를 브러시로 문지르거나 ✦ 우하단 마크 자동 선택으로 깔끔하게 지웁니다. 지울 주변만 512×512로 정밀 복원하고 나머지 원본은 100% 그대로 보존합니다.",
+      eraserWhere: "방문자 기기 내부 (미전송)",
+      eraserCost: "무료 무제한 (1회 캐시)",
+      eraserMode: "브러시 · ✦ 코너 자동 선택",
+      eraserBest: "우하단 마크, 날짜 스탬프, 잡티 정리",
+      metaTitle: "메타데이터 뷰어 · 삭제",
+      metaBadge: "0.01초 즉시",
+      metaDesc: "사진에 숨겨진 GPS 위치정보(위도·경도), 카메라·렌즈 EXIF, Stable Diffusion·ComfyUI·NovelAI AI 프롬프트를 즉시 확인하고 버튼 한 번으로 개인정보를 0건까지 완전 삭제합니다.",
+      metaWhere: "방문자 기기 내부 (미전송)",
+      metaCost: "무료 무제한",
+      metaMode: "JPEG EXIF · PNG AI 청크 · WebP",
+      metaBest: "SNS 업로드 전 GPS 삭제, AI 프롬프트 확인",
+      q4: "AI 지우개로 지우면 원본 화질이 뭉개지지 않나요?",
+      a4: "지울 영역 주변만 512×512로 잘라 LaMa WebGPU 모델로 복원한 뒤 마스크 안쪽만 원본 위에 합성합니다. 브러시로 칠하지 않은 나머지 영역은 1픽셀도 건드리지 않아 원본 화질이 그대로 유지됩니다.",
+      q5: "메타데이터 뷰어에서 어떤 정보를 볼 수 있고, 삭제하면 안전해지나요?",
+      a5: "촬영 기기·렌즈·노출값·GPS 위도/경도(지도 위치 포함)와 Stable Diffusion(A1111)·ComfyUI·NovelAI의 숨겨진 AI 프롬프트를 확인할 수 있습니다. '메타데이터 완전 삭제'를 누르면 모든 EXIF·GPS·XMP·AI 프롬프트 청크가 0건으로 제거된 깨끗한 파일이 생성되며, 모든 과정은 내 브라우저 안에서만 처리됩니다.",
+    },
+    en: {
+      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI Eraser · Metadata`,
+      eraserTitle: "AI Eraser (LaMa)",
+      eraserBadge: "Free & Unlimited",
+      eraserDesc: "Brush over unwanted logos, text, date stamps, or blemishes — or use one-click Auto Corner Mark. Only the masked area is inpainted with a 512×512 context crop while unmasked pixels stay 100% lossless.",
+      eraserWhere: "On your device (no upload)",
+      eraserCost: "Free unlimited (cached once)",
+      eraserMode: "Brush · ✦ Auto Corner Mark",
+      eraserBest: "Corner marks, date stamps, blemishes",
+      metaTitle: "Metadata Viewer & Scrubber",
+      metaBadge: "Instant Local",
+      metaDesc: "Inspect hidden GPS coordinates, camera EXIF, and embedded Stable Diffusion, ComfyUI, or NovelAI prompts — then strip all privacy metadata to 0 tags with one click.",
+      metaWhere: "On your device (no upload)",
+      metaCost: "Free unlimited",
+      metaMode: "JPEG EXIF · PNG AI chunks · WebP",
+      metaBest: "Remove GPS before posting, inspect AI prompts",
+      q4: "Does AI Eraser degrade the rest of my original photo?",
+      a4: "No. It crops a 512×512 context region around your brush mask, runs LaMa locally via WebGPU, and blends only the masked pixels back onto your full-resolution original. Unmasked areas remain pixel-identical.",
+      q5: "What metadata can I inspect and remove?",
+      a5: "You can inspect camera make/model, lens, exposure settings, GPS coordinates (with map link), and embedded AI generation prompts from Stable Diffusion (A1111), ComfyUI, and NovelAI. Clicking 'Strip All Metadata' produces a clean file verified to have 0 metadata tags, entirely inside your browser.",
+    },
+  };
+  const ex = extraCopy[lang] || extraCopy.en;
+
   const head = buildHead({
     lang,
     origin,
@@ -159,6 +205,8 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
       [t.guideQ1, t.guideA1],
       [t.guideQ2, t.guideA2],
       [t.guideQ3, t.guideA3],
+      [ex.q4, ex.a4],
+      [ex.q5, ex.a5],
     ],
     canonicalPath,
     env,
@@ -308,7 +356,7 @@ ${head}
           <div class="hero-copy">
             <div class="hero-badges">
               <span class="lime-pill">${escapeHtml(t.engineWebGpuBadge)}</span>
-              <span class="soft-pill">${escapeHtml(t.modeUpscale)} · ${escapeHtml(t.modeRemoveBg)}</span>
+              <span class="soft-pill">${escapeHtml(ex.heroModesPill)}</span>
             </div>
             <h1>${escapeHtml(t.heroTitle)}</h1>
             <p class="lead">${escapeHtml(t.heroLead)}</p>
@@ -430,6 +478,7 @@ ${head}
                   <button type="button" class="mode-pill is-selected" data-mode="upscale" role="radio" aria-checked="true">${escapeHtml(t.modeUpscale)}</button>
                   <button type="button" class="mode-pill" data-mode="remove-bg" role="radio" aria-checked="false">${escapeHtml(t.modeRemoveBg)}</button>
                   <button type="button" class="mode-pill" data-mode="erase" role="radio" aria-checked="false">${escapeHtml(lang === "ko" ? "AI 지우개" : lang === "ja" ? "AI消しゴム" : lang === "zh" ? "AI消除" : "AI Eraser")}</button>
+                  <button type="button" class="mode-pill" data-mode="metadata" role="radio" aria-checked="false">${escapeHtml(lang === "ko" ? "메타데이터" : lang === "ja" ? "メタデータ" : lang === "zh" ? "元数据" : "Metadata")}</button>
                 </div>
               </div>
 
@@ -529,6 +578,30 @@ ${head}
               <p class="eraser-hint">${lang === "ko" ? "사진 위에서 지울 로고·텍스트·잡티를 빨간 브러시로 문지르거나 ✦ 자동 선택 후 실행하세요 (LaMa WebGPU · 100% 브라우저 처리 · 본인 소유 이미지 정리용)" : "Paint over logos, text, or blemishes on the image (or click Auto Corner Mark) and run LaMa inpainting locally in your browser."}</p>
             </div>
 
+            <div class="dock-meta-row" id="metadata-controls" hidden>
+              <div class="meta-status-bar" id="meta-status-bar">
+                <span class="meta-badge" id="meta-risk-badge">${lang === "ko" ? "이미지를 올리면 EXIF·GPS·AI 프롬프트를 즉시 분석합니다" : "Upload an image to inspect EXIF, GPS, and AI prompts locally"}</span>
+                <span class="meta-count num" id="meta-field-count"></span>
+              </div>
+              <div class="meta-cards" id="meta-cards" hidden>
+                <div class="meta-card">
+                  <div class="meta-card-title">${lang === "ko" ? "📷 촬영·기기·GPS 정보" : "📷 Camera & GPS"}</div>
+                  <div class="meta-kv-list" id="meta-camera-list"></div>
+                </div>
+                <div class="meta-card" id="meta-ai-card" hidden>
+                  <div class="meta-card-head">
+                    <span class="meta-card-title">${lang === "ko" ? "🤖 숨겨진 AI 프롬프트" : "🤖 Embedded AI Prompt"}</span>
+                    <button type="button" class="tool-btn meta-copy-btn" id="meta-copy-prompt-btn">${lang === "ko" ? "프롬프트 복사" : "Copy Prompt"}</button>
+                  </div>
+                  <pre class="meta-prompt-box" id="meta-ai-prompt"></pre>
+                </div>
+              </div>
+              <details class="meta-raw-details" id="meta-raw-details" hidden>
+                <summary>${lang === "ko" ? "전체 메타데이터 태그 보기" : "View all raw metadata tags"}</summary>
+                <div class="meta-raw-list" id="meta-raw-list"></div>
+              </details>
+            </div>
+
             <div id="notice-box" class="notice-box" role="status" aria-live="polite" hidden></div>
           </aside>
         </div>
@@ -619,6 +692,51 @@ ${head}
               <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(t.rowKandinskyBest)}</dd></div>
             </dl>
           </article>
+
+          <article class="engine-card">
+            <div class="engine-card-top">
+              <div class="engine-title-wrap">
+                <span class="bento-icon bento-icon--sage" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path>
+                    <path d="M22 21H7"></path>
+                    <path d="m5 11 9 9"></path>
+                  </svg>
+                </span>
+                <h3>${escapeHtml(ex.eraserTitle)}</h3>
+              </div>
+              <span class="engine-tag engine-tag--lime">${escapeHtml(ex.eraserBadge)}</span>
+            </div>
+            <p>${escapeHtml(ex.eraserDesc)}</p>
+            <dl class="engine-specs-list">
+              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(ex.eraserWhere)}</dd></div>
+              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(ex.eraserCost)}</dd></div>
+              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(ex.eraserMode)}</dd></div>
+              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(ex.eraserBest)}</dd></div>
+            </dl>
+          </article>
+
+          <article class="engine-card">
+            <div class="engine-card-top">
+              <div class="engine-title-wrap">
+                <span class="bento-icon bento-icon--sand" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="m9 12 2 2 4-4"></path>
+                  </svg>
+                </span>
+                <h3>${escapeHtml(ex.metaTitle)}</h3>
+              </div>
+              <span class="engine-tag">${escapeHtml(ex.metaBadge)}</span>
+            </div>
+            <p>${escapeHtml(ex.metaDesc)}</p>
+            <dl class="engine-specs-list">
+              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(ex.metaWhere)}</dd></div>
+              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(ex.metaCost)}</dd></div>
+              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(ex.metaMode)}</dd></div>
+              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(ex.metaBest)}</dd></div>
+            </dl>
+          </article>
         </div>
       </div>
     </section>
@@ -641,6 +759,14 @@ ${head}
           <details class="faq-item">
             <summary>${escapeHtml(t.guideQ3)}</summary>
             <p>${escapeHtml(t.guideA3)}</p>
+          </details>
+          <details class="faq-item">
+            <summary>${escapeHtml(ex.q4)}</summary>
+            <p>${escapeHtml(ex.a4)}</p>
+          </details>
+          <details class="faq-item">
+            <summary>${escapeHtml(ex.q5)}</summary>
+            <p>${escapeHtml(ex.a5)}</p>
           </details>
         </div>
       </div>
