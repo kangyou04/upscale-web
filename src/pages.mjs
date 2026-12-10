@@ -64,6 +64,12 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
     !isLocalOrigin && cfBeaconToken
       ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${escapeHtml(cfBeaconToken)}"}'></script>`
       : "";
+  const umamiWebsiteId = (env?.UMAMI_WEBSITE_ID || "0700b38c-729c-49a8-9ea6-ea8f18407206").trim();
+  const umamiSrc = (env?.UMAMI_SRC || "https://cloud.umami.is/script.js").trim();
+  const umamiTag =
+    !isLocalOrigin && umamiWebsiteId
+      ? `<script defer src="${escapeHtml(umamiSrc)}" data-website-id="${escapeHtml(umamiWebsiteId)}"></script>`
+      : "";
 
   return `<head>
   <meta charset="utf-8">
@@ -100,6 +106,7 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
   <script>(function(){try{var t=localStorage.getItem("ai-photo-upscale.theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
   <script type="application/ld+json">${jsonLd}</script>
   ${cfBeaconTag}
+  ${umamiTag}
 </head>`;
 }
 
@@ -177,7 +184,7 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
     maxWebGpuInputSide: 1536,
     maxKandinskyOutputSide: 8192,
     analytics: {
-      umamiWebsiteId: env?.UMAMI_WEBSITE_ID || "",
+      umamiWebsiteId: env?.UMAMI_WEBSITE_ID || "0700b38c-729c-49a8-9ea6-ea8f18407206",
       umamiSrc: env?.UMAMI_SRC || "https://cloud.umami.is/script.js",
       posthogKey: env?.POSTHOG_KEY || "",
       posthogHost: env?.POSTHOG_HOST || "https://us.i.posthog.com",
