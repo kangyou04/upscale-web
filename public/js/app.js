@@ -1,6 +1,7 @@
 import { removeBackgroundInBrowser, removeBackgroundOnServer } from "./bg-remover.js";
-import { eraseInBrowser } from "./lama-eraser.js";
+import { buildAutoCornerMaskCanvas, eraseInBrowser } from "./lama-eraser.js";
 import { inspectImageMetadata, stripImageMetadata } from "./metadata-inspector.js";
+import { buildZipBlob } from "./zip-builder.js";
 import { upscaleWithKandinsky } from "./kandinsky-client.js";
 import { fitDimensions, probeBrowserAccelerator, upscaleInBrowser } from "./webgpu-upscaler.js";
 import { initAnalytics, trackEvent } from "./analytics.js";
@@ -148,13 +149,22 @@ const el = {
   sendToCameraBtn: document.getElementById("send-to-camera-btn"),
   clearBtn: document.getElementById("clear-btn"),
   eraserCanvas: document.getElementById("eraser-canvas"),
+  eraserCursor: document.getElementById("eraser-cursor"),
   eraserControls: document.getElementById("eraser-controls"),
+  eraserToolButtons: Array.from(document.querySelectorAll("[data-eraser-tool]")),
   eraserBrushSize: document.getElementById("eraser-brush-size"),
   eraserBrushVal: document.getElementById("eraser-brush-val"),
   eraserAutoCornerBtn: document.getElementById("eraser-auto-corner-btn"),
   eraserUndoBtn: document.getElementById("eraser-undo-btn"),
   eraserClearBtn: document.getElementById("eraser-clear-btn"),
   eraserContinueBtn: document.getElementById("eraser-continue-btn"),
+  batchPanel: document.getElementById("batch-panel"),
+  batchCount: document.getElementById("batch-count"),
+  batchModeChip: document.getElementById("batch-mode-chip"),
+  batchRunBtn: document.getElementById("batch-run-btn"),
+  batchZipBtn: document.getElementById("batch-zip-btn"),
+  batchClearBtn: document.getElementById("batch-clear-btn"),
+  batchList: document.getElementById("batch-list"),
   metadataControls: document.getElementById("metadata-controls"),
   metaRiskBadge: document.getElementById("meta-risk-badge"),
   metaFieldCount: document.getElementById("meta-field-count"),
@@ -405,7 +415,9 @@ function syncEngineControls() {
     syncEraserOverlay();
   } else if (el.eraserCanvas) {
     el.eraserCanvas.hidden = true;
+    if (el.eraserCursor) el.eraserCursor.hidden = true;
   }
+  updateBatchModeChip();
 
   const scale1Btn = el.scaleButtons.find((btn) => Number(btn.dataset.scale) === 1);
   if (scale1Btn) {
@@ -596,7 +608,7 @@ async function runUpscale() {
         maskCanvas: el.eraserCanvas,
         wasmPath: CONFIG.ortWasmPath,
         signal: state.abortController.signal,
-        onProgress: ({ stage, percent, loadedMb, totalMb, provider }) => {
+        onProgress: ({ stage, percent, loadedMb, totalMb, provider, regionDone, regionTotal }) => {
           let label = CONFIG.lang === "ko" ? "AI 지우개 처리 중..." : "Erasing marked region...";
           if (stage === "download") {
             label = loadedMb && totalMb
@@ -605,9 +617,10 @@ async function runUpscale() {
           } else if (stage === "init") {
             label = CONFIG.lang === "ko" ? "WebGPU 세션 초기화 중..." : "Initializing WebGPU session...";
           } else if (stage === "infer") {
+            const regTag = regionTotal > 1 ? ` · 영역 ${regionDone}/${regionTotal}` : "";
             label = CONFIG.lang === "ko"
-              ? `주변 픽셀 복원 중 (${(provider || "webgpu").toUpperCase()})...`
-              : `Inpainting region (${(provider || "webgpu").toUpperCase()})...`;
+              ? `주변 픽셀 복원 중 (${(provider || "webgpu").toUpperCase()}${regTag})...`
+              : `Inpainting (${(provider || "webgpu").toUpperCase()}${regionTotal > 1 ? ` ${regionDone}/${regionTotal}` : ""})...`;
           } else if (stage === "composite") {
             label = CONFIG.lang === "ko" ? "원본 무손실 합성 중..." : "Compositing result...";
           }
@@ -1323,14 +1336,59 @@ el.modeButtons.forEach((btn) => {
   });
 });
 
-// ==================== AI ERASER (LaMa BRUSH & AUTO CORNER) ====================
+// ==================== AI ERASER (BRUSH, UNMASK, CURSOR & AUTO CORNER) ====================
 const eraserState = {
+  tool: "paint", // "paint" | "erase"
+  activeStrokeTool: "paint",
   brushSize: 32,
   drawing: false,
   lastPt: null,
   hasMask: false,
   history: [],
 };
+
+function recalcHasMask() {
+  if (!el.eraserCanvas || !el.eraserCanvas.width) {
+    eraserState.hasMask = false;
+    return;
+  }
+  const data = el.eraserCanvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, el.eraserCanvas.width, el.eraserCanvas.height).data;
+  let any = false;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] > 20) { any = true; break; }
+  }
+  eraserState.hasMask = any;
+}
+
+function setEraserTool(tool) {
+  eraserState.tool = tool === "erase" ? "erase" : "paint";
+  el.eraserToolButtons.forEach((btn) => {
+    const active = btn.dataset.eraserTool === eraserState.tool;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  if (el.eraserCursor) {
+    el.eraserCursor.classList.toggle("is-unmask", eraserState.tool === "erase");
+  }
+}
+
+el.eraserToolButtons.forEach((btn) => {
+  btn.addEventListener("click", () => setEraserTool(btn.dataset.eraserTool));
+});
+
+function updateEraserCursor(clientX, clientY, isUnmaskOverride = false) {
+  const cur = el.eraserCursor;
+  const stage = el.stageSingle;
+  if (!cur || !stage || el.eraserCanvas?.hidden) return;
+  const sRect = stage.getBoundingClientRect();
+  const sz = Math.max(8, eraserState.brushSize);
+  cur.style.width = `${sz}px`;
+  cur.style.height = `${sz}px`;
+  cur.style.left = `${clientX - sRect.left}px`;
+  cur.style.top = `${clientY - sRect.top}px`;
+  cur.classList.toggle("is-unmask", isUnmaskOverride || eraserState.tool === "erase");
+  cur.hidden = false;
+}
 
 function updateEraserButtons() {
   if (el.eraserUndoBtn) el.eraserUndoBtn.disabled = eraserState.history.length === 0;
@@ -1398,12 +1456,19 @@ function getEraserImageCoords(clientX, clientY) {
   };
 }
 
-function drawEraserStroke(fromPt, toPt) {
+function drawEraserStroke(fromPt, toPt, mode = eraserState.activeStrokeTool) {
   const ctx = el.eraserCanvas?.getContext("2d", { willReadFrequently: true });
   if (!ctx) return;
   ctx.save();
-  ctx.strokeStyle = "rgba(239, 68, 68, 0.72)";
-  ctx.fillStyle = "rgba(239, 68, 68, 0.72)";
+  if (mode === "erase") {
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.strokeStyle = "rgba(0, 0, 0, 1)";
+    ctx.fillStyle = "rgba(0, 0, 0, 1)";
+  } else {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = "rgba(239, 68, 68, 0.72)";
+    ctx.fillStyle = "rgba(239, 68, 68, 0.72)";
+  }
   ctx.lineWidth = toPt.radius * 2;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -1418,37 +1483,58 @@ function drawEraserStroke(fromPt, toPt) {
     ctx.fill();
   }
   ctx.restore();
-  eraserState.hasMask = true;
-  updateEraserButtons();
+  if (mode === "paint") {
+    eraserState.hasMask = true;
+    updateEraserButtons();
+  }
 }
+
+el.eraserCanvas?.addEventListener("contextmenu", (e) => {
+  if (state.mode === "erase") e.preventDefault();
+});
 
 el.eraserCanvas?.addEventListener("pointerdown", (e) => {
   if (state.mode !== "erase" || !state.sourceBitmap) return;
-  if (e.button !== 0 && e.pointerType === "mouse") return;
+  const isRightBtn = e.button === 2;
+  if (e.button !== 0 && !isRightBtn && e.pointerType === "mouse") return;
   const pt = getEraserImageCoords(e.clientX, e.clientY);
   if (!pt) return;
   e.stopPropagation();
   e.preventDefault();
   el.eraserCanvas.setPointerCapture(e.pointerId);
   pushEraserHistory();
+  eraserState.activeStrokeTool = isRightBtn ? "erase" : eraserState.tool;
   eraserState.drawing = true;
   eraserState.lastPt = pt;
-  drawEraserStroke(null, pt);
+  updateEraserCursor(e.clientX, e.clientY, eraserState.activeStrokeTool === "erase");
+  drawEraserStroke(null, pt, eraserState.activeStrokeTool);
 });
 
 el.eraserCanvas?.addEventListener("pointermove", (e) => {
+  if (state.mode === "erase" && !el.eraserCanvas.hidden) {
+    updateEraserCursor(e.clientX, e.clientY, eraserState.drawing && eraserState.activeStrokeTool === "erase");
+  }
   if (!eraserState.drawing) return;
   const pt = getEraserImageCoords(e.clientX, e.clientY);
   if (!pt) return;
   e.stopPropagation();
-  drawEraserStroke(eraserState.lastPt, pt);
+  drawEraserStroke(eraserState.lastPt, pt, eraserState.activeStrokeTool);
   eraserState.lastPt = pt;
+});
+
+el.eraserCanvas?.addEventListener("pointerleave", () => {
+  if (el.eraserCursor && !eraserState.drawing) el.eraserCursor.hidden = true;
 });
 
 const endEraserDraw = (e) => {
   if (!eraserState.drawing) return;
+  const wasUnmask = eraserState.activeStrokeTool === "erase";
   eraserState.drawing = false;
   eraserState.lastPt = null;
+  if (wasUnmask) {
+    recalcHasMask();
+    updateEraserButtons();
+  }
   if (el.eraserCanvas?.hasPointerCapture?.(e.pointerId)) {
     el.eraserCanvas.releasePointerCapture(e.pointerId);
   }
@@ -1690,8 +1776,7 @@ el.dropzone.addEventListener("dragleave", () => {
 el.dropzone.addEventListener("drop", (event) => {
   event.preventDefault();
   el.dropzone.classList.remove("is-dragover");
-  const file = event.dataTransfer?.files?.[0];
-  if (file) loadImageFile(file);
+  handleIncomingFiles(event.dataTransfer?.files);
 });
 
 el.stageFrame.addEventListener("dragover", (event) => {
@@ -1706,13 +1791,219 @@ el.stageFrame.addEventListener("dragleave", () => {
 el.stageFrame.addEventListener("drop", (event) => {
   event.preventDefault();
   el.stageFrame.classList.remove("is-dragover");
-  const file = event.dataTransfer?.files?.[0];
-  if (file) loadImageFile(file);
+  handleIncomingFiles(event.dataTransfer?.files);
 });
 
 el.fileInput.addEventListener("change", () => {
-  const file = el.fileInput.files?.[0];
-  if (file) loadImageFile(file);
+  handleIncomingFiles(el.fileInput.files);
+});
+
+// ==================== BATCH QUEUE & ZIP DOWNLOAD ====================
+const MAX_BATCH_FILES = 10;
+const batchState = {
+  items: [], // { id, file, name, thumbUrl, status: 'pending'|'running'|'done'|'error', resultBlob, outName, errMsg }
+  running: false,
+};
+
+function updateBatchModeChip() {
+  if (!el.batchModeChip) return;
+  const isKo = CONFIG.lang === "ko";
+  const labels = {
+    upscale: isKo ? `업스케일 ×${state.scale} (WebGPU)` : `Upscale ×${state.scale}`,
+    "remove-bg": isKo ? "배경 제거 (로컬)" : "Remove BG (Local)",
+    erase: isKo ? "AI 지우개 (우하단 ✦ 자동)" : "AI Eraser (Auto Corner)",
+    metadata: isKo ? "메타데이터 완전 삭제" : "Strip Metadata",
+  };
+  el.batchModeChip.textContent = labels[state.mode] || labels.upscale;
+}
+
+function renderBatchQueue() {
+  if (!el.batchPanel || !el.batchList) return;
+  const total = batchState.items.length;
+  el.batchPanel.hidden = total < 2;
+  if (total < 2) return;
+
+  const doneCount = batchState.items.filter((it) => it.status === "done" && it.resultBlob).length;
+  if (el.batchCount) el.batchCount.textContent = `${doneCount} / ${total}`;
+  if (el.batchRunBtn) el.batchRunBtn.disabled = batchState.running;
+  if (el.batchClearBtn) el.batchClearBtn.disabled = batchState.running;
+  if (el.batchZipBtn) {
+    el.batchZipBtn.disabled = batchState.running || doneCount === 0;
+    el.batchZipBtn.textContent = CONFIG.lang === "ko"
+      ? `⬇ ZIP 다운로드 (${doneCount}장)`
+      : `⬇ Download ZIP (${doneCount})`;
+  }
+  updateBatchModeChip();
+
+  const statusLabel = (it) => {
+    if (it.status === "running") return CONFIG.lang === "ko" ? "처리 중..." : "Processing...";
+    if (it.status === "done") return CONFIG.lang === "ko" ? "✓ 완료" : "✓ Done";
+    if (it.status === "error") return it.errMsg || (CONFIG.lang === "ko" ? "오류" : "Error");
+    return CONFIG.lang === "ko" ? "대기 중" : "Pending";
+  };
+
+  el.batchList.innerHTML = batchState.items
+    .map(
+      (it) => `<div class="batch-item is-${it.status}">
+        <img class="batch-thumb" src="${it.thumbUrl}" alt="">
+        <div class="batch-item-info">
+          <div class="batch-item-name" title="${escapeMetaHtml(it.name)}">${escapeMetaHtml(it.name)}</div>
+          <div class="batch-item-status">${escapeMetaHtml(statusLabel(it))}</div>
+        </div>
+      </div>`,
+    )
+    .join("");
+}
+
+function clearBatchQueue() {
+  batchState.items.forEach((it) => {
+    try { URL.revokeObjectURL(it.thumbUrl); } catch {}
+  });
+  batchState.items = [];
+  renderBatchQueue();
+}
+
+function handleIncomingFiles(fileList) {
+  const files = Array.from(fileList || []).filter((f) => f && f.type && f.type.startsWith("image/"));
+  if (!files.length) return;
+  if (files.length === 1) {
+    clearBatchQueue();
+    loadImageFile(files[0]);
+    return;
+  }
+  clearBatchQueue();
+  const sliced = files.slice(0, MAX_BATCH_FILES);
+  batchState.items = sliced.map((file, idx) => ({
+    id: `b_${Date.now()}_${idx}`,
+    file,
+    name: file.name || `image-${idx + 1}.png`,
+    thumbUrl: URL.createObjectURL(file),
+    status: "pending",
+    resultBlob: null,
+    outName: "",
+    errMsg: "",
+  }));
+  loadImageFile(sliced[0]);
+  renderBatchQueue();
+  if (files.length > MAX_BATCH_FILES) {
+    showNotice(
+      CONFIG.lang === "ko"
+        ? `일괄 처리는 한 번에 최대 ${MAX_BATCH_FILES}장까지 지원합니다 (앞 ${MAX_BATCH_FILES}장 등록됨).`
+        : `Batch queue supports up to ${MAX_BATCH_FILES} images at once.`,
+      false,
+    );
+  }
+}
+
+async function runBatchQueue() {
+  if (batchState.running || batchState.items.length < 2) return;
+  batchState.running = true;
+  state.abortController = new AbortController();
+  const signal = state.abortController.signal;
+  const fmt = saveFormatSelect?.value || "png";
+  const ext = fmt === "jpg" ? "jpg" : fmt === "webp" ? "webp" : "png";
+  const mode = state.mode;
+  const total = batchState.items.length;
+
+  setBusy(true);
+  renderBatchQueue();
+  trackEvent("batch_start", { mode, count: total, scale: state.scale });
+
+  try {
+    for (let i = 0; i < total; i++) {
+      if (signal.aborted) break;
+      const item = batchState.items[i];
+      item.status = "running";
+      item.errMsg = "";
+      renderBatchQueue();
+      const overallBase = Math.round((i / total) * 100);
+      setProgress(
+        CONFIG.lang === "ko" ? `일괄 처리 중 (${i + 1} / ${total}): ${item.name}` : `Batch (${i + 1}/${total}): ${item.name}`,
+        Math.max(4, overallBase),
+        `${i + 1} / ${total}`,
+      );
+
+      let bmp = null;
+      try {
+        bmp = await createImageBitmap(item.file);
+        let outcome;
+        if (mode === "metadata") {
+          outcome = await stripImageMetadata(bmp, fmt);
+        } else if (mode === "erase") {
+          const autoMask = buildAutoCornerMaskCanvas(bmp.width, bmp.height);
+          outcome = await eraseInBrowser({
+            imageBitmap: bmp,
+            maskCanvas: autoMask,
+            wasmPath: CONFIG.ortWasmPath,
+            signal,
+          });
+        } else if (mode === "remove-bg") {
+          outcome = await removeBackgroundInBrowser({
+            imageBitmap: bmp,
+            modelUrl: CONFIG.bgModelUrl,
+            wasmPath: CONFIG.ortWasmPath,
+            signal,
+          });
+        } else {
+          outcome = await upscaleInBrowser({
+            imageBitmap: bmp,
+            scale: state.scale === 1 ? 2 : state.scale,
+            modelUrl: CONFIG.modelUrl,
+            wasmPath: CONFIG.ortWasmPath,
+            maxInputSide: CONFIG.maxWebGpuInputSide,
+            signal,
+          });
+        }
+
+        let finalBlob = outcome.resultBlob;
+        if (fmt !== "png" && mode !== "metadata") {
+          const conv = await convertBlobFormat(finalBlob, fmt);
+          finalBlob = conv.blob;
+        }
+        const baseName = item.name.replace(/\.[^.]+$/, "");
+        const suffix = mode === "metadata" ? "clean" : mode === "erase" ? "erased" : mode === "remove-bg" ? "nobg" : `upscale-x${state.scale === 1 ? 2 : state.scale}`;
+        item.resultBlob = finalBlob;
+        item.outName = `${baseName}-${suffix}.${ext}`;
+        item.status = "done";
+      } catch (err) {
+        if (err?.name === "AbortError") break;
+        item.status = "error";
+        item.errMsg = CONFIG.lang === "ko" ? "처리 실패" : "Failed";
+      } finally {
+        bmp?.close?.();
+        renderBatchQueue();
+      }
+    }
+    const okCount = batchState.items.filter((it) => it.status === "done").length;
+    setProgress(
+      CONFIG.lang === "ko" ? `일괄 처리 완료 (${okCount} / ${total}장) — ZIP으로 저장하세요` : `Batch complete (${okCount}/${total})`,
+      100,
+      `${okCount} / ${total}`,
+    );
+    trackEvent("batch_complete", { mode, total, okCount });
+  } finally {
+    batchState.running = false;
+    state.abortController = null;
+    setBusy(false);
+    renderBatchQueue();
+  }
+}
+
+el.batchRunBtn?.addEventListener("click", runBatchQueue);
+el.batchClearBtn?.addEventListener("click", clearBatchQueue);
+el.batchZipBtn?.addEventListener("click", async () => {
+  const ready = batchState.items.filter((it) => it.status === "done" && it.resultBlob);
+  if (!ready.length) return;
+  const zipBlob = await buildZipBlob(ready.map((it) => ({ name: it.outName, blob: it.resultBlob })));
+  const url = URL.createObjectURL(zipBlob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `zero-work-batch-${state.mode}-${ready.length}files.zip`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  trackEvent("batch_zip_download", { mode: state.mode, count: ready.length });
 });
 
 window.addEventListener("paste", (event) => {

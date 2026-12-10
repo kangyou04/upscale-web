@@ -126,24 +126,113 @@ async function getLamaSession(modelUrl, wasmPath, signal, onProgress) {
   throw lastError || new Error("Failed to initialize LaMa ONNX session");
 }
 
-function findMaskBounds(maskData, width, height) {
-  let minX = width;
-  let minY = height;
-  let maxX = -1;
-  let maxY = -1;
+function findMaskComponents(maskData, width, height) {
+  // Downsample mask to a compact grid (max 160px) for fast connected-component clustering
+  const step = Math.max(1, Math.ceil(Math.max(width, height) / 160));
+  const gw = Math.ceil(width / step);
+  const gh = Math.ceil(height / step);
+  const grid = new Uint8Array(gw * gh);
+
+  let any = false;
   for (let y = 0; y < height; y++) {
+    const gy = Math.floor(y / step);
     const rowOff = y * width;
     for (let x = 0; x < width; x++) {
       if (maskData[(rowOff + x) * 4 + 3] > 20) {
-        if (x < minX) minX = x;
-        if (y < minY) minY = y;
-        if (x > maxX) maxX = x;
-        if (y > maxY) maxY = y;
+        grid[gy * gw + Math.floor(x / step)] = 1;
+        any = true;
       }
     }
   }
-  if (maxX < minX || maxY < minY) return null;
-  return { minX, minY, maxX, maxY };
+  if (!any) return [];
+
+  const visited = new Uint8Array(gw * gh);
+  const boxes = [];
+  const queue = new Int32Array(gw * gh);
+
+  for (let i = 0; i < grid.length; i++) {
+    if (!grid[i] || visited[i]) continue;
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = i;
+    visited[i] = 1;
+    let minGx = gw;
+    let minGy = gh;
+    let maxGx = -1;
+    let maxGy = -1;
+
+    while (head < tail) {
+      const idx = queue[head++];
+      const gx = idx % gw;
+      const gy = (idx - gx) / gw;
+      if (gx < minGx) minGx = gx;
+      if (gy < minGy) minGy = gy;
+      if (gx > maxGx) maxGx = gx;
+      if (gy > maxGy) maxGy = gy;
+
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = gx + dx;
+          const ny = gy + dy;
+          if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;
+          const nIdx = ny * gw + nx;
+          if (grid[nIdx] && !visited[nIdx]) {
+            visited[nIdx] = 1;
+            queue[tail++] = nIdx;
+          }
+        }
+      }
+    }
+
+    boxes.push({
+      minX: Math.max(0, minGx * step),
+      minY: Math.max(0, minGy * step),
+      maxX: Math.min(width - 1, (maxGx + 1) * step - 1),
+      maxY: Math.min(height - 1, (maxGy + 1) * step - 1),
+    });
+  }
+
+  // Merge nearby boxes if they fit together inside a single 512x512 native crop
+  const merged = [];
+  for (const box of boxes) {
+    let absorbed = false;
+    for (const m of merged) {
+      const uMinX = Math.min(m.minX, box.minX);
+      const uMinY = Math.min(m.minY, box.minY);
+      const uMaxX = Math.max(m.maxX, box.maxX);
+      const uMaxY = Math.max(m.maxY, box.maxY);
+      if (uMaxX - uMinX <= 300 && uMaxY - uMinY <= 300) {
+        m.minX = uMinX;
+        m.minY = uMinY;
+        m.maxX = uMaxX;
+        m.maxY = uMaxY;
+        absorbed = true;
+        break;
+      }
+    }
+    if (!absorbed) merged.push({ ...box });
+  }
+  return merged;
+}
+
+export function buildAutoCornerMaskCanvas(W, H) {
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  const shortSide = Math.min(W, H);
+  const isLarge = W > 1024 && H > 1024;
+  const wmSize = shortSide < 420 ? Math.max(18, Math.round(shortSide * 0.16)) : (isLarge ? 96 : 48);
+  const margin = shortSide < 420 ? Math.max(8, Math.round(shortSide * 0.08)) : (isLarge ? 64 : 32);
+  const pad = Math.round(wmSize * 0.16);
+  const x = Math.max(0, W - margin - wmSize - pad);
+  const y = Math.max(0, H - margin - wmSize - pad);
+  const w = Math.min(W - x, wmSize + pad * 2);
+  const h = Math.min(H - y, wmSize + pad * 2);
+  ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
+  ctx.fillRect(x, y, w, h);
+  return c;
 }
 
 function computeCropRect(bounds, imgW, imgH) {
@@ -195,120 +284,111 @@ export async function eraseInBrowser({
   normMaskCtx.drawImage(maskCanvas, 0, 0, W, H);
   const fullMaskData = normMaskCtx.getImageData(0, 0, W, H).data;
 
-  const bounds = findMaskBounds(fullMaskData, W, H);
-  if (!bounds) {
+  const components = findMaskComponents(fullMaskData, W, H);
+  if (!components.length) {
     throw new Error("EMPTY_MASK");
   }
 
   const { ort, session, provider } = await getLamaSession(modelUrl, wasmPath, signal, onProgress);
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
-  onProgress?.({ stage: "infer", percent: 75, provider });
-
-  // Smart context crop around mask
-  const crop = computeCropRect(bounds, W, H);
-
-  const img512 = document.createElement("canvas");
-  img512.width = LAMA_SIZE;
-  img512.height = LAMA_SIZE;
-  img512.getContext("2d", { willReadFrequently: true }).drawImage(
-    origCanvas,
-    crop.x,
-    crop.y,
-    crop.w,
-    crop.h,
-    0,
-    0,
-    LAMA_SIZE,
-    LAMA_SIZE,
-  );
-  const rgba512 = img512.getContext("2d").getImageData(0, 0, LAMA_SIZE, LAMA_SIZE).data;
-
-  const mask512 = document.createElement("canvas");
-  mask512.width = LAMA_SIZE;
-  mask512.height = LAMA_SIZE;
-  mask512.getContext("2d", { willReadFrequently: true }).drawImage(
-    normMaskCanvas,
-    crop.x,
-    crop.y,
-    crop.w,
-    crop.h,
-    0,
-    0,
-    LAMA_SIZE,
-    LAMA_SIZE,
-  );
-  const mRgba512 = mask512.getContext("2d").getImageData(0, 0, LAMA_SIZE, LAMA_SIZE).data;
-
-  const area = LAMA_SIZE * LAMA_SIZE;
-  const imgArr = new Float32Array(3 * area);
-  const maskArr = new Float32Array(area);
-  for (let i = 0; i < area; i++) {
-    imgArr[i] = rgba512[i * 4] / 255.0;
-    imgArr[area + i] = rgba512[i * 4 + 1] / 255.0;
-    imgArr[2 * area + i] = rgba512[i * 4 + 2] / 255.0;
-    maskArr[i] = mRgba512[i * 4 + 3] > 20 ? 1.0 : 0.0;
-  }
-
-  const outputs = await session.run({
-    image: new ort.Tensor("float32", imgArr, [1, 3, LAMA_SIZE, LAMA_SIZE]),
-    mask: new ort.Tensor("float32", maskArr, [1, 1, LAMA_SIZE, LAMA_SIZE]),
-  });
-
-  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-  onProgress?.({ stage: "composite", percent: 92, provider });
-
-  const outData = (outputs.output || outputs[Object.keys(outputs)[0]]).data;
-  const out512 = document.createElement("canvas");
-  out512.width = LAMA_SIZE;
-  out512.height = LAMA_SIZE;
-  const octx = out512.getContext("2d");
-  const oImg = octx.createImageData(LAMA_SIZE, LAMA_SIZE);
-  for (let i = 0; i < area; i++) {
-    oImg.data[i * 4] = Math.max(0, Math.min(255, Math.round(outData[i])));
-    oImg.data[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(outData[area + i])));
-    oImg.data[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(outData[2 * area + i])));
-    oImg.data[i * 4 + 3] = 255;
-  }
-  octx.putImageData(oImg, 0, 0);
-
-  // Resize inpainted crop back to crop.w x crop.h and blend ONLY masked pixels onto original
-  const patchCanvas = document.createElement("canvas");
-  patchCanvas.width = crop.w;
-  patchCanvas.height = crop.h;
-  const pctx = patchCanvas.getContext("2d", { willReadFrequently: true });
-  pctx.imageSmoothingEnabled = true;
-  pctx.imageSmoothingQuality = "high";
-  pctx.drawImage(out512, 0, 0, crop.w, crop.h);
-  const patchData = pctx.getImageData(0, 0, crop.w, crop.h).data;
-
-  // Feather mask slightly (2px blur) for seamless edges
-  const featherCanvas = document.createElement("canvas");
-  featherCanvas.width = crop.w;
-  featherCanvas.height = crop.h;
-  const fctx = featherCanvas.getContext("2d", { willReadFrequently: true });
-  fctx.filter = "blur(1.5px)";
-  fctx.drawImage(normMaskCanvas, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
-  const featherData = fctx.getImageData(0, 0, crop.w, crop.h).data;
-
   const resultCanvas = document.createElement("canvas");
   resultCanvas.width = W;
   resultCanvas.height = H;
   const rctx = resultCanvas.getContext("2d", { willReadFrequently: true });
   rctx.drawImage(origCanvas, 0, 0);
-  const cropOrigImg = rctx.getImageData(crop.x, crop.y, crop.w, crop.h);
-  const dst = cropOrigImg.data;
 
-  for (let i = 0; i < crop.w * crop.h; i++) {
-    const a = featherData[i * 4 + 3] / 255.0;
-    if (a > 0.01) {
-      const idx = i * 4;
-      dst[idx] = Math.round(dst[idx] * (1 - a) + patchData[idx] * a);
-      dst[idx + 1] = Math.round(dst[idx + 1] * (1 - a) + patchData[idx + 1] * a);
-      dst[idx + 2] = Math.round(dst[idx + 2] * (1 - a) + patchData[idx + 2] * a);
+  const img512 = document.createElement("canvas");
+  img512.width = LAMA_SIZE;
+  img512.height = LAMA_SIZE;
+  const img512Ctx = img512.getContext("2d", { willReadFrequently: true });
+
+  const mask512 = document.createElement("canvas");
+  mask512.width = LAMA_SIZE;
+  mask512.height = LAMA_SIZE;
+  const mask512Ctx = mask512.getContext("2d", { willReadFrequently: true });
+
+  const out512 = document.createElement("canvas");
+  out512.width = LAMA_SIZE;
+  out512.height = LAMA_SIZE;
+  const octx = out512.getContext("2d");
+
+  const area = LAMA_SIZE * LAMA_SIZE;
+  const imgArr = new Float32Array(3 * area);
+  const maskArr = new Float32Array(area);
+
+  for (let cIdx = 0; cIdx < components.length; cIdx++) {
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const bounds = components[cIdx];
+    const pct = Math.min(92, Math.round(60 + ((cIdx + 0.5) / components.length) * 32));
+    onProgress?.({ stage: "infer", percent: pct, provider, regionDone: cIdx + 1, regionTotal: components.length });
+
+    // Smart context crop around this component (using latest resultCanvas so adjacent regions stay seamless)
+    const crop = computeCropRect(bounds, W, H);
+
+    img512Ctx.clearRect(0, 0, LAMA_SIZE, LAMA_SIZE);
+    img512Ctx.drawImage(resultCanvas, crop.x, crop.y, crop.w, crop.h, 0, 0, LAMA_SIZE, LAMA_SIZE);
+    const rgba512 = img512Ctx.getImageData(0, 0, LAMA_SIZE, LAMA_SIZE).data;
+
+    mask512Ctx.clearRect(0, 0, LAMA_SIZE, LAMA_SIZE);
+    mask512Ctx.drawImage(normMaskCanvas, crop.x, crop.y, crop.w, crop.h, 0, 0, LAMA_SIZE, LAMA_SIZE);
+    const mRgba512 = mask512Ctx.getImageData(0, 0, LAMA_SIZE, LAMA_SIZE).data;
+
+    for (let i = 0; i < area; i++) {
+      imgArr[i] = rgba512[i * 4] / 255.0;
+      imgArr[area + i] = rgba512[i * 4 + 1] / 255.0;
+      imgArr[2 * area + i] = rgba512[i * 4 + 2] / 255.0;
+      maskArr[i] = mRgba512[i * 4 + 3] > 20 ? 1.0 : 0.0;
     }
+
+    const outputs = await session.run({
+      image: new ort.Tensor("float32", imgArr, [1, 3, LAMA_SIZE, LAMA_SIZE]),
+      mask: new ort.Tensor("float32", maskArr, [1, 1, LAMA_SIZE, LAMA_SIZE]),
+    });
+
+    const outData = (outputs.output || outputs[Object.keys(outputs)[0]]).data;
+    const oImg = octx.createImageData(LAMA_SIZE, LAMA_SIZE);
+    for (let i = 0; i < area; i++) {
+      oImg.data[i * 4] = Math.max(0, Math.min(255, Math.round(outData[i])));
+      oImg.data[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(outData[area + i])));
+      oImg.data[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(outData[2 * area + i])));
+      oImg.data[i * 4 + 3] = 255;
+    }
+    octx.putImageData(oImg, 0, 0);
+
+    // Resize inpainted crop back to crop.w x crop.h and blend ONLY masked pixels onto resultCanvas
+    const patchCanvas = document.createElement("canvas");
+    patchCanvas.width = crop.w;
+    patchCanvas.height = crop.h;
+    const pctx = patchCanvas.getContext("2d", { willReadFrequently: true });
+    pctx.imageSmoothingEnabled = true;
+    pctx.imageSmoothingQuality = "high";
+    pctx.drawImage(out512, 0, 0, crop.w, crop.h);
+    const patchData = pctx.getImageData(0, 0, crop.w, crop.h).data;
+
+    const featherCanvas = document.createElement("canvas");
+    featherCanvas.width = crop.w;
+    featherCanvas.height = crop.h;
+    const fctx = featherCanvas.getContext("2d", { willReadFrequently: true });
+    fctx.filter = "blur(1.5px)";
+    fctx.drawImage(normMaskCanvas, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+    const featherData = fctx.getImageData(0, 0, crop.w, crop.h).data;
+
+    const cropOrigImg = rctx.getImageData(crop.x, crop.y, crop.w, crop.h);
+    const dst = cropOrigImg.data;
+    for (let i = 0; i < crop.w * crop.h; i++) {
+      const a = featherData[i * 4 + 3] / 255.0;
+      if (a > 0.01) {
+        const idx = i * 4;
+        dst[idx] = Math.round(dst[idx] * (1 - a) + patchData[idx] * a);
+        dst[idx + 1] = Math.round(dst[idx + 1] * (1 - a) + patchData[idx + 1] * a);
+        dst[idx + 2] = Math.round(dst[idx + 2] * (1 - a) + patchData[idx + 2] * a);
+      }
+    }
+    rctx.putImageData(cropOrigImg, crop.x, crop.y);
   }
-  rctx.putImageData(cropOrigImg, crop.x, crop.y);
+
+  onProgress?.({ stage: "composite", percent: 96, provider });
 
   const [referenceBlob, resultBlob] = await Promise.all([
     canvasToBlob(origCanvas, "image/png"),
@@ -316,5 +396,5 @@ export async function eraseInBrowser({
   ]);
 
   onProgress?.({ stage: "done", percent: 100, provider });
-  return { referenceBlob, resultBlob, provider };
+  return { referenceBlob, resultBlob, provider, regionCount: components.length };
 }
