@@ -1,5 +1,6 @@
 import { removeBackgroundInBrowser, removeBackgroundOnServer } from "./bg-remover.js";
 import { eraseInBrowser } from "./lama-eraser.js";
+import { inspectImageMetadata, stripImageMetadata } from "./metadata-inspector.js";
 import { upscaleWithKandinsky } from "./kandinsky-client.js";
 import { fitDimensions, probeBrowserAccelerator, upscaleInBrowser } from "./webgpu-upscaler.js";
 import { initAnalytics, trackEvent } from "./analytics.js";
@@ -154,6 +155,16 @@ const el = {
   eraserUndoBtn: document.getElementById("eraser-undo-btn"),
   eraserClearBtn: document.getElementById("eraser-clear-btn"),
   eraserContinueBtn: document.getElementById("eraser-continue-btn"),
+  metadataControls: document.getElementById("metadata-controls"),
+  metaRiskBadge: document.getElementById("meta-risk-badge"),
+  metaFieldCount: document.getElementById("meta-field-count"),
+  metaCards: document.getElementById("meta-cards"),
+  metaCameraList: document.getElementById("meta-camera-list"),
+  metaAiCard: document.getElementById("meta-ai-card"),
+  metaAiPrompt: document.getElementById("meta-ai-prompt"),
+  metaCopyPromptBtn: document.getElementById("meta-copy-prompt-btn"),
+  metaRawDetails: document.getElementById("meta-raw-details"),
+  metaRawList: document.getElementById("meta-raw-list"),
   engineGroup: document.querySelector(".dock-group--engine"),
   loupePanel: document.getElementById("loupe-panel"),
   loupeSizeInput: document.getElementById("loupe-size-input"),
@@ -317,6 +328,14 @@ function updateExpectedSpecs() {
     }
     return;
   }
+  if (state.mode === "metadata") {
+    const kb = Math.max(1, Math.round((state.sourceFile?.size || 0) / 1024));
+    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} px · ${kb} KB (EXIF · AI Prompt Inspector)`;
+    if (!el.noticeBox.classList.contains("is-error")) {
+      showNotice("");
+    }
+    return;
+  }
   const maxSide =
     state.engine === "webgpu"
       ? CONFIG.maxWebGpuInputSide
@@ -335,6 +354,7 @@ function updateExpectedSpecs() {
 function syncEngineControls() {
   const isBg = state.mode === "remove-bg";
   const isErase = state.mode === "erase";
+  const isMeta = state.mode === "metadata";
 
   el.modeButtons.forEach((btn) => {
     const active = btn.dataset.mode === state.mode;
@@ -349,10 +369,13 @@ function syncEngineControls() {
   });
 
   if (el.engineGroup) {
-    el.engineGroup.hidden = isErase;
+    el.engineGroup.hidden = isErase || isMeta;
   }
   if (el.eraserControls) {
     el.eraserControls.hidden = !isErase;
+  }
+  if (el.metadataControls) {
+    el.metadataControls.hidden = !isMeta;
   }
 
   if (el.engineWebGpuNote) {
@@ -365,16 +388,18 @@ function syncEngineControls() {
     el.engineKandinskyBadge.textContent = isBg ? T.engineKandinskyBadgeBg : T.engineKandinskyBadge;
   }
   if (el.runBtnLabel) {
-    el.runBtnLabel.textContent = isErase
-      ? (CONFIG.lang === "ko" ? "AI 지우개 실행" : "Erase Marked Area")
-      : (isBg ? T.runBtnBg : T.runBtn);
+    el.runBtnLabel.textContent = isMeta
+      ? (CONFIG.lang === "ko" ? "메타데이터 완전 삭제" : "Strip All Metadata")
+      : isErase
+        ? (CONFIG.lang === "ko" ? "AI 지우개 실행" : "Erase Marked Area")
+        : (isBg ? T.runBtnBg : T.runBtn);
   }
 
   const isKandinsky = state.engine === "kandinsky";
   if (el.scaleGroup) {
-    el.scaleGroup.hidden = isBg || isErase;
+    el.scaleGroup.hidden = isBg || isErase || isMeta;
   }
-  el.creativityGroup.hidden = isBg || isErase || !isKandinsky;
+  el.creativityGroup.hidden = isBg || isErase || isMeta || !isKandinsky;
 
   if (isErase && state.sourceBitmap && !el.stageSingle.hidden) {
     syncEraserOverlay();
@@ -471,6 +496,7 @@ async function loadImageFile(file) {
   el.clearBtn.disabled = false;
   if (el.eraserContinueBtn) el.eraserContinueBtn.hidden = true;
   initEraserMaskForBitmap(bitmap);
+  refreshMetadataView(file);
   resetStageZoom();
   updateExpectedSpecs();
 }
@@ -524,6 +550,7 @@ async function runUpscale() {
   }
   const isBg = state.mode === "remove-bg";
   const isErase = state.mode === "erase";
+  const isMeta = state.mode === "metadata";
   if (isErase && !eraserState.hasMask) {
     showNotice(
       CONFIG.lang === "ko"
@@ -533,11 +560,11 @@ async function runUpscale() {
     );
     return;
   }
-  if (!isErase && state.engine === "kandinsky" && AI20_DAILY_LIMIT > 0 && getAi20Remaining() <= 0) {
+  if (!isErase && !isMeta && state.engine === "kandinsky" && AI20_DAILY_LIMIT > 0 && getAi20Remaining() <= 0) {
     showNotice(formatAi20Message(T.ai20BetaExhausted, 0), true);
     return;
   }
-  if (!isBg && !isErase && state.engine === "webgpu" && state.scale === 1) {
+  if (!isBg && !isErase && !isMeta && state.engine === "webgpu" && state.scale === 1) {
     showNotice(T.errWebGpuScale1, true);
     return;
   }
@@ -546,17 +573,24 @@ async function runUpscale() {
   state.abortController = new AbortController();
   setBusy(true);
   setProgress(
-    isErase
-      ? (CONFIG.lang === "ko" ? "AI 지우개(LaMa) 모델 준비 중..." : "Preparing LaMa AI Eraser...")
-      : (isBg ? T.runningBgDownload : T.runningInit),
-    4,
-    "4%",
+    isMeta
+      ? (CONFIG.lang === "ko" ? "EXIF · GPS · AI 메타데이터 완전 삭제 중..." : "Stripping all metadata...")
+      : isErase
+        ? (CONFIG.lang === "ko" ? "AI 지우개(LaMa) 모델 준비 중..." : "Preparing LaMa AI Eraser...")
+        : (isBg ? T.runningBgDownload : T.runningInit),
+    isMeta ? 40 : 4,
+    isMeta ? "40%" : "4%",
   );
-  trackEvent("upscale_start", { mode: state.mode, engine: isErase ? "lama-webgpu" : state.engine, scale: state.scale });
+  trackEvent(isMeta ? "metadata_strip" : "upscale_start", { mode: state.mode, engine: isMeta ? "local-canvas" : (isErase ? "lama-webgpu" : state.engine), scale: state.scale });
 
   try {
     let outcome;
-    if (isErase) {
+    if (isMeta) {
+      const fmt = saveFormatSelect?.value || "png";
+      outcome = await stripImageMetadata(state.sourceBitmap, fmt);
+      setProgress(CONFIG.lang === "ko" ? "메타데이터 0건 검증 완료" : "Verified 0 metadata tags", 100, "100%");
+      renderMetadataReport(outcome.verified, true);
+    } else if (isErase) {
       outcome = await eraseInBrowser({
         imageBitmap: state.sourceBitmap,
         maskCanvas: el.eraserCanvas,
@@ -646,9 +680,11 @@ async function runUpscale() {
     el.compareBefore.src = state.referenceUrl;
     el.compareAfter.src = state.resultUrl;
     el.compareTagLeft.textContent = T.beforeLabel;
-    el.compareTagRight.textContent = isErase
-      ? (CONFIG.lang === "ko" ? "AI 지우개 결과" : "Erased")
-      : (isBg ? T.afterLabelBg : T.afterLabel);
+    el.compareTagRight.textContent = isMeta
+      ? (CONFIG.lang === "ko" ? "메타데이터 삭제됨 (안전)" : "Metadata Stripped")
+      : isErase
+        ? (CONFIG.lang === "ko" ? "AI 지우개 결과" : "Erased")
+        : (isBg ? T.afterLabelBg : T.afterLabel);
     el.compareDemoBanner.hidden = true;
     el.stageSingle.hidden = true;
     if (el.eraserCanvas) el.eraserCanvas.hidden = true;
@@ -1485,6 +1521,129 @@ el.eraserContinueBtn?.addEventListener("click", async () => {
   syncEraserOverlay();
 });
 
+// ==================== METADATA (EXIF · GPS · AI PROMPT) INSPECTOR ====================
+let lastExtractedAiPrompt = "";
+
+function escapeMetaHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderMetadataReport(report, isCleaned = false) {
+  if (!el.metaRiskBadge || !report) return;
+  const isKo = CONFIG.lang === "ko";
+  el.metaRiskBadge.classList.remove("is-danger", "is-warn", "is-safe");
+
+  if (isCleaned && report.totalFields === 0) {
+    el.metaRiskBadge.classList.add("is-safe");
+    el.metaRiskBadge.textContent = isKo
+      ? "✓ EXIF · GPS · AI 메타데이터 완전 삭제됨 (0건 · 안전) — 저장 버튼으로 다운로드하세요"
+      : "✓ All EXIF, GPS & AI metadata stripped (0 tags) — ready to download";
+  } else if (report.hasGps) {
+    el.metaRiskBadge.classList.add("is-danger");
+    el.metaRiskBadge.textContent = isKo
+      ? "⚠ GPS 위치정보(위도·경도) 포함됨! SNS 업로드 전 삭제를 권장합니다"
+      : "⚠ GPS location detected! Strip metadata before sharing";
+  } else if (report.hasPrivacyRisk || report.totalFields > 0) {
+    el.metaRiskBadge.classList.add("is-warn");
+    el.metaRiskBadge.textContent = isKo
+      ? `ℹ 메타데이터 ${report.totalFields}개 항목 감지됨 (기기·촬영정보 또는 AI 프롬프트)`
+      : `ℹ ${report.totalFields} metadata tag(s) found (device info or AI prompt)`;
+  } else {
+    el.metaRiskBadge.classList.add("is-safe");
+    el.metaRiskBadge.textContent = isKo
+      ? "✓ 개인정보·EXIF·AI 프롬프트가 없는 깨끗한 이미지입니다 (0건)"
+      : "✓ Clean image — no EXIF, GPS, or AI prompt metadata found";
+  }
+
+  if (el.metaFieldCount) {
+    const kb = Math.max(1, Math.round((report.fileSize || 0) / 1024));
+    el.metaFieldCount.textContent = `${report.format} · ${kb} KB · ${report.totalFields} tags`;
+  }
+
+  const cam = report.camera || {};
+  const rows = [];
+  if (report.gps) {
+    const mapsUrl = `https://www.google.com/maps?q=${report.gps.lat},${report.gps.lng}`;
+    rows.push([
+      isKo ? "GPS 위치" : "GPS",
+      `<a class="meta-map-link" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">${report.gps.lat}, ${report.gps.lng} (지도 보기 ↗)</a>`,
+    ]);
+  }
+  const device = [cam.make, cam.model].filter(Boolean).join(" ");
+  if (device) rows.push([isKo ? "기기/카메라" : "Camera", escapeMetaHtml(device)]);
+  if (cam.lens) rows.push([isKo ? "렌즈" : "Lens", escapeMetaHtml(cam.lens)]);
+  if (cam.dateTime) rows.push([isKo ? "촬영 일시" : "Date", escapeMetaHtml(cam.dateTime)]);
+  const exposure = [cam.focalLength, cam.fNumber, cam.exposure, cam.iso].filter(Boolean).join(" · ");
+  if (exposure) rows.push([isKo ? "촬영 설정" : "Exposure", escapeMetaHtml(exposure)]);
+  if (cam.software) rows.push([isKo ? "소프트웨어" : "Software", escapeMetaHtml(cam.software)]);
+
+  if (el.metaCameraList) {
+    el.metaCameraList.innerHTML = rows.length
+      ? rows.map(([k, v]) => `<span class="meta-k">${escapeMetaHtml(k)}</span><span class="meta-v">${v}</span>`).join("")
+      : `<span class="meta-k">${isKo ? "상태" : "Status"}</span><span class="meta-v">${isKo ? "감지된 촬영·GPS 정보 없음" : "No camera or GPS tags found"}</span>`;
+  }
+
+  if (el.metaCards) {
+    el.metaCards.hidden = false;
+  }
+
+  if (el.metaAiCard && el.metaAiPrompt) {
+    if (report.aiPrompts && report.aiPrompts.length > 0) {
+      lastExtractedAiPrompt = report.aiPrompts.map((p) => `[${p.source}]\n${p.text}`).join("\n\n");
+      el.metaAiPrompt.textContent = lastExtractedAiPrompt;
+      el.metaAiCard.hidden = false;
+    } else {
+      lastExtractedAiPrompt = "";
+      el.metaAiPrompt.textContent = "";
+      el.metaAiCard.hidden = true;
+    }
+  }
+
+  if (el.metaRawDetails && el.metaRawList) {
+    if (report.rawFields && report.rawFields.length > 0) {
+      el.metaRawDetails.hidden = false;
+      el.metaRawList.innerHTML = report.rawFields
+        .map((f) => `<span class="meta-k">${escapeMetaHtml(f.key)}</span><span class="meta-v">${escapeMetaHtml(f.value)}</span>`)
+        .join("");
+    } else {
+      el.metaRawDetails.hidden = true;
+      el.metaRawList.innerHTML = "";
+    }
+  }
+}
+
+async function refreshMetadataView(file) {
+  if (!file || !el.metaRiskBadge) return;
+  try {
+    const report = await inspectImageMetadata(file);
+    renderMetadataReport(report, false);
+    if (state.mode === "metadata") {
+      trackEvent("metadata_inspect", {
+        format: report.format,
+        tags: report.totalFields,
+        hasGps: report.hasGps,
+        hasAiPrompt: report.aiPrompts.length > 0,
+      });
+    }
+  } catch {
+    // Ignore parse errors on malformed files.
+  }
+}
+
+el.metaCopyPromptBtn?.addEventListener("click", async () => {
+  if (!lastExtractedAiPrompt) return;
+  try {
+    await navigator.clipboard.writeText(lastExtractedAiPrompt);
+    const orig = el.metaCopyPromptBtn.textContent;
+    el.metaCopyPromptBtn.textContent = CONFIG.lang === "ko" ? "✓ 복사됨" : "✓ Copied";
+    setTimeout(() => { el.metaCopyPromptBtn.textContent = orig; }, 1400);
+  } catch {}
+});
+
 el.engineButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     state.engine = btn.dataset.engine;
@@ -1725,9 +1884,11 @@ el.downloadBtn.addEventListener("click", async () => {
   const fmt = saveFormatSelect?.value || "png";
   trackEvent("upscale_download", { mode: state.lastResultMode || state.mode, format: fmt, scale: state.scale });
   const baseName = (state.sourceFile?.name || "photo").replace(/\.[^.]+$/, "");
-  const suffix = state.lastResultMode === "erase"
-    ? "erased"
-    : (state.lastResultMode === "remove-bg" ? "nobg" : `upscale-x${state.scale}`);
+  const suffix = state.lastResultMode === "metadata"
+    ? "clean"
+    : state.lastResultMode === "erase"
+      ? "erased"
+      : (state.lastResultMode === "remove-bg" ? "nobg" : `upscale-x${state.scale}`);
   if (fmt === "png") {
     const link = document.createElement("a");
     link.href = state.resultUrl;
