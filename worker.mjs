@@ -1,5 +1,5 @@
 import { resolveLangFromPath } from "./src/i18n.mjs";
-import { renderFeedbackAdminPage, renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml } from "./src/pages.mjs";
+import { renderAdvertisePage, renderFeedbackAdminPage, renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml } from "./src/pages.mjs";
 
 const AI20_DAILY_LIMIT = 0; // 0 = unlimited (override via env.AI20_DAILY_LIMIT)
 const FEEDBACK_DAILY_LIMIT = 5;
@@ -184,6 +184,10 @@ export default {
 
     if (pathname === "/licenses") {
       return htmlResponse(renderLegalPage({ kind: "licenses", origin, env }));
+    }
+
+    if (pathname === "/advertise") {
+      return htmlResponse(renderAdvertisePage({ origin, env }));
     }
 
     if (pathname === "/admin" || pathname === "/admin/feedback") {
