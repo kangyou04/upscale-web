@@ -828,6 +828,8 @@ ${head}
     <iframe id="ideogram-frame" class="lyric-embed-frame" title="Ideogram 4.6 Local Studio" loading="lazy"></iframe>
   </section>
 
+  <div class="container" id="sponsor-slot-main" hidden></div>
+
   <footer class="mast-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
@@ -839,6 +841,7 @@ ${head}
         </p>
       </div>
       <div class="footer-links">
+        <a href="/advertise">${lang === "ko" ? "배너 광고 · 스폰서 안내" : "Advertise · Sponsor"}</a>
         <a href="/privacy">${escapeHtml(t.footerPrivacy)}</a>
         <a href="/licenses">${escapeHtml(t.footerLicenses)}</a>
       </div>
@@ -923,6 +926,7 @@ ${head}
   <script id="boot-config" type="application/json">${bootConfig}</script>
   ${env?.UMAMI_WEBSITE_ID ? `<script defer src="${escapeHtml(env?.UMAMI_SRC || "https://cloud.umami.is/script.js")}" data-website-id="${escapeHtml(env.UMAMI_WEBSITE_ID)}"></script>` : ""}
   <script type="module" src="/js/app.js"></script>
+  <script type="module" src="/js/sponsors.js"></script>
 </body>
 </html>`;
 }
@@ -1192,6 +1196,75 @@ ${head}
       }
     })();
   </script>
+</body>
+</html>`;
+}
+
+export function renderAdvertisePage({ origin, env }) {
+  const head = buildHead({
+    lang: "ko",
+    origin,
+    title: "배너 광고 · 스폰서 협업 안내 (Advertise) | Zero Work Studio",
+    description: "AI 영상·이미지 크리에이터 전용 무설치 웹 스튜디오 Zero Work Studio의 직접 배너 스폰서 및 제휴 협업 안내",
+    keywords: "Zero Work Studio advertise, AI video sponsor banner, AI creator media kit",
+    faqItems: [],
+    canonicalPath: "/advertise",
+    env,
+  });
+
+  return `<!doctype html>
+<html lang="ko">
+${head}
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/"><span>Zero Work Studio</span></a>
+      <a class="btn btn-ghost" href="/">← 스튜디오로 돌아가기</a>
+    </div>
+  </header>
+  <main class="container" style="max-width:880px;padding:36px 20px 64px;">
+    <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(212,255,63,0.14);color:#d4ff3f;font-size:12px;font-weight:700;margin-bottom:12px;">DIRECT SPONSOR · MEDIA KIT</span>
+    <h1 style="margin:0 0 10px;font-size:clamp(26px,4vw,34px);letter-spacing:-0.02em;">배너 광고 · 스폰서 협업 안내 / Advertise with Us</h1>
+    <p style="margin:0 0 28px;color:var(--muted,#9aa3b2);font-size:15px;line-height:1.65;">
+      Zero Work Studio는 <strong>AI 영상·이미지 크리에이터</strong>가 매일 사용하는 무료 브라우저 제작 스튜디오입니다.
+      AI 영상 생성 플랫폼(Kling, Hailuo, Runway, Vidu, Pollo, Higgsfield 등), GPU 클라우드, 크리에이터 툴의 <strong>직접 배너 스폰서 및 제휴 파트너십</strong>을 받습니다.
+    </p>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:24px;">
+      <div style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:18px;">
+        <h3 style="margin:0 0 6px;font-size:15px;">100% AI 크리에이터 타깃</h3>
+        <p style="margin:0;font-size:13px;color:var(--muted,#9aa3b2);line-height:1.6;">AI 업스케일·배경제거·AI 지우개, 3D 카메라(ControlNet Depth/OpenPose), 3D 입체 영상, 3D 텍스트, AI 성우·자막, 리릭 뮤직, Ideogram 4.6 사용자</p>
+      </div>
+      <div style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:18px;">
+        <h3 style="margin:0 0 6px;font-size:15px;">글로벌 4개국어 유입</h3>
+        <p style="margin:0;font-size:13px;color:var(--muted,#9aa3b2);line-height:1.6;">한국어 · English · 日本語 · 简体中文 네이티브 UI 지원. X(Twitter) 중심 한국·미국·일본·동아시아 크리에이터 유입</p>
+      </div>
+      <div style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:18px;">
+        <h3 style="margin:0 0 6px;font-size:15px;">투명한 실시간 클릭 리포트</h3>
+        <p style="margin:0;font-size:13px;color:var(--muted,#9aa3b2);line-height:1.6;">모든 스폰서 배너에 Umami 실시간 클릭 이벤트(<code>sponsor_click</code>)를 연동해 주간·월간 클릭 성과를 투명하게 공유합니다.</p>
+      </div>
+    </div>
+
+    <section style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:20px 22px;margin-bottom:20px;">
+      <h2 style="margin:0 0 12px;font-size:17px;">배너 노출 지면 (Banner Placements)</h2>
+      <ul style="margin:0;padding-left:20px;color:var(--muted,#9aa3b2);font-size:13.5px;line-height:1.85;">
+        <li><strong style="color:var(--ink,#f4f5f7);">Slot A · 3D 카메라 프롬프트 하단 (최고 전환 지면):</strong> 사용자가 3D 카메라 영문 프롬프트·Depth/OpenPose를 복사한 직후 바로 AI 영상 사이트로 이동하는 위치</li>
+        <li><strong style="color:var(--ink,#f4f5f7);">Slot B · 메인 스튜디오 반응형 배너 (전 도구 공통):</strong> 작업 화면을 가리지 않는 비침해적 카드형 배너 (데스크톱 와이드 / 모바일 자동 최적화, <code>Sponsored</code> 명시)</li>
+      </ul>
+    </section>
+
+    <section style="background:var(--surface,#13151b);border:1px solid rgba(212,255,63,0.3);border-radius:14px;padding:22px;">
+      <h2 style="margin:0 0 8px;font-size:17px;">스폰서 · 제휴 문의 (Contact for Sponsorship)</h2>
+      <p style="margin:0 0 16px;color:var(--muted,#9aa3b2);font-size:13.5px;line-height:1.65;">
+        월 고정 배너 스폰서, 제휴(Affiliate) 파트너십, 신기능 콜라보레이션 모두 환영합니다. 아래 이메일로 브랜드명과 희망 기간을 보내주시면 24시간 내에 회신드립니다.<br>
+        <em>For monthly banner sponsorships, affiliate partnerships, or creator tool collaborations, please email us directly.</em>
+      </p>
+      <a href="mailto:kangyou04@naver.com?subject=%5BZero%20Work%20Studio%5D%20Banner%20Sponsor%20%2F%20Partnership%20Inquiry"
+         style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;background:#d4ff3f;color:#0b0c0f;font-size:14px;font-weight:700;text-decoration:none;">
+        kangyou04@naver.com 으로 광고 문의하기 ↗
+      </a>
+    </section>
+  </main>
 </body>
 </html>`;
 }
