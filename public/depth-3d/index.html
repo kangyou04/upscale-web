@@ -281,6 +281,21 @@
         </div>
 
         <div>
+          <div class="sec-label" id="t-fx-lbl">시네마틱 대기 효과 (중복 선택)</div>
+          <div class="pill-grid" id="fx-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+            <button type="button" class="pill" data-fx="godRays">☀ 빛줄기</button>
+            <button type="button" class="pill" data-fx="dust">✦ 부유 입자</button>
+            <button type="button" class="pill" data-fx="filmGrade">🎬 필름 톤</button>
+            <button type="button" class="pill" data-fx="rain">🌧 빗줄기</button>
+            <button type="button" class="pill" data-fx="snow">❄ 눈발</button>
+            <button type="button" class="pill" data-fx="embers">🔥 불티</button>
+            <button type="button" class="pill" data-fx="fog">🌫 깊이 안개</button>
+            <button type="button" class="pill" data-fx="flare">✨ 아나모픽</button>
+            <button type="button" class="pill" data-fx="dof">📷 심도 블러</button>
+          </div>
+        </div>
+
+        <div>
           <div class="sec-label" id="t-aspect-lbl">출력 비율</div>
           <div class="pill-grid" id="aspect-grid">
             <button type="button" class="pill is-active" data-aspect="16:9">16:9 가로</button>
@@ -349,6 +364,15 @@
       focus: 0.50,
       durationSec: 5,
       showDepth: false,
+      fxGodRays: false,
+      fxDust: false,
+      fxFilm: false,
+      fxRain: false,
+      fxSnow: false,
+      fxEmbers: false,
+      fxFog: false,
+      fxFlare: false,
+      fxDof: false,
       recording: false,
       mouseX: 0,
       mouseY: 0,
@@ -373,6 +397,16 @@
       uShowDepth: { value: 0.0 },
       uImageAspect: { value: 16 / 9 },
       uViewAspect: { value: 16 / 9 },
+      uTime: { value: 0.0 },
+      uGodRays: { value: 0.0 },
+      uDust: { value: 0.0 },
+      uFilm: { value: 0.0 },
+      uRain: { value: 0.0 },
+      uSnow: { value: 0.0 },
+      uEmbers: { value: 0.0 },
+      uFog: { value: 0.0 },
+      uFlare: { value: 0.0 },
+      uDof: { value: 0.0 },
     };
 
     const material = new THREE.ShaderMaterial({
@@ -395,7 +429,82 @@
         uniform float uShowDepth;
         uniform float uImageAspect;
         uniform float uViewAspect;
+        uniform float uTime;
+        uniform float uGodRays;
+        uniform float uDust;
+        uniform float uFilm;
+        uniform float uRain;
+        uniform float uSnow;
+        uniform float uEmbers;
+        uniform float uFog;
+        uniform float uFlare;
+        uniform float uDof;
         varying vec2 vUv;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float dustLayer(vec2 uv, float scale, float speedY, float parScale, float seed) {
+          vec2 p = uv * scale;
+          p.x -= uOffset.x * parScale;
+          p.y -= uOffset.y * parScale + uTime * speedY;
+          vec2 gv = fract(p) - 0.5;
+          vec2 id = floor(p);
+          float h = hash21(id + seed);
+          if (h < 0.72) return 0.0;
+          vec2 rnd = vec2(fract(h * 31.7) - 0.5, fract(h * 97.3) - 0.5) * 0.58;
+          rnd.x += sin(uTime * (0.6 + fract(h * 13.1)) + h * 18.0) * 0.10;
+          float d = length(gv - rnd);
+          float r = mix(0.035, 0.11, fract(h * 53.9));
+          float dotVal = smoothstep(r, r * 0.18, d);
+          float twinkle = 0.55 + 0.45 * sin(uTime * (1.5 + fract(h * 19.3) * 2.2) + h * 40.0);
+          return dotVal * twinkle;
+        }
+
+        float rainLayer(vec2 uv, float cols, float speedY, float parScale, float seed) {
+          vec2 p = vec2(uv.x * cols + uv.y * 1.8 - uOffset.x * parScale, uv.y * (cols * 0.24) + uTime * speedY - uOffset.y * parScale * 0.4);
+          vec2 gv = fract(p) - 0.5;
+          vec2 id = floor(p);
+          float h = hash21(id + seed);
+          if (h < 0.62) return 0.0;
+          float xOff = (fract(h * 41.3) - 0.5) * 0.65;
+          float streakX = smoothstep(0.055, 0.008, abs(gv.x - xOff));
+          float streakY = smoothstep(0.46, 0.05, abs(gv.y)) * (0.4 + 0.6 * smoothstep(-0.4, 0.4, gv.y));
+          return streakX * streakY * mix(0.45, 1.0, fract(h * 77.1));
+        }
+
+        float snowLayer(vec2 uv, float scale, float speedY, float parScale, float seed) {
+          vec2 p = uv * scale;
+          p.x -= uOffset.x * parScale - sin(uTime * 0.7 + uv.y * 3.0 + seed) * 0.28;
+          p.y += uTime * speedY - uOffset.y * parScale;
+          vec2 gv = fract(p) - 0.5;
+          vec2 id = floor(p);
+          float h = hash21(id + seed);
+          if (h < 0.60) return 0.0;
+          vec2 rnd = vec2(fract(h * 27.1) - 0.5, fract(h * 83.7) - 0.5) * 0.62;
+          float d = length(gv - rnd);
+          float r = mix(0.055, 0.15, fract(h * 61.3));
+          return smoothstep(r, r * 0.22, d) * mix(0.55, 1.0, fract(h * 19.7));
+        }
+
+        float emberLayer(vec2 uv, float scale, float speedY, float parScale, float seed) {
+          vec2 p = uv * scale;
+          p.x -= uOffset.x * parScale + sin(uTime * 1.4 + uv.y * 4.5 + seed) * 0.22;
+          p.y -= uTime * speedY + uOffset.y * parScale;
+          vec2 gv = fract(p) - 0.5;
+          vec2 id = floor(p);
+          float h = hash21(id + seed);
+          if (h < 0.76) return 0.0;
+          vec2 rnd = vec2(fract(h * 43.9) - 0.5, fract(h * 71.3) - 0.5) * 0.56;
+          float d = length(gv - rnd);
+          float r = mix(0.032, 0.095, fract(h * 37.1));
+          float core = smoothstep(r, r * 0.12, d);
+          float flicker = 0.65 + 0.35 * sin(uTime * (4.0 + fract(h * 29.0) * 5.0) + h * 50.0);
+          return core * flicker;
+        }
 
         vec2 coverUv(vec2 uv) {
           vec2 p = uv - 0.5;
@@ -425,9 +534,108 @@
             return;
           }
           vec4 col = texture2D(uImage, finalUv);
-          // Subtle cinematic vignette
-          float vig = 1.0 - smoothstep(0.55, 1.15, length(vUv - 0.5) * 1.45) * 0.22;
-          gl_FragColor = vec4(col.rgb * vig, 1.0);
+          vec3 rgb = col.rgb;
+          float depthVal = texture2D(uDepth, finalUv).r;
+
+          // 0. Depth-of-Field Bokeh Blur (uses actual depth map + Focus Plane)
+          if (uDof > 0.5) {
+            float coc = smoothstep(0.08, 0.48, abs(depthVal - uFocus)) * 0.0095;
+            if (coc > 0.0005) {
+              vec3 acc = rgb * 0.20;
+              acc += texture2D(uImage, clamp(finalUv + vec2( coc,  0.0), 0.002, 0.998)).rgb * 0.10;
+              acc += texture2D(uImage, clamp(finalUv + vec2(-coc,  0.0), 0.002, 0.998)).rgb * 0.10;
+              acc += texture2D(uImage, clamp(finalUv + vec2( 0.0,  coc), 0.002, 0.998)).rgb * 0.10;
+              acc += texture2D(uImage, clamp(finalUv + vec2( 0.0, -coc), 0.002, 0.998)).rgb * 0.10;
+              acc += texture2D(uImage, clamp(finalUv + vec2( coc * 0.7,  coc * 0.7), 0.002, 0.998)).rgb * 0.10;
+              acc += texture2D(uImage, clamp(finalUv + vec2(-coc * 0.7,  coc * 0.7), 0.002, 0.998)).rgb * 0.10;
+              acc += texture2D(uImage, clamp(finalUv + vec2( coc * 0.7, -coc * 0.7), 0.002, 0.998)).rgb * 0.10;
+              acc += texture2D(uImage, clamp(finalUv + vec2(-coc * 0.7, -coc * 0.7), 0.002, 0.998)).rgb * 0.10;
+              rgb = acc;
+            }
+          }
+
+          // 1. Depth-Aware Atmospheric Mist / Fog
+          if (uFog > 0.5) {
+            float bgFactor = smoothstep(0.72, 0.10, depthVal);
+            float lowMist = smoothstep(0.68, 0.0, vUv.y) * 0.55;
+            float wave = 0.85 + 0.15 * sin(vUv.x * 5.0 + uTime * 0.35 - uOffset.x * 0.6);
+            float fogAmt = clamp((bgFactor * 0.52 + lowMist * 0.42) * wave, 0.0, 0.68);
+            vec3 fogCol = vec3(0.56, 0.66, 0.78);
+            rgb = mix(rgb, fogCol, fogAmt * 0.55);
+          }
+
+          // 2. Volumetric Diagonal God Rays
+          if (uGodRays > 0.5) {
+            vec2 rayUv = vUv - vec2(0.18 + uOffset.x * 0.04, 1.05 + uOffset.y * 0.03);
+            float ang = rayUv.x * 0.86 + rayUv.y * 0.50;
+            float shafts =
+              pow(0.5 + 0.5 * sin(ang * 14.0 + uTime * 0.35), 3.0) * 0.55 +
+              pow(0.5 + 0.5 * sin(ang * 25.0 - uTime * 0.22 + 1.4), 4.0) * 0.45;
+            float fadeY = smoothstep(0.02, 0.96, vUv.y);
+            float fadeX = smoothstep(1.05, 0.05, vUv.x);
+            float depthLift = mix(0.65, 1.15, depthVal);
+            vec3 rayColor = vec3(1.0, 0.92, 0.76);
+            rgb += rayColor * shafts * fadeY * fadeX * depthLift * 0.30;
+          }
+
+          vec2 aspectUv = vec2(vUv.x * uViewAspect, vUv.y);
+
+          // 3. 3-Layer 3D Parallax Floating Dust Motes
+          if (uDust > 0.5) {
+            float dFar = dustLayer(aspectUv, 8.0, 0.08, 0.14, 1.7) * 0.42;
+            float dMid = dustLayer(aspectUv, 5.2, 0.13, 0.32, 7.3) * 0.72;
+            float dNear = dustLayer(aspectUv, 3.1, 0.18, 0.62, 19.1) * 0.95;
+            float motes = clamp(dFar + dMid + dNear, 0.0, 1.2);
+            rgb += vec3(1.0, 0.95, 0.85) * motes * 0.46;
+          }
+
+          // 4. 3D Parallax Falling Rain Streaks
+          if (uRain > 0.5) {
+            float rBg = rainLayer(aspectUv, 26.0, 2.6, 0.25, 3.1) * 0.34;
+            float rFg = rainLayer(aspectUv, 14.0, 4.1, 0.65, 11.7) * 0.62;
+            rgb += vec3(0.74, 0.86, 1.0) * clamp(rBg + rFg, 0.0, 1.0) * 0.52;
+          }
+
+          // 5. 3D Parallax Drifting Snowflakes
+          if (uSnow > 0.5) {
+            float sFar = snowLayer(aspectUv, 10.5, 0.22, 0.16, 2.3) * 0.42;
+            float sMid = snowLayer(aspectUv, 6.2, 0.34, 0.38, 9.1) * 0.72;
+            float sNear = snowLayer(aspectUv, 3.6, 0.48, 0.72, 17.5) * 0.95;
+            rgb += vec3(0.95, 0.98, 1.0) * clamp(sFar + sMid + sNear, 0.0, 1.2) * 0.58;
+          }
+
+          // 6. Rising Glowing Embers / Sparks
+          if (uEmbers > 0.5) {
+            float eMid = emberLayer(aspectUv, 6.5, 0.34, 0.30, 5.2) * 0.75;
+            float eNear = emberLayer(aspectUv, 3.8, 0.52, 0.65, 13.9) * 1.05;
+            float em = clamp(eMid + eNear, 0.0, 1.3);
+            rgb += mix(vec3(1.0, 0.38, 0.06), vec3(1.0, 0.84, 0.35), clamp(em, 0.0, 1.0)) * em * 0.78;
+          }
+
+          // 7. Anamorphic Cinema Lens Flare Streak
+          if (uFlare > 0.5) {
+            vec2 flareCenter = vec2(0.5 - uOffset.x * 0.22, 0.62 - uOffset.y * 0.12);
+            float dy = abs(vUv.y - flareCenter.y);
+            float dx = abs(vUv.x - flareCenter.x);
+            float streak = exp(-dy * 42.0) * exp(-dx * 2.2);
+            float core = exp(-length((vUv - flareCenter) * vec2(1.0, 2.4)) * 7.5);
+            float pulse = 0.85 + 0.15 * sin(uTime * 1.4);
+            rgb += (vec3(0.32, 0.78, 1.0) * streak * 0.48 + vec3(0.85, 0.95, 1.0) * core * 0.26) * pulse;
+          }
+
+          // 8. Cinematic Film Tone & Enhanced Vignette
+          if (uFilm > 0.5) {
+            float lum = dot(rgb, vec3(0.299, 0.587, 0.114));
+            vec3 tint = mix(vec3(0.92, 0.98, 1.06), vec3(1.06, 1.01, 0.93), smoothstep(0.2, 0.8, lum));
+            rgb = clamp(rgb * tint, 0.0, 1.0);
+            rgb = mix(rgb, rgb * rgb * (3.0 - 2.0 * rgb), 0.28);
+            float grain = (hash21(vUv * 420.0 + fract(uTime * 17.0)) - 0.5) * 0.035;
+            rgb = clamp(rgb + grain, 0.0, 1.0);
+          }
+
+          float vigStrength = uFilm > 0.5 ? 0.44 : 0.22;
+          float vig = 1.0 - smoothstep(0.48, 1.15, length(vUv - 0.5) * 1.45) * vigStrength;
+          gl_FragColor = vec4(clamp(rgb * vig, 0.0, 1.0), 1.0);
         }
       `,
     });
@@ -532,6 +740,7 @@
         aiDepth: "AI 정밀 깊이맵 (Depth Anything V2)", exportVideo: "3D 입체 영상 저장 ↓",
         motionLbl: "카메라 무빙 프리셋",
         motions: { orbit: "오르빗 회전", dolly: "돌리 줌인", pan: "수평 패럴랙스", tilt: "수직 틸트", fig8: "피겨8 부유", mouse: "마우스 인터랙티브" },
+        fxLbl: "시네마틱 대기 효과 (중복 선택)", fx: { godRays: "☀ 빛줄기", dust: "✦ 부유 입자", filmGrade: "🎬 필름 톤", rain: "🌧 빗줄기", snow: "❄ 눈발", embers: "🔥 불티", fog: "🌫 깊이 안개", flare: "✨ 아나모픽", dof: "📷 심도 블러" },
         aspectLbl: "출력 비율", a169: "16:9 가로", a916: "9:16 쇼츠·릴스",
         strengthLbl: "입체 깊이 강도", speedLbl: "카메라 속도", focusLbl: "초점면 (Focus Plane)", durLbl: "영상 길이", secUnit: "초",
         hint: "• 기본 <strong>즉시 깊이맵</strong>은 0초 만에 동작하며, 인물·복잡한 배경은 <strong>AI 정밀 깊이맵</strong> 버튼으로 브라우저 내 ONNX Depth Anything V2를 1회 캐시해 정밀도를 높일 수 있습니다.<br>• 모든 연산은 내 기기 브라우저에서만 처리되며 서버로 사진이 전송되지 않습니다.",
@@ -546,6 +755,7 @@
         aiDepth: "AI Neural Depth (Depth Anything V2)", exportVideo: "Export 3D Video ↓",
         motionLbl: "Camera Motion Presets",
         motions: { orbit: "Orbit", dolly: "Dolly Zoom", pan: "Horizontal Pan", tilt: "Vertical Tilt", fig8: "Figure-8 Float", mouse: "Mouse Interactive" },
+        fxLbl: "Cinematic Atmosphere FX", fx: { godRays: "☀ God Rays", dust: "✦ Dust Motes", filmGrade: "🎬 Film Tone", rain: "🌧 Rain", snow: "❄ Snow", embers: "🔥 Embers", fog: "🌫 Depth Fog", flare: "✨ Anamorphic", dof: "📷 Bokeh DOF" },
         aspectLbl: "Output Aspect", a169: "16:9 Landscape", a916: "9:16 Shorts/Reels",
         strengthLbl: "Depth Strength", speedLbl: "Camera Speed", focusLbl: "Focus Plane", durLbl: "Duration", secUnit: "s",
         hint: "• <strong>Instant Depth</strong> runs in 0ms; click <strong>AI Neural Depth</strong> to cache ONNX Depth Anything V2 in your browser for portraits and complex scenes.<br>• 100% local in-browser WebGL processing — your photos never leave your device.",
@@ -560,6 +770,7 @@
         aiDepth: "AI高精度深度マップ (Depth Anything V2)", exportVideo: "3D立体動画を保存 ↓",
         motionLbl: "カメラムーブプリセット",
         motions: { orbit: "オービット回転", dolly: "ドリーズーム", pan: "水平パララックス", tilt: "垂直チルト", fig8: "8の字フロート", mouse: "マウス操作" },
+        fxLbl: "シネマティック大気エフェクト", fx: { godRays: "☀ 光線", dust: "✦ 浮遊粒子", filmGrade: "🎬 フィルム調", rain: "🌧 雨", snow: "❄ 雪", embers: "🔥 火の粉", fog: "🌫 深度霧", flare: "✨ フレア", dof: "📷 ボケ深度" },
         aspectLbl: "出力比率", a169: "16:9 横向き", a916: "9:16 ショート・リール",
         strengthLbl: "立体の深さ", speedLbl: "カメラ速度", focusLbl: "フォーカス面", durLbl: "動画の長さ", secUnit: "秒",
         hint: "• <strong>即時深度マップ</strong>は待ち時間0秒で動作し、人物や複雑な背景は<strong>AI高精度深度マップ</strong>でブラウザ内ONNX推論に切り替えられます。<br>• すべてブラウザ内で完結し、写真は外部サーバーに送信されません。",
@@ -574,6 +785,7 @@
         aiDepth: "AI 精细深度图 (Depth Anything V2)", exportVideo: "保存 3D 立体视频 ↓",
         motionLbl: "相机运镜预设",
         motions: { orbit: "环绕旋转", dolly: "推拉变焦", pan: "水平视差", tilt: "垂直俯仰", fig8: "8字悬浮", mouse: "鼠标交互" },
+        fxLbl: "电影级大气特效", fx: { godRays: "☀ 丁达尔光", dust: "✦ 漂浮光尘", filmGrade: "🎬 胶片色调", rain: "🌧 雨丝", snow: "❄ 飘雪", embers: "🔥 火星", fog: "🌫 深度雾", flare: "✨ 变形眩光", dof: "📷 景深虚化" },
         aspectLbl: "输出比例", a169: "16:9 横屏", a916: "9:16 竖屏短视频",
         strengthLbl: "立体深度强度", speedLbl: "运镜速度", focusLbl: "焦点平面", durLbl: "视频时长", secUnit: "秒",
         hint: "• 默认<strong>即时深度图</strong>零等待运行；人像或复杂场景可点击 <strong>AI 精细深度图</strong>在浏览器本地运行 ONNX Depth Anything V2。<br>• 全程在本地浏览器 WebGL 计算，照片不会上传到服务器。",
@@ -604,6 +816,10 @@
       $("t-motion-lbl").textContent = T.motionLbl;
       $("motion-grid").querySelectorAll("[data-motion]").forEach((b) => {
         if (T.motions[b.dataset.motion]) b.textContent = T.motions[b.dataset.motion];
+      });
+      $("t-fx-lbl").textContent = T.fxLbl;
+      $("fx-grid").querySelectorAll("[data-fx]").forEach((b) => {
+        if (T.fx[b.dataset.fx]) b.textContent = T.fx[b.dataset.fx];
       });
       $("t-aspect-lbl").textContent = T.aspectLbl;
       $("aspect-grid").querySelector('[data-aspect="16:9"]').textContent = T.a169;
@@ -697,6 +913,28 @@
       btn.addEventListener("click", () => {
         state.motion = btn.dataset.motion;
         $("motion-grid").querySelectorAll("[data-motion]").forEach((b) => b.classList.toggle("is-active", b === btn));
+      });
+    });
+
+    const FX_BINDINGS = {
+      godRays: ["fxGodRays", "uGodRays"],
+      dust: ["fxDust", "uDust"],
+      filmGrade: ["fxFilm", "uFilm"],
+      rain: ["fxRain", "uRain"],
+      snow: ["fxSnow", "uSnow"],
+      embers: ["fxEmbers", "uEmbers"],
+      fog: ["fxFog", "uFog"],
+      flare: ["fxFlare", "uFlare"],
+      dof: ["fxDof", "uDof"],
+    };
+    $("fx-grid").querySelectorAll("[data-fx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pair = FX_BINDINGS[btn.dataset.fx];
+        if (!pair) return;
+        const [stKey, uniKey] = pair;
+        state[stKey] = !state[stKey];
+        uniforms[uniKey].value = state[stKey] ? 1.0 : 0.0;
+        btn.classList.toggle("is-active", state[stKey]);
       });
     });
 
@@ -810,6 +1048,7 @@
           const { ox, oy, zoom } = computePose(phaseSec);
           uniforms.uOffset.value.set(ox, oy);
           uniforms.uZoom.value = zoom;
+          uniforms.uTime.value = tNorm * state.durationSec;
           renderer.render(scene, camera);
 
           if (i % 6 === 0 || i === totalFrames - 1) {
@@ -864,6 +1103,7 @@
       const { ox, oy, zoom } = computePose(tSec);
       uniforms.uOffset.value.set(ox, oy);
       uniforms.uZoom.value = zoom;
+      uniforms.uTime.value = tSec;
       renderer.render(scene, camera);
     }
     requestAnimationFrame(animate);
