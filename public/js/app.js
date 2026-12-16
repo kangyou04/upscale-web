@@ -852,11 +852,14 @@ const studio3dView = document.getElementById("studio3d-view");
 const studio3dFrame = document.getElementById("studio3d-frame");
 const cameraView = document.getElementById("camera-view");
 const cameraFrame = document.getElementById("camera-frame");
+const ideogramView = document.getElementById("ideogram-view");
+const ideogramFrame = document.getElementById("ideogram-frame");
 let activeAppTab = "upscale";
 let lyricLoaded = false;
 let voiceLoaded = false;
 let studio3dLoaded = false;
 let cameraLoaded = false;
+let ideogramLoaded = false;
 let pendingLyricPayload = null;
 
 function setActiveAppTab(tab, updateHistory = true) {
@@ -864,7 +867,8 @@ function setActiveAppTab(tab, updateHistory = true) {
   const isVoice = tab === "voice";
   const is3d = tab === "3d";
   const isCamera = tab === "camera";
-  activeAppTab = isLyric ? "lyric" : isVoice ? "voice" : is3d ? "3d" : isCamera ? "camera" : "upscale";
+  const isIdeogram = tab === "ideogram";
+  activeAppTab = isLyric ? "lyric" : isVoice ? "voice" : is3d ? "3d" : isCamera ? "camera" : isIdeogram ? "ideogram" : "upscale";
   const isUpscale = activeAppTab === "upscale";
   if (updateHistory) {
     trackEvent("tab_switch", { tab: activeAppTab });
@@ -883,6 +887,7 @@ function setActiveAppTab(tab, updateHistory = true) {
   if (voiceView) voiceView.hidden = !isVoice;
   if (studio3dView) studio3dView.hidden = !is3d;
   if (cameraView) cameraView.hidden = !isCamera;
+  if (ideogramView) ideogramView.hidden = !isIdeogram;
 
   if (isLyric && lyricFrame && !lyricLoaded) {
     lyricFrame.src = `/lyric-music/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
@@ -899,6 +904,10 @@ function setActiveAppTab(tab, updateHistory = true) {
   if (isCamera && cameraFrame && !cameraLoaded) {
     cameraFrame.src = `/camera-studio/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
     cameraLoaded = true;
+  }
+  if (isIdeogram && ideogramFrame && !ideogramLoaded) {
+    ideogramFrame.src = `/ideogram-studio/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
+    ideogramLoaded = true;
   }
 
   const lyricTitleMap = {
@@ -925,6 +934,12 @@ function setActiveAppTab(tab, updateHistory = true) {
     ja: "3Dカメラプロンプト | Zero Work Studio",
     zh: "3D 相机运镜提示词 | Zero Work Studio",
   };
+  const ideogramTitleMap = {
+    ko: "Ideogram 4.6 Local Studio | Zero Work Studio",
+    en: "Ideogram 4.6 Local Studio | Zero Work Studio",
+    ja: "Ideogram 4.6 Local Studio | Zero Work Studio",
+    zh: "Ideogram 4.6 Local Studio | Zero Work Studio",
+  };
   document.title = isLyric
     ? lyricTitleMap[CONFIG.lang] || lyricTitleMap.en
     : isVoice
@@ -933,7 +948,9 @@ function setActiveAppTab(tab, updateHistory = true) {
         ? studio3dTitleMap[CONFIG.lang] || studio3dTitleMap.en
         : isCamera
           ? cameraTitleMap[CONFIG.lang] || cameraTitleMap.en
-          : T.pageTitle;
+          : isIdeogram
+            ? ideogramTitleMap[CONFIG.lang] || ideogramTitleMap.en
+            : T.pageTitle;
 
   if (updateHistory) {
     const url = new URL(window.location.href);
@@ -941,6 +958,7 @@ function setActiveAppTab(tab, updateHistory = true) {
     else if (isVoice) url.searchParams.set("app", "voice");
     else if (is3d) url.searchParams.set("app", "3d");
     else if (isCamera) url.searchParams.set("app", "camera");
+    else if (isIdeogram) url.searchParams.set("app", "ideogram");
     else url.searchParams.delete("app");
     history.replaceState(null, "", url.pathname + url.search);
   }
@@ -1033,7 +1051,7 @@ window.addEventListener("message", (event) => {
 
 const initialAppParam = new URLSearchParams(window.location.search).get("app");
 initAnalytics(CONFIG.analytics);
-if (initialAppParam === "lyric" || initialAppParam === "voice" || initialAppParam === "3d" || initialAppParam === "camera") {
+if (initialAppParam === "lyric" || initialAppParam === "voice" || initialAppParam === "3d" || initialAppParam === "camera" || initialAppParam === "ideogram") {
   setActiveAppTab(initialAppParam, false);
 }
 
@@ -1306,7 +1324,7 @@ el.langMenu?.querySelectorAll("[data-lang]").forEach((item) => {
     } catch {
       // Ignore.
     }
-    if (activeAppTab === "lyric" || activeAppTab === "voice") {
+    if (activeAppTab && activeAppTab !== "upscale") {
       event.preventDefault();
       window.location.href = `${item.getAttribute("href")}?app=${activeAppTab}`;
     }
