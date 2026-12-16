@@ -470,8 +470,8 @@ ${head}
                 <button type="button" class="tool-btn" id="send-to-camera-btn" disabled title="${lang === "ko" ? "결과 이미지를 3D 카메라 스튜디오 레퍼런스로 바로 적용" : "Send result to 3D Camera Studio"}">
                   <span>${lang === "ko" ? "3D 카메라" : "3D Camera"}</span>
                 </button>
-                <a class="tool-btn" href="/depth-3d/" title="${lang === "ko" ? "사진 1장을 Three.js 3D 입체 패럴랙스 영상으로 변환" : "Turn 1 photo into a 3D depth parallax video"}">
-                  <span>${lang === "ko" ? "3D 입체 영상" : "3D Depth Video"}</span>
+                <a class="tool-btn" id="send-to-depth3d-btn" href="/depth-3d/?lang=${lang}" title="${lang === "ko" ? "사진 1장을 Three.js 3D 입체 패럴랙스 영상으로 변환" : "Turn 1 photo into a 3D depth parallax video"}">
+                  <span>${lang === "ko" ? "3D 입체 영상" : lang === "ja" ? "3D立体動画" : lang === "zh" ? "3D 立体视频" : "3D Depth Video"}</span>
                 </a>
                 <button type="button" class="tool-btn" id="clear-btn" disabled>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

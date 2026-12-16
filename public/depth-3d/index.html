@@ -5,6 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>3D 입체 사진 · 패럴랙스 영상 메이커 | Zero Work Studio</title>
   <meta name="description" content="사진 1장을 브라우저 Three.js 깊이 셰이더로 입체 3D 패럴랙스 영상(MP4/WebM)으로 무료 변환하세요">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Zero Work Studio">
+  <meta property="og:title" content="3D 입체 사진 · 패럴랙스 영상 메이커 | Zero Work Studio">
+  <meta property="og:description" content="사진 1장을 브라우저 Three.js 깊이 셰이더로 입체 3D 패럴랙스 영상(MP4/WebM)으로 무료 변환하세요">
+  <meta property="og:url" content="https://upscale-8yz.pages.dev/depth-3d/">
+  <meta property="og:image" content="https://upscale-8yz.pages.dev/assets/og-depth3d.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="3D 입체 사진 · 패럴랙스 영상 메이커 | Zero Work Studio">
+  <meta name="twitter:description" content="사진 1장을 브라우저 Three.js 깊이 셰이더로 입체 3D 패럴랙스 영상(MP4/WebM)으로 무료 변환하세요">
+  <meta name="twitter:image" content="https://upscale-8yz.pages.dev/assets/og-depth3d.jpg">
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <style>
     :root {
@@ -193,6 +205,28 @@
       line-height: 1.55;
       margin: 0;
     }
+    .lang-bar {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .lang-btn.is-active {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
   </style>
 </head>
 <body>
@@ -200,12 +234,18 @@
     <div class="head">
       <div>
         <span class="badge">Three.js WebGL · 2.5D Depth Parallax</span>
-        <h1>3D 입체 사진 · 패럴랙스 영상 메이커</h1>
-        <p>사진 1장으로 깊이 맵을 추출해 카메라가 입체 공간을 도는 시네마틱 3D 숏폼 영상(MP4/WebM)을 무료 생성합니다.</p>
+        <h1 id="t-title">3D 입체 사진 · 패럴랙스 영상 메이커</h1>
+        <p id="t-desc">사진 1장으로 깊이 맵을 추출해 카메라가 입체 공간을 도는 시네마틱 3D 숏폼 영상(MP4/WebM)을 무료 생성합니다.</p>
       </div>
-      <div class="row" style="flex:0 0 auto;">
-        <a class="btn" href="/" target="_top">← 메인 스튜디오</a>
-        <label class="btn btn-primary" for="photo-input">사진 올리기</label>
+      <div class="row" style="flex:0 0 auto;align-items:center;">
+        <div class="lang-bar" id="lang-bar" role="group" aria-label="Language">
+          <button type="button" class="lang-btn is-active" data-lang="ko">한</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="ja">日</button>
+          <button type="button" class="lang-btn" data-lang="zh">中</button>
+        </div>
+        <a class="btn" id="t-back" href="/" target="_top">← 메인 스튜디오</a>
+        <label class="btn btn-primary" id="t-upload" for="photo-input">사진 올리기</label>
         <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
       </div>
     </div>
@@ -229,7 +269,7 @@
 
       <aside class="panel">
         <div>
-          <div class="sec-label">카메라 무빙 프리셋</div>
+          <div class="sec-label" id="t-motion-lbl">카메라 무빙 프리셋</div>
           <div class="pill-grid" id="motion-grid">
             <button type="button" class="pill is-active" data-motion="orbit">오르빗 회전</button>
             <button type="button" class="pill" data-motion="dolly">돌리 줌인</button>
@@ -241,7 +281,7 @@
         </div>
 
         <div>
-          <div class="sec-label">출력 비율</div>
+          <div class="sec-label" id="t-aspect-lbl">출력 비율</div>
           <div class="pill-grid" id="aspect-grid">
             <button type="button" class="pill is-active" data-aspect="16:9">16:9 가로</button>
             <button type="button" class="pill" data-aspect="9:16">9:16 쇼츠·릴스</button>
@@ -249,26 +289,26 @@
         </div>
 
         <div>
-          <div class="sec-label"><span>입체 깊이 강도</span><span class="val" id="val-strength">0.032</span></div>
+          <div class="sec-label"><span id="t-strength-lbl">입체 깊이 강도</span><span class="val" id="val-strength">0.032</span></div>
           <input id="sl-strength" type="range" min="0.008" max="0.065" step="0.002" value="0.032">
         </div>
 
         <div>
-          <div class="sec-label"><span>카메라 속도</span><span class="val" id="val-speed">1.0×</span></div>
+          <div class="sec-label"><span id="t-speed-lbl">카메라 속도</span><span class="val" id="val-speed">1.0×</span></div>
           <input id="sl-speed" type="range" min="0.3" max="2.4" step="0.1" value="1.0">
         </div>
 
         <div>
-          <div class="sec-label"><span>초점면 (Focus Plane)</span><span class="val" id="val-focus">0.50</span></div>
+          <div class="sec-label"><span id="t-focus-lbl">초점면 (Focus Plane)</span><span class="val" id="val-focus">0.50</span></div>
           <input id="sl-focus" type="range" min="0.15" max="0.85" step="0.05" value="0.50">
         </div>
 
         <div>
-          <div class="sec-label"><span>영상 길이</span><span class="val" id="val-dur">5초</span></div>
+          <div class="sec-label"><span id="t-dur-lbl">영상 길이</span><span class="val" id="val-dur">5초</span></div>
           <input id="sl-dur" type="range" min="3" max="10" step="1" value="5">
         </div>
 
-        <p class="hint">
+        <p class="hint" id="t-hint">
           • 기본 <strong>즉시 깊이맵</strong>은 0초 만에 동작하며, 인물·복잡한 배경은 <strong>AI 정밀 깊이맵</strong> 버튼으로 브라우저 내 ONNX Depth Anything V2를 1회 캐시해 정밀도를 높일 수 있습니다.<br>
           • 모든 연산은 내 기기 브라우저에서만 처리되며 서버로 사진이 전송되지 않습니다.
         </p>
@@ -483,8 +523,125 @@
       img.src = url;
     }
 
-    // Load dramatic rooftop demo immediately
-    loadImageUrl("/ideogram-studio/assets/showcase-rooftop.jpg", "데모 로드 완료 · 사진을 올리면 즉시 3D 입체 변환");
+    const I18N = {
+      ko: {
+        title: "3D 입체 사진 · 패럴랙스 영상 메이커",
+        desc: "사진 1장으로 깊이 맵을 추출해 카메라가 입체 공간을 도는 시네마틱 3D 숏폼 영상(MP4/WebM)을 무료 생성합니다.",
+        back: "← 메인 스튜디오", upload: "사진 올리기",
+        toggleDepth: "깊이 맵 보기", toggle3d: "원본 3D 보기",
+        aiDepth: "AI 정밀 깊이맵 (Depth Anything V2)", exportVideo: "3D 입체 영상 저장 ↓",
+        motionLbl: "카메라 무빙 프리셋",
+        motions: { orbit: "오르빗 회전", dolly: "돌리 줌인", pan: "수평 패럴랙스", tilt: "수직 틸트", fig8: "피겨8 부유", mouse: "마우스 인터랙티브" },
+        aspectLbl: "출력 비율", a169: "16:9 가로", a916: "9:16 쇼츠·릴스",
+        strengthLbl: "입체 깊이 강도", speedLbl: "카메라 속도", focusLbl: "초점면 (Focus Plane)", durLbl: "영상 길이", secUnit: "초",
+        hint: "• 기본 <strong>즉시 깊이맵</strong>은 0초 만에 동작하며, 인물·복잡한 배경은 <strong>AI 정밀 깊이맵</strong> 버튼으로 브라우저 내 ONNX Depth Anything V2를 1회 캐시해 정밀도를 높일 수 있습니다.<br>• 모든 연산은 내 기기 브라우저에서만 처리되며 서버로 사진이 전송되지 않습니다.",
+        demoReady: "데모 로드 완료 · 사진을 올리면 즉시 3D 입체 변환",
+        handoffReady: "업스케일 결과물 자동 로드 완료 · 3D 입체 패럴랙스 적용"
+      },
+      en: {
+        title: "3D Depth Photo & Parallax Video Maker",
+        desc: "Turn any single photo into a cinematic 3D parallax short-form video (MP4/WebM) right in your browser with Three.js.",
+        back: "← Main Studio", upload: "Upload Photo",
+        toggleDepth: "View Depth Map", toggle3d: "View 3D Photo",
+        aiDepth: "AI Neural Depth (Depth Anything V2)", exportVideo: "Export 3D Video ↓",
+        motionLbl: "Camera Motion Presets",
+        motions: { orbit: "Orbit", dolly: "Dolly Zoom", pan: "Horizontal Pan", tilt: "Vertical Tilt", fig8: "Figure-8 Float", mouse: "Mouse Interactive" },
+        aspectLbl: "Output Aspect", a169: "16:9 Landscape", a916: "9:16 Shorts/Reels",
+        strengthLbl: "Depth Strength", speedLbl: "Camera Speed", focusLbl: "Focus Plane", durLbl: "Duration", secUnit: "s",
+        hint: "• <strong>Instant Depth</strong> runs in 0ms; click <strong>AI Neural Depth</strong> to cache ONNX Depth Anything V2 in your browser for portraits and complex scenes.<br>• 100% local in-browser WebGL processing — your photos never leave your device.",
+        demoReady: "Demo loaded · Upload any photo for instant 3D parallax",
+        handoffReady: "Upscaled photo loaded · 3D depth parallax active"
+      },
+      ja: {
+        title: "3D立体写真・パララックス動画メーカー",
+        desc: "1枚の写真から深度マップを生成し、カメラが立体空間を動くシネマティック3Dショート動画（MP4/WebM）を無料作成します。",
+        back: "← メインスタジオ", upload: "写真を選択",
+        toggleDepth: "深度マップを見る", toggle3d: "3D表示に戻す",
+        aiDepth: "AI高精度深度マップ (Depth Anything V2)", exportVideo: "3D立体動画を保存 ↓",
+        motionLbl: "カメラムーブプリセット",
+        motions: { orbit: "オービット回転", dolly: "ドリーズーム", pan: "水平パララックス", tilt: "垂直チルト", fig8: "8の字フロート", mouse: "マウス操作" },
+        aspectLbl: "出力比率", a169: "16:9 横向き", a916: "9:16 ショート・リール",
+        strengthLbl: "立体の深さ", speedLbl: "カメラ速度", focusLbl: "フォーカス面", durLbl: "動画の長さ", secUnit: "秒",
+        hint: "• <strong>即時深度マップ</strong>は待ち時間0秒で動作し、人物や複雑な背景は<strong>AI高精度深度マップ</strong>でブラウザ内ONNX推論に切り替えられます。<br>• すべてブラウザ内で完結し、写真は外部サーバーに送信されません。",
+        demoReady: "デモ読込完了 · 写真をアップすると即座に3D立体変換",
+        handoffReady: "高画質化画像を自動読込 · 3Dパララックス適用済み"
+      },
+      zh: {
+        title: "3D 立体照片 · 视差视频制作器",
+        desc: "仅需 1 张照片即可在浏览器中通过 Three.js 深度着色器免费生成电影级 3D 立体视差短视频（MP4/WebM）。",
+        back: "← 返回主工作室", upload: "上传照片",
+        toggleDepth: "查看深度图", toggle3d: "返回 3D 视图",
+        aiDepth: "AI 精细深度图 (Depth Anything V2)", exportVideo: "保存 3D 立体视频 ↓",
+        motionLbl: "相机运镜预设",
+        motions: { orbit: "环绕旋转", dolly: "推拉变焦", pan: "水平视差", tilt: "垂直俯仰", fig8: "8字悬浮", mouse: "鼠标交互" },
+        aspectLbl: "输出比例", a169: "16:9 横屏", a916: "9:16 竖屏短视频",
+        strengthLbl: "立体深度强度", speedLbl: "运镜速度", focusLbl: "焦点平面", durLbl: "视频时长", secUnit: "秒",
+        hint: "• 默认<strong>即时深度图</strong>零等待运行；人像或复杂场景可点击 <strong>AI 精细深度图</strong>在浏览器本地运行 ONNX Depth Anything V2。<br>• 全程在本地浏览器 WebGL 计算，照片不会上传到服务器。",
+        demoReady: "演示已就绪 · 上传任意照片立即转为 3D 立体效果",
+        handoffReady: "已自动加载高清处理结果 · 3D 视差已启用"
+      }
+    };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let currentLang = urlParams.get("lang") || (() => {
+      try { return localStorage.getItem("ai-photo-upscale.lang") || "ko"; } catch { return "ko"; }
+    })();
+    if (!I18N[currentLang]) currentLang = "ko";
+
+    function applyLang(code) {
+      currentLang = I18N[code] ? code : "ko";
+      const T = I18N[currentLang];
+      document.documentElement.lang = currentLang === "zh" ? "zh-CN" : currentLang;
+      document.title = `${T.title} | Zero Work Studio`;
+      $("t-title").textContent = T.title;
+      $("t-desc").textContent = T.desc;
+      $("t-back").textContent = T.back;
+      $("t-back").href = currentLang === "ko" ? "/" : `/${currentLang}`;
+      $("t-upload").textContent = T.upload;
+      $("btn-toggle-depth").textContent = state.showDepth ? T.toggle3d : T.toggleDepth;
+      $("btn-ai-depth").textContent = T.aiDepth;
+      $("btn-export-video").textContent = T.exportVideo;
+      $("t-motion-lbl").textContent = T.motionLbl;
+      $("motion-grid").querySelectorAll("[data-motion]").forEach((b) => {
+        if (T.motions[b.dataset.motion]) b.textContent = T.motions[b.dataset.motion];
+      });
+      $("t-aspect-lbl").textContent = T.aspectLbl;
+      $("aspect-grid").querySelector('[data-aspect="16:9"]').textContent = T.a169;
+      $("aspect-grid").querySelector('[data-aspect="9:16"]').textContent = T.a916;
+      $("t-strength-lbl").textContent = T.strengthLbl;
+      $("t-speed-lbl").textContent = T.speedLbl;
+      $("t-focus-lbl").textContent = T.focusLbl;
+      $("t-dur-lbl").textContent = T.durLbl;
+      $("val-dur").textContent = `${state.durationSec}${T.secUnit}`;
+      $("t-hint").innerHTML = T.hint;
+      $("lang-bar").querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("is-active", b.dataset.lang === currentLang));
+    }
+
+    $("lang-bar").querySelectorAll("[data-lang]").forEach((b) => {
+      b.addEventListener("click", () => {
+        applyLang(b.dataset.lang);
+        try { localStorage.setItem("ai-photo-upscale.lang", currentLang); } catch {}
+      });
+    });
+
+    applyLang(currentLang);
+
+    // Check one-click handoff from AI Photo Upscaler (sessionStorage) or load dramatic rooftop demo
+    let loadedFromHandoff = false;
+    try {
+      const raw = sessionStorage.getItem("zws.depth3dHandoff");
+      if (raw) {
+        sessionStorage.removeItem("zws.depth3dHandoff");
+        const parsed = JSON.parse(raw);
+        if (parsed?.dataUrl) {
+          loadedFromHandoff = true;
+          loadImageUrl(parsed.dataUrl, I18N[currentLang].handoffReady);
+        }
+      }
+    } catch {}
+    if (!loadedFromHandoff) {
+      loadImageUrl("/ideogram-studio/assets/showcase-rooftop.jpg", I18N[currentLang].demoReady);
+    }
 
     // Upload handler
     $("photo-input").addEventListener("change", (ev) => {
@@ -555,7 +712,8 @@
     $("btn-toggle-depth").addEventListener("click", () => {
       state.showDepth = !state.showDepth;
       uniforms.uShowDepth.value = state.showDepth ? 1.0 : 0.0;
-      $("btn-toggle-depth").textContent = state.showDepth ? "원본 3D 보기" : "깊이 맵 보기";
+      const T = I18N[currentLang] || I18N.ko;
+      $("btn-toggle-depth").textContent = state.showDepth ? T.toggle3d : T.toggleDepth;
     });
 
     $("sl-strength").addEventListener("input", (e) => {
@@ -574,7 +732,7 @@
     });
     $("sl-dur").addEventListener("input", (e) => {
       state.durationSec = Number(e.target.value);
-      $("val-dur").textContent = `${state.durationSec}초`;
+      $("val-dur").textContent = `${state.durationSec}${(I18N[currentLang] || I18N.ko).secUnit}`;
     });
 
     canvas.addEventListener("pointermove", (e) => {
