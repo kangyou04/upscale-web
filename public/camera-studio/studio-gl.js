@@ -516,6 +516,23 @@ function createRiggedMannequin(onReady, opts = {}) {
     const hips = getBone("Hips");
     if (hips) baseHipsY = hips.position.y;
 
+    // Subtle front-face visor & nose ridge on Head bone so front vs back-of-head is unambiguous
+    const headBone = getBone("Head");
+    if (headBone) {
+      const faceMat = new THREE.MeshStandardMaterial({
+        color: 0x2b313d,
+        roughness: 0.45,
+        metalness: 0.12
+      });
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(11.5, 2.8, 3.4), faceMat);
+      visor.position.set(0, 10.8, 10.6);
+      headBone.add(visor);
+
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.8, 2.8), clayJointMat);
+      nose.position.set(0, 7.2, 11.4);
+      headBone.add(nose);
+    }
+
     root.add(modelRoot);
     const savedPose = currentPose;
     applyPose("neutral");
@@ -558,13 +575,65 @@ function createRiggedMannequin(onReady, opts = {}) {
     })
     .catch(() => {});
 
+  function getOpenPose2D(cam, width, height) {
+    if (!modelRoot || !root.visible) return null;
+    root.updateMatrixWorld(true);
+    const projectWorld = (wp) => {
+      const p = wp.clone().project(cam);
+      if (!isFinite(p.x) || !isFinite(p.y) || p.z < -1 || p.z > 1) return null;
+      return { x: (p.x * 0.5 + 0.5) * width, y: (-p.y * 0.5 + 0.5) * height };
+    };
+    const bonePos = (name) => {
+      const b = getBone(name);
+      if (!b) return null;
+      const wp = new THREE.Vector3();
+      b.getWorldPosition(wp);
+      return wp;
+    };
+    const headBone = getBone("Head");
+    const headLocal = (lx, ly, lz) => {
+      if (!headBone) return null;
+      const v = new THREE.Vector3(lx, ly, lz);
+      headBone.localToWorld(v);
+      return v;
+    };
+
+    // COCO-18 OpenPose order:
+    // 0:Nose, 1:Neck, 2:RShoulder, 3:RElbow, 4:RWrist,
+    // 5:LShoulder, 6:LElbow, 7:LWrist, 8:RHip, 9:RKnee,
+    // 10:RAnkle, 11:LHip, 12:LKnee, 13:LAnkle,
+    // 14:REye, 15:LEye, 16:REar, 17:LEar
+    const raw = [
+      headLocal(0, 7.5, 11.5) || bonePos("Head"),
+      bonePos("Neck"),
+      bonePos("RightArm"),
+      bonePos("RightForeArm"),
+      bonePos("RightHand"),
+      bonePos("LeftArm"),
+      bonePos("LeftForeArm"),
+      bonePos("LeftHand"),
+      bonePos("RightUpLeg"),
+      bonePos("RightLeg"),
+      bonePos("RightFoot"),
+      bonePos("LeftUpLeg"),
+      bonePos("LeftLeg"),
+      bonePos("LeftFoot"),
+      headLocal(-3.6, 10.8, 10.0),
+      headLocal(3.6, 10.8, 10.0),
+      headLocal(-7.8, 9.6, 1.8),
+      headLocal(7.8, 9.6, 1.8),
+    ];
+    return raw.map((wp) => (wp ? projectWorld(wp) : null));
+  }
+
   return {
     group: root,
     applyPose,
     getPose: () => currentPose,
     setMotion,
     getMotion: () => activeMotionId,
-    updateMotion
+    updateMotion,
+    getOpenPose2D
   };
 }
 
@@ -1451,6 +1520,144 @@ function createStudioGL(glCanvas) {
     camera.updateProjectionMatrix();
   }
 
+  function renderDepthMap(pose, outW = 1280, outH = 720) {
+    const prevOverride = scene.overrideMaterial;
+    const prevBg = scene.background;
+    const prevFog = scene.fog;
+    const prevGridVis = grid.visible;
+    const prevOrbitVis = orbitRing.visible;
+    const prevSelVis = selectionGroup.visible;
+    const prevNear = camera.near;
+    const prevFar = camera.far;
+    const prevAspect = camera.aspect;
+    const prevPr = renderer.getPixelRatio();
+    renderer.getSize(tmpSize);
+    const prevW = Math.max(1, tmpSize.x);
+    const prevH = Math.max(1, tmpSize.y);
+
+    const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking });
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = outW;
+    outCanvas.height = outH;
+    const outCtx = outCanvas.getContext("2d");
+
+    try {
+      renderer.setPixelRatio(1);
+      renderer.setSize(outW, outH, false);
+      camera.aspect = outW / Math.max(1, outH);
+      applyCameraPose(pose);
+      const camDist = camera.position.distanceTo(lookTarget);
+      camera.near = Math.max(0.25, camDist * 0.25);
+      camera.far = Math.max(6.5, camDist * 2.4);
+      camera.updateProjectionMatrix();
+
+      grid.visible = false;
+      orbitRing.visible = false;
+      selectionGroup.visible = false;
+      scene.fog = null;
+      scene.background = new THREE.Color(0x000000);
+      scene.overrideMaterial = depthMat;
+
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, outW, outH);
+      renderer.render(scene, camera);
+
+      outCtx.fillStyle = "#000000";
+      outCtx.fillRect(0, 0, outW, outH);
+      outCtx.drawImage(glCanvas, 0, 0, outW, outH);
+      return outCanvas;
+    } finally {
+      scene.overrideMaterial = prevOverride;
+      scene.background = prevBg;
+      scene.fog = prevFog;
+      grid.visible = prevGridVis;
+      orbitRing.visible = prevOrbitVis;
+      selectionGroup.visible = prevSelVis;
+      camera.near = prevNear;
+      camera.far = prevFar;
+      camera.aspect = prevAspect;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(prevPr);
+      renderer.setSize(prevW, prevH, false);
+      depthMat.dispose();
+    }
+  }
+
+  function renderOpenPoseMap(pose, outW = 1280, outH = 720) {
+    const prevAspect = camera.aspect;
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = outW;
+    outCanvas.height = outH;
+    const ctx = outCanvas.getContext("2d");
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, outW, outH);
+
+    // Official OpenPose BODY_18 limb pairs & RGB palette
+    const LIMBS = [
+      [1, 2, "#ff0000"], [1, 5, "#ff5500"], [2, 3, "#ffaa00"], [3, 4, "#ffff00"],
+      [5, 6, "#aaff00"], [6, 7, "#55ff00"], [1, 8, "#00ff00"], [8, 9, "#00ff55"],
+      [9, 10, "#00ffaa"], [1, 11, "#00ffff"], [11, 12, "#00aaff"], [12, 13, "#0055ff"],
+      [1, 0, "#0000ff"], [0, 14, "#5500ff"], [14, 16, "#aa00ff"], [0, 15, "#ff00ff"],
+      [15, 17, "#ff00aa"]
+    ];
+    const KP_COLORS = [
+      "#ff0000", "#ff5500", "#ffaa00", "#ffff00", "#aaff00", "#55ff00",
+      "#00ff00", "#00ff55", "#00ffaa", "#00ffff", "#00aaff", "#0055ff",
+      "#0000ff", "#5500ff", "#aa00ff", "#ff00ff", "#ff00aa", "#ff0055"
+    ];
+
+    try {
+      camera.aspect = outW / Math.max(1, outH);
+      camera.updateProjectionMatrix();
+      applyCameraPose(pose);
+      camera.updateMatrixWorld(true);
+
+      const skeletons = [];
+      if (mannequin.group.visible && typeof mannequin.getOpenPose2D === "function") {
+        const kps = mannequin.getOpenPose2D(camera, outW, outH);
+        if (kps) skeletons.push(kps);
+      }
+      propMap.forEach((entry) => {
+        if (entry?.type === "mannequin" && typeof entry.instance?.getOpenPose2D === "function") {
+          const kps = entry.instance.getOpenPose2D(camera, outW, outH);
+          if (kps) skeletons.push(kps);
+        }
+      });
+
+      const limbW = Math.max(5, Math.round(outH * 0.011));
+      const dotR = Math.max(4, Math.round(outH * 0.008));
+
+      for (const kps of skeletons) {
+        ctx.lineCap = "round";
+        ctx.lineWidth = limbW;
+        for (const [iA, iB, color] of LIMBS) {
+          const a = kps[iA];
+          const b = kps[iB];
+          if (!a || !b) continue;
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = 0.78;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        for (let i = 0; i < kps.length; i += 1) {
+          const pt = kps[i];
+          if (!pt) continue;
+          ctx.fillStyle = KP_COLORS[i] || "#ffffff";
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      return outCanvas;
+    } finally {
+      camera.aspect = prevAspect;
+      camera.updateProjectionMatrix();
+    }
+  }
+
   return {
     isReady: () => ready,
     getCanvas: () => glCanvas,
@@ -1468,6 +1675,8 @@ function createStudioGL(glCanvas) {
     setCustomImage,
     renderPose,
     renderDualPose,
+    renderDepthMap,
+    renderOpenPoseMap,
     dispose() {
       pmrem.dispose();
       envTex.dispose();

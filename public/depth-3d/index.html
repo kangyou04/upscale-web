@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D 입체 사진 · 패럴랙스 영상 메이커 | Zero Work Studio</title>
+  <meta name="description" content="사진 1장을 브라우저 Three.js 깊이 셰이더로 입체 3D 패럴랙스 영상(MP4/WebM)으로 무료 변환하세요">
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <style>
+    :root {
+      --bg: #0b0c0f;
+      --surface: #13151b;
+      --surface-2: #191d26;
+      --border: rgba(255, 255, 255, 0.1);
+      --ink: #f4f5f7;
+      --muted: #9aa3b2;
+      --accent: #d4ff3f;
+      --accent-ink: #0b0c0f;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .head h1 {
+      margin: 0;
+      font-size: clamp(20px, 2.5vw, 26px);
+      letter-spacing: -0.02em;
+    }
+    .head p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(212, 255, 63, 0.14);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .stage-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #050608;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .canvas-wrap.is-portrait {
+      aspect-ratio: 9 / 16;
+      max-height: 620px;
+      margin: 0 auto;
+    }
+    #gl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    .stage-status {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(10, 12, 16, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12px;
+      color: #d7dde8;
+      backdrop-filter: blur(8px);
+    }
+    .stage-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .sec-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .sec-label span.val {
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .pill-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .pill {
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .pill.is-active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row > * { flex: 1 1 auto; }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="badge">Three.js WebGL · 2.5D Depth Parallax</span>
+        <h1>3D 입체 사진 · 패럴랙스 영상 메이커</h1>
+        <p>사진 1장으로 깊이 맵을 추출해 카메라가 입체 공간을 도는 시네마틱 3D 숏폼 영상(MP4/WebM)을 무료 생성합니다.</p>
+      </div>
+      <div class="row" style="flex:0 0 auto;">
+        <a class="btn" href="/" target="_top">← 메인 스튜디오</a>
+        <label class="btn btn-primary" for="photo-input">사진 올리기</label>
+        <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="stage-card">
+        <div class="canvas-wrap" id="canvas-wrap">
+          <canvas id="gl-canvas"></canvas>
+          <div class="stage-status" id="stage-status">실시간 3D 패럴랙스 준비 완료</div>
+        </div>
+        <div class="stage-bar">
+          <div class="row" style="flex:0 0 auto;">
+            <button type="button" class="btn" id="btn-toggle-depth">깊이 맵 보기</button>
+            <button type="button" class="btn" id="btn-ai-depth">AI 정밀 깊이맵 (Depth Anything V2)</button>
+          </div>
+          <div class="row" style="flex:0 0 auto;">
+            <button type="button" class="btn btn-primary" id="btn-export-video">3D 입체 영상 저장 ↓</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div>
+          <div class="sec-label">카메라 무빙 프리셋</div>
+          <div class="pill-grid" id="motion-grid">
+            <button type="button" class="pill is-active" data-motion="orbit">오르빗 회전</button>
+            <button type="button" class="pill" data-motion="dolly">돌리 줌인</button>
+            <button type="button" class="pill" data-motion="pan">수평 패럴랙스</button>
+            <button type="button" class="pill" data-motion="tilt">수직 틸트</button>
+            <button type="button" class="pill" data-motion="fig8">피겨8 부유</button>
+            <button type="button" class="pill" data-motion="mouse">마우스 인터랙티브</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-label">출력 비율</div>
+          <div class="pill-grid" id="aspect-grid">
+            <button type="button" class="pill is-active" data-aspect="16:9">16:9 가로</button>
+            <button type="button" class="pill" data-aspect="9:16">9:16 쇼츠·릴스</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-label"><span>입체 깊이 강도</span><span class="val" id="val-strength">0.032</span></div>
+          <input id="sl-strength" type="range" min="0.008" max="0.065" step="0.002" value="0.032">
+        </div>
+
+        <div>
+          <div class="sec-label"><span>카메라 속도</span><span class="val" id="val-speed">1.0×</span></div>
+          <input id="sl-speed" type="range" min="0.3" max="2.4" step="0.1" value="1.0">
+        </div>
+
+        <div>
+          <div class="sec-label"><span>초점면 (Focus Plane)</span><span class="val" id="val-focus">0.50</span></div>
+          <input id="sl-focus" type="range" min="0.15" max="0.85" step="0.05" value="0.50">
+        </div>
+
+        <div>
+          <div class="sec-label"><span>영상 길이</span><span class="val" id="val-dur">5초</span></div>
+          <input id="sl-dur" type="range" min="3" max="10" step="1" value="5">
+        </div>
+
+        <p class="hint">
+          • 기본 <strong>즉시 깊이맵</strong>은 0초 만에 동작하며, 인물·복잡한 배경은 <strong>AI 정밀 깊이맵</strong> 버튼으로 브라우저 내 ONNX Depth Anything V2를 1회 캐시해 정밀도를 높일 수 있습니다.<br>
+          • 모든 연산은 내 기기 브라우저에서만 처리되며 서버로 사진이 전송되지 않습니다.
+        </p>
+      </aside>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+
+    const $ = (id) => document.getElementById(id);
+    const canvas = $("gl-canvas");
+    const canvasWrap = $("canvas-wrap");
+    const statusEl = $("stage-status");
+
+    function trackEvent(eventName, props = {}) {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "zws-track", event: eventName, props }, window.location.origin);
+        } else if (typeof window.umami?.track === "function") {
+          window.umami.track(eventName, props);
+        }
+      } catch {}
+    }
+
+    const state = {
+      motion: "orbit",
+      aspect: "16:9",
+      strength: 0.032,
+      speed: 1.0,
+      focus: 0.50,
+      durationSec: 5,
+      showDepth: false,
+      recording: false,
+      mouseX: 0,
+      mouseY: 0,
+      imgWidth: 1344,
+      imgHeight: 756,
+      currentImageEl: null,
+      aiDepthPipe: null,
+    };
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    const uniforms = {
+      uImage: { value: null },
+      uDepth: { value: null },
+      uOffset: { value: new THREE.Vector2(0, 0) },
+      uZoom: { value: 1.04 },
+      uStrength: { value: state.strength },
+      uFocus: { value: state.focus },
+      uShowDepth: { value: 0.0 },
+      uImageAspect: { value: 16 / 9 },
+      uViewAspect: { value: 16 / 9 },
+    };
+
+    const material = new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+        uniform sampler2D uImage;
+        uniform sampler2D uDepth;
+        uniform vec2 uOffset;
+        uniform float uZoom;
+        uniform float uStrength;
+        uniform float uFocus;
+        uniform float uShowDepth;
+        uniform float uImageAspect;
+        uniform float uViewAspect;
+        varying vec2 vUv;
+
+        vec2 coverUv(vec2 uv) {
+          vec2 p = uv - 0.5;
+          if (uViewAspect > uImageAspect) {
+            p.y *= uImageAspect / uViewAspect;
+          } else {
+            p.x *= uViewAspect / uImageAspect;
+          }
+          p /= uZoom;
+          return p + 0.5;
+        }
+
+        void main() {
+          vec2 baseUv = coverUv(vUv);
+          // Multi-step raymarch parallax for crisp foreground/background separation
+          vec2 uv = baseUv;
+          float d = texture2D(uDepth, clamp(uv, 0.002, 0.998)).r;
+          for (int i = 0; i < 4; i++) {
+            float disp = (d - uFocus) * uStrength;
+            uv = baseUv - uOffset * disp;
+            d = texture2D(uDepth, clamp(uv, 0.002, 0.998)).r;
+          }
+          vec2 finalUv = clamp(uv, 0.002, 0.998);
+          if (uShowDepth > 0.5) {
+            float g = texture2D(uDepth, finalUv).r;
+            gl_FragColor = vec4(vec3(g), 1.0);
+            return;
+          }
+          vec4 col = texture2D(uImage, finalUv);
+          // Subtle cinematic vignette
+          float vig = 1.0 - smoothstep(0.55, 1.15, length(vUv - 0.5) * 1.45) * 0.22;
+          gl_FragColor = vec4(col.rgb * vig, 1.0);
+        }
+      `,
+    });
+
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+    scene.add(quad);
+
+    function resizeStage() {
+      const w = Math.max(320, canvasWrap.clientWidth || 800);
+      const h = Math.max(240, canvasWrap.clientHeight || 450);
+      renderer.setSize(w, h, false);
+      uniforms.uViewAspect.value = w / h;
+    }
+    window.addEventListener("resize", resizeStage);
+    resizeStage();
+
+    // Instant edge-aware perceptual depth map (0ms, zero download)
+    function buildInstantDepthCanvas(img) {
+      const w = 256;
+      const h = Math.max(128, Math.round((img.naturalHeight || img.height) / (img.naturalWidth || img.width) * w));
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      const src = ctx.getImageData(0, 0, w, h);
+      const d = src.data;
+      const out = ctx.createImageData(w, h);
+      const od = out.data;
+
+      for (let y = 0; y < h; y += 1) {
+        const ny = y / (h - 1);
+        for (let x = 0; x < w; x += 1) {
+          const nx = x / (w - 1);
+          const idx = (y * w + x) * 4;
+          const lum = (0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2]) / 255;
+          // Center-subject saliency + ground perspective gradient + subtle contrast lift
+          const dx = (nx - 0.5) * 1.35;
+          const dy = (ny - 0.52) * 1.25;
+          const centerBell = Math.exp(-(dx * dx + dy * dy) * 2.2);
+          const groundGrad = Math.pow(ny, 1.35) * 0.48;
+          const depth = Math.max(0.04, Math.min(0.98, centerBell * 0.62 + groundGrad + lum * 0.16));
+          const v = Math.round(depth * 255);
+          od[idx] = v;
+          od[idx + 1] = v;
+          od[idx + 2] = v;
+          od[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(out, 0, 0);
+      // Smooth depth map to avoid jagged parallax tearing
+      const blurC = document.createElement("canvas");
+      blurC.width = w;
+      blurC.height = h;
+      const bctx = blurC.getContext("2d");
+      bctx.filter = "blur(6px)";
+      bctx.drawImage(c, 0, 0);
+      return blurC;
+    }
+
+    function applyImageAndDepth(img, depthSource, label) {
+      state.currentImageEl = img;
+      state.imgWidth = img.naturalWidth || img.width || 1280;
+      state.imgHeight = img.naturalHeight || img.height || 720;
+      uniforms.uImageAspect.value = state.imgWidth / Math.max(1, state.imgHeight);
+
+      if (uniforms.uImage.value) uniforms.uImage.value.dispose();
+      if (uniforms.uDepth.value) uniforms.uDepth.value.dispose();
+
+      const imgTex = new THREE.Texture(img);
+      imgTex.colorSpace = THREE.SRGBColorSpace;
+      imgTex.minFilter = THREE.LinearFilter;
+      imgTex.magFilter = THREE.LinearFilter;
+      imgTex.needsUpdate = true;
+      uniforms.uImage.value = imgTex;
+
+      const depthTex = new THREE.Texture(depthSource);
+      depthTex.minFilter = THREE.LinearFilter;
+      depthTex.magFilter = THREE.LinearFilter;
+      depthTex.needsUpdate = true;
+      uniforms.uDepth.value = depthTex;
+
+      statusEl.textContent = label || `3D 패럴랙스 활성 (${state.imgWidth}×${state.imgHeight})`;
+    }
+
+    function loadImageUrl(url, label) {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        const depthCanvas = buildInstantDepthCanvas(img);
+        applyImageAndDepth(img, depthCanvas, label || `3D 패럴랙스 활성 (${img.naturalWidth}×${img.naturalHeight})`);
+      };
+      img.src = url;
+    }
+
+    // Load dramatic rooftop demo immediately
+    loadImageUrl("/ideogram-studio/assets/showcase-rooftop.jpg", "데모 로드 완료 · 사진을 올리면 즉시 3D 입체 변환");
+
+    // Upload handler
+    $("photo-input").addEventListener("change", (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      loadImageUrl(url, `사용자 사진 로드 완료 · ${file.name}`);
+      trackEvent("depth3d_upload", { type: file.type });
+    });
+
+    // Optional AI Neural Depth (Depth Anything V2 Small via Transformers.js)
+    $("btn-ai-depth").addEventListener("click", async () => {
+      const btn = $("btn-ai-depth");
+      if (!state.currentImageEl || btn.disabled) return;
+      btn.disabled = true;
+      const orig = btn.textContent;
+      btn.textContent = "AI 깊이 모델 로딩 중...";
+      statusEl.textContent = "브라우저 AI 깊이 모델(Depth Anything V2) 준비 중...";
+      try {
+        if (!state.aiDepthPipe) {
+          const mod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1");
+          mod.env.allowLocalModels = false;
+          state.aiDepthPipe = await mod.pipeline("depth-estimation", "onnx-community/depth-anything-v2-small", {
+            device: navigator.gpu ? "webgpu" : "wasm",
+          });
+        }
+        statusEl.textContent = "AI 정밀 깊이 맵 추론 중...";
+        const tmpC = document.createElement("canvas");
+        tmpC.width = state.imgWidth;
+        tmpC.height = state.imgHeight;
+        tmpC.getContext("2d").drawImage(state.currentImageEl, 0, 0);
+        const dataUrl = tmpC.toDataURL("image/jpeg", 0.9);
+        const result = await state.aiDepthPipe(dataUrl);
+        const depthCanvas = result.depth.toCanvas();
+        const blurC = document.createElement("canvas");
+        blurC.width = depthCanvas.width;
+        blurC.height = depthCanvas.height;
+        const bctx = blurC.getContext("2d");
+        bctx.filter = "blur(2px)";
+        bctx.drawImage(depthCanvas, 0, 0);
+        applyImageAndDepth(state.currentImageEl, blurC, "AI 정밀 깊이맵 (Depth Anything V2) 적용 완료");
+        trackEvent("depth3d_ai_depth", { ok: true });
+      } catch (err) {
+        statusEl.textContent = `AI 깊이맵 실패 (기본 깊이맵 유지): ${err?.message || err}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+
+    // Motion & aspect controls
+    $("motion-grid").querySelectorAll("[data-motion]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.motion = btn.dataset.motion;
+        $("motion-grid").querySelectorAll("[data-motion]").forEach((b) => b.classList.toggle("is-active", b === btn));
+      });
+    });
+
+    $("aspect-grid").querySelectorAll("[data-aspect]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.aspect = btn.dataset.aspect;
+        $("aspect-grid").querySelectorAll("[data-aspect]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        canvasWrap.classList.toggle("is-portrait", state.aspect === "9:16");
+        resizeStage();
+      });
+    });
+
+    $("btn-toggle-depth").addEventListener("click", () => {
+      state.showDepth = !state.showDepth;
+      uniforms.uShowDepth.value = state.showDepth ? 1.0 : 0.0;
+      $("btn-toggle-depth").textContent = state.showDepth ? "원본 3D 보기" : "깊이 맵 보기";
+    });
+
+    $("sl-strength").addEventListener("input", (e) => {
+      state.strength = Number(e.target.value);
+      uniforms.uStrength.value = state.strength;
+      $("val-strength").textContent = state.strength.toFixed(3);
+    });
+    $("sl-speed").addEventListener("input", (e) => {
+      state.speed = Number(e.target.value);
+      $("val-speed").textContent = `${state.speed.toFixed(1)}×`;
+    });
+    $("sl-focus").addEventListener("input", (e) => {
+      state.focus = Number(e.target.value);
+      uniforms.uFocus.value = state.focus;
+      $("val-focus").textContent = state.focus.toFixed(2);
+    });
+    $("sl-dur").addEventListener("input", (e) => {
+      state.durationSec = Number(e.target.value);
+      $("val-dur").textContent = `${state.durationSec}초`;
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      const r = canvas.getBoundingClientRect();
+      state.mouseX = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
+      state.mouseY = -(((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1);
+    });
+
+    function computePose(tSec) {
+      const phase = tSec * state.speed * 1.15;
+      let ox = 0, oy = 0, zoom = 1.07;
+      if (state.motion === "orbit") {
+        ox = Math.sin(phase);
+        oy = Math.cos(phase) * 0.55;
+      } else if (state.motion === "dolly") {
+        const s = 0.5 - 0.5 * Math.cos(phase);
+        ox = Math.sin(phase * 0.5) * 0.25;
+        oy = 0;
+        zoom = 1.04 + s * 0.14;
+      } else if (state.motion === "pan") {
+        ox = Math.sin(phase);
+        oy = 0;
+      } else if (state.motion === "tilt") {
+        ox = 0;
+        oy = Math.sin(phase) * 0.85;
+      } else if (state.motion === "fig8") {
+        ox = Math.sin(phase);
+        oy = Math.sin(phase * 2.0) * 0.45;
+      } else if (state.motion === "mouse") {
+        ox = state.mouseX;
+        oy = state.mouseY * 0.7;
+      }
+      return { ox, oy, zoom };
+    }
+
+    // 1-Click 3D Parallax Video Export
+    $("btn-export-video").addEventListener("click", async () => {
+      const btn = $("btn-export-video");
+      if (state.recording || !uniforms.uImage.value) return;
+      if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+        statusEl.textContent = "이 브라우저는 영상 저장을 지원하지 않습니다 (Chrome/Edge 권장)";
+        return;
+      }
+      const mimes = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+      const mimeType = mimes.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
+
+      state.recording = true;
+      btn.disabled = true;
+      const origText = btn.textContent;
+      const outW = state.aspect === "9:16" ? 720 : 1280;
+      const outH = state.aspect === "9:16" ? 1280 : 720;
+      const fps = 30;
+      const totalFrames = state.durationSec * fps;
+
+      const prevPr = renderer.getPixelRatio();
+      const prevW = canvasWrap.clientWidth || 800;
+      const prevH = canvasWrap.clientHeight || 450;
+
+      try {
+        renderer.setPixelRatio(1);
+        renderer.setSize(outW, outH, false);
+        uniforms.uViewAspect.value = outW / outH;
+
+        const stream = canvas.captureStream(fps);
+        const chunks = [];
+        const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+        rec.ondataavailable = (ev) => { if (ev.data?.size) chunks.push(ev.data); };
+        const done = new Promise((res) => { rec.onstop = res; });
+        rec.start();
+
+        const t0 = performance.now();
+        for (let i = 0; i < totalFrames; i += 1) {
+          const tNorm = i / totalFrames;
+          const phaseSec = (tNorm * Math.PI * 2) / (state.speed * 1.15);
+          const { ox, oy, zoom } = computePose(phaseSec);
+          uniforms.uOffset.value.set(ox, oy);
+          uniforms.uZoom.value = zoom;
+          renderer.render(scene, camera);
+
+          if (i % 6 === 0 || i === totalFrames - 1) {
+            const pct = Math.round(((i + 1) / totalFrames) * 100);
+            btn.textContent = `렌더링 ${pct}%`;
+            statusEl.textContent = `3D 입체 영상 인코딩 중... ${pct}%`;
+          }
+          const wait = Math.max(0, t0 + (i + 1) * (1000 / fps) - performance.now());
+          await new Promise((r) => setTimeout(r, wait));
+        }
+        rec.stop();
+        await done;
+        stream.getTracks().forEach((tr) => tr.stop());
+
+        const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
+        const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `zero-work-3d-photo-${state.motion}-${outW}x${outH}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        statusEl.textContent = `3D 입체 영상 저장 완료 (${Math.max(1, Math.round(blob.size / 1024))} KB · ${ext.toUpperCase()})`;
+        trackEvent("depth3d_export_video", { motion: state.motion, aspect: state.aspect, ext });
+      } catch (err) {
+        statusEl.textContent = `영상 저장 오류: ${err?.message || err}`;
+      } finally {
+        renderer.setPixelRatio(prevPr);
+        renderer.setSize(prevW, prevH, false);
+        uniforms.uViewAspect.value = prevW / Math.max(1, prevH);
+        state.recording = false;
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    });
+
+    // Listen for parent handoff from AI Upscaler
+    window.addEventListener("message", (ev) => {
+      if (ev.origin !== window.location.origin) return;
+      if (ev.data?.type === "load-depth-image" && ev.data.dataUrl) {
+        loadImageUrl(ev.data.dataUrl, "업스케일 결과물 로드 완료 · 3D 입체 패럴랙스 적용");
+      }
+    });
+
+    const startTs = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (state.recording || document.hidden || !uniforms.uImage.value) return;
+      const tSec = (now - startTs) * 0.001;
+      const { ox, oy, zoom } = computePose(tSec);
+      uniforms.uOffset.value.set(ox, oy);
+      uniforms.uZoom.value = zoom;
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

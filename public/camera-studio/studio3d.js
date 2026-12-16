@@ -3857,7 +3857,15 @@
           const seqSentence = `One continuous unbroken ${totalDuration.toFixed(1)}-second single-take camera shot: ${connectors.join(", ")}.`;
           movePrompt = seqSentence;
 
-          if (promptStyle === "concise") {
+          if (promptStyle === "still") {
+          // Pure still-photograph composition prompt (no video motion phrases — for Ideogram/Flux/T2I/I2I)
+          const angleClause = custom
+            ? custom.angleSentence.replace(/^Camera Angle:\s*/i, "Camera ")
+            : "Camera positioned at eye level directly from the front relative to the subject.";
+          movePrompt = `Still photograph shot on a ${state.baseLensMm}mm lens. ${angleClause}`;
+          speedWord = "";
+          lensWord = "";
+        } else if (promptStyle === "concise") {
             movePrompt = `Continuous ${totalDuration.toFixed(1)}s single-take shot: ${stepItems.map(({ seg, m, angle }) => `${seg.start.toFixed(1)}-${seg.end.toFixed(1)}s ${angle ? `${angle.prefixEn} ` : ""}${m.en.toLowerCase()}`).join(" -> ")}${state.baseLensMm !== 35 ? `, ${state.baseLensMm}mm lens` : ""}.`;
           } else {
             if (speedAdj) speedWord = `Executed at a ${speedAdj} continuous pace.`;
@@ -3891,12 +3899,30 @@
             const pPose = !pMotion && p.type === "mannequin" && p.pose && p.pose !== "neutral" ? POSES.find((x) => x.id === p.pose) : null;
             const motionTxt = pMotion ? `${pMotion.en.replace(/^Subject action:\s*/i, "")} ` : "";
             const poseTxt = pPose ? `${pPose.en} ` : "";
-            return `${spec.en} (${motionTxt}${poseTxt}${air}${side} ${depth})`.replace(/\(\s*/g, "").replace(/\s*\)/g, "").replace(/\s+/g, " ").trim();
+            let facingTxt = "";
+            if (p.type === "mannequin") {
+              const camA = readAngle(getActiveAngleObj());
+              const camYawDeg = Math.round((camA.yaw * 180) / Math.PI);
+              const propRot = Number(p.rotDeg) || 0;
+              const relYaw = ((camYawDeg - propRot) % 360 + 540) % 360 - 180;
+              if (Math.abs(relYaw) > 125) facingTxt = "viewed from behind facing away from the camera ";
+              else if (relYaw <= -20) facingTxt = "in right-facing profile looking off-frame to the right ";
+              else if (relYaw >= 20) facingTxt = "in left-facing profile looking off-frame to the left ";
+            }
+            return `${spec.en} (${motionTxt}${poseTxt}${facingTxt}${air}${side} ${depth})`.replace(/\(\s*/g, "").replace(/\s*\)/g, "").replace(/\s+/g, " ").trim();
           }).filter(Boolean);
           return desc.length ? `Scene Staging: ${desc.join(", ")}.` : "";
         }
 
-        if (promptStyle === "concise") {
+        if (promptStyle === "still") {
+          // Pure still-photograph composition prompt (no video motion phrases — for Ideogram/Flux/T2I/I2I)
+          const angleClause = custom
+            ? custom.angleSentence.replace(/^Camera Angle:\s*/i, "Camera ")
+            : "Camera positioned at eye level directly from the front relative to the subject.";
+          movePrompt = `Still photograph shot on a ${state.baseLensMm}mm lens. ${angleClause}`;
+          speedWord = "";
+          lensWord = "";
+        } else if (promptStyle === "concise") {
           // Punchy 1-line I2V camera prompt (best for Kling/MiniMax/Wan/Seedance obedience)
           const titlePart = mv.prompt.split(".")[0].trim();
           const moveClause = (mv.prompt.match(/Movement:\s*([^.]+)/i)?.[1] || "").trim();
@@ -3927,6 +3953,28 @@
           if (state.baseLensMm !== 35) lensWord = `Lens: ${state.baseLensMm}mm cinema focal length.`;
         }
 
+        function describeFaceGazeEn(isStill = false) {
+          if (state.subjectId !== "human") return "";
+          const a = readAngle(getActiveAngleObj());
+          const yawDeg = Math.round((a.yaw * 180) / Math.PI);
+          const pitchDeg = Math.round((a.pitch * 180) / Math.PI);
+          const absYaw = Math.abs(yawDeg);
+          if (absYaw > 125) {
+            return "Subject gaze: viewed strictly from behind, only the back of the head visible, face completely turned away from the camera, do not turn head toward camera.";
+          }
+          if (absYaw > 25) {
+            const offDir = yawDeg < 0 ? "to the right" : "to the left";
+            if (isStill) {
+              return `Subject gaze: strict side/three-quarter profile facing and looking far off-frame ${offDir}, head turned completely away from the camera, zero eye contact.`;
+            }
+            return `Subject gaze: head level facing forward and looking off-frame ${offDir} in the body's natural direction (three-quarter/profile view), not looking at the camera, zero eye contact.`;
+          }
+          if (Math.abs(pitchDeg) >= 16) {
+            return "Subject gaze: head level looking straight ahead horizontally along the ground plane, not looking up or down at the camera, zero eye contact.";
+          }
+          return "Subject gaze: head level facing straight ahead naturally along the 3D orientation, not staring directly into the camera.";
+        }
+
         const heroMotionObj = state.subjectId === "human" && state.motionId !== "none"
           ? MOTIONS.find((m) => m.id === state.motionId)
           : null;
@@ -3936,14 +3984,75 @@
         const heroPoseWord = heroMotionObj?.en
           ? `${heroMotionObj.en}.`
           : (heroPoseObj ? `Subject pose: ${heroPoseObj.en}.` : "");
+        const gazeWord = describeFaceGazeEn(promptStyle === "still");
 
         return {
           move: { ...mv, label: locMv.label, viewpoint: activeViewpoint },
           light: lt,
           expression: ex,
           isCustomAngle: Boolean(custom),
-          parts: [movePrompt, heroPoseWord, describeScenePropsEn(), speedWord, lensWord, ex?.prompt || "", lt?.prompt || ""].filter(Boolean)
+          parts: [movePrompt, heroPoseWord, gazeWord, describeScenePropsEn(), speedWord, lensWord, ex?.prompt || "", lt?.prompt || ""].filter(Boolean)
         };
+      },
+      async exportCleanFramePng({ aspect = "16:9" } = {}) {
+        const outW = aspect === "9:16" ? 720 : 1280;
+        const outH = aspect === "9:16" ? 1280 : 720;
+        const prevW = canvas.width;
+        const prevH = canvas.height;
+        const activeGlCanvas = glEngine?.getCanvas?.() || null;
+        const prevGlW = activeGlCanvas ? activeGlCanvas.width : prevW;
+        const prevGlH = activeGlCanvas ? activeGlCanvas.height : prevH;
+        const prevPixelRatio = glEngine?.getPixelRatio ? glEngine.getPixelRatio() : 1;
+
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = outW;
+        outCanvas.height = outH;
+        const outCtx = outCanvas.getContext("2d");
+
+        glEngine?.setExportMode?.(true);
+        try {
+          canvas.width = outW;
+          canvas.height = outH;
+          if (glEngine?.setRenderSize) glEngine.setRenderSize(outW, outH, 1);
+          drawFrame(true);
+          outCtx.clearRect(0, 0, outW, outH);
+          if (glEngine?.getCanvas) {
+            outCtx.drawImage(glEngine.getCanvas(), 0, 0, outW, outH);
+          }
+          outCtx.drawImage(canvas, 0, 0, outW, outH);
+          const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, "image/png"));
+          const filename = `camera-composition-${outW}x${outH}.png`;
+          return { blob, filename, width: outW, height: outH };
+        } finally {
+          glEngine?.setExportMode?.(false);
+          glEngine?.setProps?.(state.sceneProps, state.selectedPropId);
+          canvas.width = prevW;
+          canvas.height = prevH;
+          if (glEngine?.setRenderSize) glEngine.setRenderSize(prevGlW, prevGlH, prevPixelRatio);
+          drawFrame(false);
+        }
+      },
+      async exportDepthMapPng({ aspect = "16:9" } = {}) {
+        if (!glEngine?.renderDepthMap) throw new Error("3D WebGL 엔진이 아직 준비되지 않았습니다.");
+        const outW = aspect === "9:16" ? 720 : 1280;
+        const outH = aspect === "9:16" ? 1280 : 720;
+        const pose = computeCameraPose(state.t);
+        const outCanvas = glEngine.renderDepthMap(pose, outW, outH);
+        const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, "image/png"));
+        const dataUrl = outCanvas.toDataURL("image/png");
+        drawFrame(false);
+        return { blob, dataUrl, filename: `controlnet-depth-${outW}x${outH}.png`, width: outW, height: outH };
+      },
+      async exportOpenPosePng({ aspect = "16:9" } = {}) {
+        if (!glEngine?.renderOpenPoseMap) throw new Error("3D WebGL 엔진이 아직 준비되지 않았습니다.");
+        const outW = aspect === "9:16" ? 720 : 1280;
+        const outH = aspect === "9:16" ? 1280 : 720;
+        const pose = computeCameraPose(state.t);
+        const outCanvas = glEngine.renderOpenPoseMap(pose, outW, outH);
+        const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, "image/png"));
+        const dataUrl = outCanvas.toDataURL("image/png");
+        drawFrame(false);
+        return { blob, dataUrl, filename: `controlnet-openpose-${outW}x${outH}.png`, width: outW, height: outH };
       },
       async exportPrevisVideo({ aspect = "16:9", durationSec = 5, onProgress } = {}) {
         if (isRecordingVideo) return null;

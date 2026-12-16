@@ -35,12 +35,15 @@ const ICON_SVGS = {
 };
 
 const MATERIALS = {
-  gold: { front: "#ffd447", side: "#c87d00", metalness: 0.94, roughness: 0.16, clearcoat: 0.4, transmission: 0, emissive: "#000000", emissiveIntensity: 0 },
-  chrome: { front: "#f4f7fb", side: "#9aa5b5", metalness: 1.0, roughness: 0.08, clearcoat: 0.6, transmission: 0, emissive: "#000000", emissiveIntensity: 0 },
-  lime: { front: "#e2f855", side: "#6d8c00", metalness: 0.18, roughness: 0.18, clearcoat: 1.0, transmission: 0, emissive: "#b8e600", emissiveIntensity: 0.22 },
-  clay: { front: "#ff5c8a", side: "#c9184a", metalness: 0.04, roughness: 0.28, clearcoat: 0.9, transmission: 0, emissive: "#000000", emissiveIntensity: 0 },
-  glass: { front: "#bdf0ff", side: "#5ec8f2", metalness: 0.05, roughness: 0.06, clearcoat: 1.0, transmission: 0.84, emissive: "#000000", emissiveIntensity: 0 },
-  neon: { front: "#c77dff", side: "#5a189a", metalness: 0.82, roughness: 0.16, clearcoat: 0.8, transmission: 0, emissive: "#7b2cbf", emissiveIntensity: 0.25 },
+  gold: { front: "#ffd447", side: "#c87d00", metalness: 0.94, roughness: 0.16, clearcoat: 0.4, transmission: 0, emissive: "#000000", emissiveIntensity: 0, iridescence: 0, dispersion: 0, envMapIntensity: 1.25 },
+  chrome: { front: "#f4f7fb", side: "#9aa5b5", metalness: 1.0, roughness: 0.08, clearcoat: 0.6, transmission: 0, emissive: "#000000", emissiveIntensity: 0, iridescence: 0, dispersion: 0, envMapIntensity: 1.4 },
+  liquid: { front: "#ffffff", side: "#c6d4e8", metalness: 1.0, roughness: 0.025, clearcoat: 1.0, transmission: 0, emissive: "#000000", emissiveIntensity: 0, iridescence: 0.42, iridescenceIOR: 1.8, iridescenceRange: [120, 420], dispersion: 0, envMapIntensity: 2.2 },
+  holo: { front: "#eef6ff", side: "#b8c7ff", metalness: 0.92, roughness: 0.06, clearcoat: 1.0, transmission: 0, emissive: "#1b1440", emissiveIntensity: 0.14, iridescence: 1.0, iridescenceIOR: 1.65, iridescenceRange: [180, 680], dispersion: 0, envMapIntensity: 1.95 },
+  prism: { front: "#e6faff", side: "#74d8ff", metalness: 0.02, roughness: 0.02, clearcoat: 1.0, transmission: 0.94, ior: 1.72, thickness: 2.2, dispersion: 2.8, attenuationColor: "#7de6ff", attenuationDistance: 1.8, iridescence: 0.55, iridescenceIOR: 1.5, iridescenceRange: [160, 520], emissive: "#000000", emissiveIntensity: 0, envMapIntensity: 1.85 },
+  lime: { front: "#e2f855", side: "#6d8c00", metalness: 0.18, roughness: 0.18, clearcoat: 1.0, transmission: 0, emissive: "#b8e600", emissiveIntensity: 0.22, iridescence: 0, dispersion: 0, envMapIntensity: 1.2 },
+  clay: { front: "#ff5c8a", side: "#c9184a", metalness: 0.04, roughness: 0.28, clearcoat: 0.9, transmission: 0, emissive: "#000000", emissiveIntensity: 0, iridescence: 0, dispersion: 0, envMapIntensity: 1.0 },
+  glass: { front: "#bdf0ff", side: "#5ec8f2", metalness: 0.04, roughness: 0.04, clearcoat: 1.0, transmission: 0.88, ior: 1.54, thickness: 1.5, dispersion: 1.4, attenuationColor: "#8be4ff", attenuationDistance: 2.4, iridescence: 0.2, iridescenceIOR: 1.4, iridescenceRange: [140, 420], emissive: "#000000", emissiveIntensity: 0, envMapIntensity: 1.6 },
+  neon: { front: "#c77dff", side: "#5a189a", metalness: 0.82, roughness: 0.16, clearcoat: 0.8, transmission: 0, emissive: "#7b2cbf", emissiveIntensity: 0.25, iridescence: 0.35, iridescenceIOR: 1.5, iridescenceRange: [200, 560], dispersion: 0, envMapIntensity: 1.45 },
 };
 
 const STUDIO_I18N = {
@@ -338,27 +341,37 @@ async function getActiveFont() {
 function makeMaterials() {
   const preset = MATERIALS[state.matKey] || MATERIALS.gold;
   const isGlass = preset.transmission > 0;
-  const frontMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(state.frontColor),
+  const physBase = {
     metalness: preset.metalness,
-    roughness: state.roughness,
     clearcoat: preset.clearcoat,
-    clearcoatRoughness: 0.1,
+    clearcoatRoughness: preset.roughness <= 0.05 ? 0.03 : 0.1,
     transmission: preset.transmission,
-    ior: isGlass ? 1.5 : 1.45,
-    thickness: isGlass ? 1.1 : 0,
+    ior: preset.ior || (isGlass ? 1.52 : 1.45),
+    thickness: preset.thickness || (isGlass ? 1.2 : 0),
+    iridescence: preset.iridescence || 0,
+    iridescenceIOR: preset.iridescenceIOR || 1.45,
+    iridescenceThicknessRange: preset.iridescenceRange || [100, 400],
+    envMapIntensity: preset.envMapIntensity || 1.2,
     emissive: new THREE.Color(preset.emissive),
+  };
+  if (preset.dispersion) physBase.dispersion = preset.dispersion;
+  if (preset.attenuationColor) {
+    physBase.attenuationColor = new THREE.Color(preset.attenuationColor);
+    physBase.attenuationDistance = preset.attenuationDistance || 2.0;
+  }
+
+  const frontMat = new THREE.MeshPhysicalMaterial({
+    ...physBase,
+    color: new THREE.Color(state.frontColor),
+    roughness: state.roughness,
     emissiveIntensity: preset.emissiveIntensity,
   });
   const sideMat = new THREE.MeshPhysicalMaterial({
+    ...physBase,
     color: new THREE.Color(state.sideColor),
-    metalness: preset.metalness,
-    roughness: Math.min(0.95, state.roughness + 0.06),
-    clearcoat: preset.clearcoat * 0.7,
-    transmission: preset.transmission * 0.9,
-    ior: isGlass ? 1.5 : 1.45,
-    thickness: isGlass ? 1.1 : 0,
-    emissive: new THREE.Color(preset.emissive),
+    roughness: Math.min(0.95, state.roughness + 0.05),
+    clearcoat: preset.clearcoat * 0.75,
+    transmission: preset.transmission * 0.92,
     emissiveIntensity: preset.emissiveIntensity * 0.7,
   });
   attachLightSweepShader(frontMat);
