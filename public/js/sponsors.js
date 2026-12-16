@@ -3,6 +3,26 @@
 // 모든 클릭은 Umami Cloud의 `sponsor_click` 이벤트(slot, sponsorId)로 자동 집계됩니다.
 
 export const SPONSOR_SLOTS = {
+  top: {
+    enabled: false,
+    id: "sponsor-top-01",
+    badge: "Sponsored",
+    title: "AI 영상 생성 파트너 — 4K 시네마틱 비디오 바로 만들기",
+    desc: "무료 크레딧으로 텍스트·이미지를 5초 만에 고화질 AI 영상으로 변환해 보세요.",
+    cta: "무료 체험 ↗",
+    url: "https://upscale-8yz.pages.dev/advertise",
+    imageUrl: "",
+  },
+  sideRight: {
+    enabled: false,
+    id: "sponsor-side-01",
+    badge: "Sponsored",
+    title: "AI Video Pro",
+    desc: "업스케일·3D 구도 이미지를 바로 4K 영상으로",
+    cta: "바로가기 ↗",
+    url: "https://upscale-8yz.pages.dev/advertise",
+    imageUrl: "/ideogram-studio/assets/showcase-rooftop.jpg",
+  },
   main: {
     enabled: false,
     id: "sponsor-main-01",
@@ -48,10 +68,12 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+const isPreviewMode = new URLSearchParams(window.location.search).get("sponsor_preview") === "1";
+
 function renderSlot(containerId, slotKey) {
   const el = document.getElementById(containerId);
   const cfg = SPONSOR_SLOTS[slotKey];
-  if (!el || !cfg || !cfg.enabled || !cfg.url) return;
+  if (!el || !cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url) return;
 
   el.hidden = false;
   el.innerHTML = `
@@ -75,5 +97,72 @@ function renderSlot(containerId, slotKey) {
   link?.addEventListener("click", () => trackSponsorClick(slotKey, cfg.id, cfg.url));
 }
 
+function renderTopSlot() {
+  const cfg = SPONSOR_SLOTS.top;
+  if (!cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url) return;
+  const header = document.querySelector("header.topbar");
+  if (!header || document.getElementById("zws-sponsor-top")) return;
+
+  const wrap = document.createElement("div");
+  wrap.id = "zws-sponsor-top";
+  wrap.className = "container";
+  wrap.style.cssText = "padding-top:10px;";
+  wrap.innerHTML = `
+    <a class="zws-sponsor-card" href="${escapeHtml(cfg.url)}" target="_blank" rel="noopener noreferrer sponsored"
+       style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 14px;border-radius:10px;background:linear-gradient(90deg,rgba(19,22,30,0.96),rgba(26,32,44,0.92));border:1px solid rgba(212,255,63,0.26);text-decoration:none;color:#f4f5f7;">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 260px;">
+        <span style="padding:2px 7px;border-radius:999px;background:rgba(212,255,63,0.16);color:#d4ff3f;font-size:10.5px;font-weight:700;">${escapeHtml(cfg.badge || "Sponsored")}</span>
+        <strong style="font-size:13px;color:#ffffff;">${escapeHtml(cfg.title)}</strong>
+        <span style="font-size:12px;color:#9aa3b2;">${escapeHtml(cfg.desc)}</span>
+      </div>
+      <span style="padding:5px 12px;border-radius:7px;background:#d4ff3f;color:#0b0c0f;font-size:12px;font-weight:700;white-space:nowrap;">${escapeHtml(cfg.cta || "자세히 보기 ↗")}</span>
+    </a>
+  `;
+  header.insertAdjacentElement("afterend", wrap);
+  wrap.querySelector("a")?.addEventListener("click", () => trackSponsorClick("top", cfg.id, cfg.url));
+}
+
+function renderSideRightSlot() {
+  const cfg = SPONSOR_SLOTS.sideRight;
+  if (!cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url) return;
+  if (document.getElementById("zws-sponsor-side-right")) return;
+
+  const aside = document.createElement("aside");
+  aside.id = "zws-sponsor-side-right";
+  aside.setAttribute("aria-label", "Sponsored");
+  aside.style.cssText = "position:fixed;right:12px;top:126px;width:160px;height:560px;z-index:40;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#11141c 0%,#0b0d13 100%);border:1px solid rgba(212,255,63,0.3);box-shadow:0 18px 42px rgba(0,0,0,0.55);display:flex;flex-direction:column;";
+  aside.innerHTML = `
+    <a href="${escapeHtml(cfg.url)}" target="_blank" rel="noopener noreferrer sponsored" style="display:flex;flex-direction:column;height:100%;text-decoration:none;color:#f4f5f7;">
+      <div style="position:relative;flex:1 1 auto;min-height:330px;overflow:hidden;">
+        ${cfg.imageUrl ? `<img src="${escapeHtml(cfg.imageUrl)}" alt="${escapeHtml(cfg.title)}" style="display:block;width:100%;height:100%;object-fit:cover;">` : ""}
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,13,19,0.2) 0%,rgba(11,13,19,0.05) 45%,rgba(11,13,19,0.96) 100%);"></div>
+        <span style="position:absolute;top:10px;left:10px;padding:3px 8px;border-radius:999px;background:rgba(11,13,19,0.82);border:1px solid rgba(212,255,63,0.45);color:#d4ff3f;font-size:10px;font-weight:700;letter-spacing:0.04em;">${escapeHtml(cfg.badge || "Sponsored")}</span>
+      </div>
+      <div style="padding:14px 12px 14px;display:flex;flex-direction:column;gap:8px;background:#0e1118;">
+        <div style="font-size:15px;font-weight:800;color:#ffffff;line-height:1.25;letter-spacing:-0.02em;">${escapeHtml(cfg.title)}</div>
+        <p style="margin:0;font-size:12px;color:#a5aec0;line-height:1.5;">${escapeHtml(cfg.desc)}</p>
+        <div style="font-size:11px;color:#d4ff3f;font-weight:600;">• 4K AI Video · 160×560</div>
+        <span style="display:block;text-align:center;margin-top:4px;padding:9px 10px;border-radius:9px;background:#d4ff3f;color:#0b0c0f;font-size:12.5px;font-weight:800;">${escapeHtml(cfg.cta || "바로가기 ↗")}</span>
+      </div>
+    </a>
+  `;
+  const syncSideVisibility = () => {
+    const w = window.innerWidth;
+    if (w >= 1180) {
+      aside.style.display = "flex";
+      document.body.style.paddingRight = w < 1580 ? "178px" : "";
+    } else {
+      aside.style.display = "none";
+      document.body.style.paddingRight = "";
+    }
+  };
+  syncSideVisibility();
+  window.addEventListener("resize", syncSideVisibility);
+  document.body.appendChild(aside);
+  aside.querySelector("a")?.addEventListener("click", () => trackSponsorClick("sideRight", cfg.id, cfg.url));
+}
+
+renderTopSlot();
+renderSideRightSlot();
 renderSlot("sponsor-slot-main", "main");
 renderSlot("sponsor-slot-camera", "camera");

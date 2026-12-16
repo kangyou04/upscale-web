@@ -1246,10 +1246,34 @@ ${head}
     </div>
 
     <section style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:20px 22px;margin-bottom:20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0 0 4px;font-size:17px;">실제 배너 노출 예시 (Live Placement Preview)</h2>
+          <p style="margin:0;font-size:13px;color:var(--muted,#9aa3b2);">상단 슬림 띠 배너 · 우측 사이드 세로 스카이스크래퍼(160×560) · 하단 와이드 배너가 작업 영역을 단 1px도 가리지 않고 노출됩니다.</p>
+        </div>
+        <a href="/?sponsor_preview=1" target="_blank" rel="noopener noreferrer"
+           style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;background:rgba(212,255,63,0.14);border:1px solid rgba(212,255,63,0.45);color:#d4ff3f;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap;">
+          실제 화면에서 미리보기 ↗
+        </a>
+      </div>
+      <figure style="margin:0;">
+        <a href="/?sponsor_preview=1" target="_blank" rel="noopener noreferrer" style="display:block;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.12);background:#0b0c0f;">
+          <img src="/assets/advertise-banner-preview.jpg" alt="Zero Work Studio 상단 슬림 배너 및 우측 세로 160x560 사이드 배너 실제 노출 예시" loading="lazy"
+               style="display:block;width:100%;height:auto;" />
+        </a>
+        <figcaption style="margin-top:10px;font-size:12.5px;color:var(--muted,#9aa3b2);line-height:1.6;">
+          예시 화면: 상단 슬림 배너(헤더 바로 아래) + 우측 고정 세로 배너(160×560, 1180px 이상 데스크톱 자동 표시) + 스크롤 하단 와이드 배너. 모든 배너에는 <code>Sponsored</code> 배지가 표시됩니다.
+        </figcaption>
+      </figure>
+    </section>
+
+    <section style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:20px 22px;margin-bottom:20px;">
       <h2 style="margin:0 0 12px;font-size:17px;">배너 노출 지면 (Banner Placements)</h2>
       <ul style="margin:0;padding-left:20px;color:var(--muted,#9aa3b2);font-size:13.5px;line-height:1.85;">
-        <li><strong style="color:var(--ink,#f4f5f7);">Slot A · 3D 카메라 프롬프트 하단 (최고 전환 지면):</strong> 사용자가 3D 카메라 영문 프롬프트·Depth/OpenPose를 복사한 직후 바로 AI 영상 사이트로 이동하는 위치</li>
-        <li><strong style="color:var(--ink,#f4f5f7);">Slot B · 메인 스튜디오 반응형 배너 (전 도구 공통):</strong> 작업 화면을 가리지 않는 비침해적 카드형 배너 (데스크톱 와이드 / 모바일 자동 최적화, <code>Sponsored</code> 명시)</li>
+        <li><strong style="color:var(--ink,#f4f5f7);">Slot A · 상단 슬림 띠 배너 (Top Slim):</strong> 첫 화면 헤더 바로 아래 배치되어 방문 즉시 100% 시야에 들어오는 최고 노출 지면</li>
+        <li><strong style="color:var(--ink,#f4f5f7);">Slot B · 우측 사이드 세로 배너 (160×560 Skyscraper):</strong> 데스크톱(1180px+) 우측 끝에 스크롤을 따라 고정 노출되는 대형 이미지+CTA 배너 (작업 영역 겹침 0px)</li>
+        <li><strong style="color:var(--ink,#f4f5f7);">Slot C · 3D 카메라 프롬프트 하단 (최고 전환 지면):</strong> 사용자가 3D 카메라 영문 프롬프트·Depth/OpenPose를 복사한 직후 바로 AI 영상 사이트로 이동하는 위치</li>
+        <li><strong style="color:var(--ink,#f4f5f7);">Slot D · 하단 와이드 반응형 배너 (전 도구 공통):</strong> 작업 완료·저장 후 자연스럽게 노출되는 와이드 카드형 배너 (데스크톱/모바일 자동 최적화)</li>
       </ul>
     </section>
 
