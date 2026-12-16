@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ideogram 4.6 Local Studio | Zero Work Studio</title>
+  <meta name="description" content="로컬 PC ComfyUI 위에서 Ideogram 4.6 Dev 4K 이미지 생성과 최대 3장 참조 정밀 편집을 무료 무제한으로 실행하세요">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ideogram 4.6 Local Studio | Zero Work Studio">
+  <meta property="og:description" content="로컬 PC ComfyUI 위에서 Ideogram 4.6 Dev 4K 이미지 생성과 최대 3장 참조 정밀 편집을 무료 무제한으로 실행하세요">
+  <meta property="og:image" content="https://upscale-8yz.pages.dev/assets/og-ideogram.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://upscale-8yz.pages.dev/assets/og-ideogram.jpg">
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <style>
+    :root {
+      --bg: #0b0c0f;
+      --surface: #13151b;
+      --surface-2: #191c24;
+      --border: rgba(255, 255, 255, 0.1);
+      --ink: #f4f5f7;
+      --muted: #9aa3b2;
+      --accent: #d4ff3f;
+      --accent-ink: #0c0d10;
+      --ok: #34d399;
+      --warn: #fbbf24;
+    }
+    html[data-theme="light"] {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #f0f2f6;
+      --border: rgba(15, 23, 42, 0.1);
+      --ink: #0f172a;
+      --muted: #475569;
+      --accent: #111827;
+      --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      min-height: 100vh;
+    }
+    .bridge-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .bridge-left, .bridge-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .dot.is-online { background: var(--ok); box-shadow: 0 0 8px rgba(52, 211, 153, 0.6); }
+    .url-input {
+      background: var(--surface-2);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      width: 260px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+    .live-frame {
+      display: block;
+      width: 100%;
+      height: clamp(680px, 82vh, 860px);
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      background: #0b0c0f;
+    }
+    .live-frame[hidden], .showcase-stage[hidden] { display: none; }
+    .offline-wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+      width: 100%;
+    }
+    .showcase-stage {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #060709;
+      margin-bottom: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .showcase-img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 490px;
+      object-fit: cover;
+      transition: opacity 0.25s ease;
+    }
+    .showcase-overlay {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 28px 24px 20px;
+      background: linear-gradient(180deg, rgba(6, 7, 9, 0) 0%, rgba(6, 7, 9, 0.78) 55%, rgba(6, 7, 9, 0.94) 100%);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .showcase-caption h2 {
+      margin: 0 0 4px;
+      font-size: clamp(18px, 2.4vw, 24px);
+      color: #ffffff;
+      letter-spacing: -0.02em;
+    }
+    .showcase-caption p {
+      margin: 0;
+      font-size: 13px;
+      color: rgba(244, 245, 247, 0.8);
+    }
+    .showcase-thumbs {
+      display: flex;
+      gap: 8px;
+    }
+    .thumb-btn {
+      padding: 0;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      overflow: hidden;
+      width: 96px;
+      height: 54px;
+      cursor: pointer;
+      background: #000;
+      opacity: 0.72;
+      transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    }
+    .thumb-btn:hover { opacity: 0.95; transform: translateY(-1px); }
+    .thumb-btn.is-active {
+      border-color: var(--accent);
+      opacity: 1;
+      box-shadow: 0 0 0 2px rgba(212, 255, 63, 0.25);
+    }
+    .thumb-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(212, 255, 63, 0.14);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    html[data-theme="light"] .hero-badge {
+      background: rgba(17, 24, 39, 0.08);
+      color: var(--ink);
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(26px, 4vw, 34px);
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .cta-row .btn {
+      padding: 10px 18px;
+      font-size: 14px;
+      border-radius: 10px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .steps {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 16px;
+    }
+    .steps h2 {
+      margin: 0 0 12px;
+      font-size: 17px;
+      letter-spacing: -0.01em;
+    }
+    .steps p.sub {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+    .steps ol {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.8;
+    }
+    .steps li { margin-bottom: 8px; }
+    .steps li strong { color: var(--ink); }
+    .steps a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    html[data-theme="light"] .steps a { color: #1d4ed8; }
+    .steps code {
+      background: var(--surface-2);
+      color: var(--ink);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .guide-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .guide-tab {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .guide-tab.is-active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+    .guide-pane[hidden] { display: none; }
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .spec-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .spec-box .k {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .spec-box .v {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .model-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 8px;
+    }
+    .model-table th, .model-table td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .model-table th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .model-table td { color: var(--ink); }
+    .model-table td.num, .model-table th.num { text-align: right; white-space: nowrap; }
+    .faq-item {
+      border-top: 1px solid var(--border);
+      padding: 11px 0;
+    }
+    .faq-item:first-of-type { border-top: 0; padding-top: 2px; }
+    .faq-item summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+    .faq-item p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bridge-bar">
+      <div class="bridge-left">
+        <span class="status-pill">
+          <span class="dot" id="status-dot"></span>
+          <span id="status-text">로컬 서버 확인 중...</span>
+        </span>
+        <input id="local-url-input" class="url-input" type="url" value="http://127.0.0.1:8789" placeholder="http://127.0.0.1:8789 또는 https://...trycloudflare.com" aria-label="Ideogram Studio URL">
+        <button type="button" class="btn" id="reconnect-btn">다시 연결</button>
+      </div>
+      <div class="bridge-right">
+        <a class="btn" id="open-direct-btn" href="http://127.0.0.1:8789" target="_blank" rel="noopener noreferrer">새 창 열기 ↗</a>
+        <a class="btn btn-primary" id="download-top-btn" href="https://github.com/kangyou04/ideogram-local-studio/releases" target="_blank" rel="noopener noreferrer">로컬 앱 다운로드</a>
+      </div>
+    </div>
+
+    <iframe id="local-ideogram-frame" class="live-frame" title="Ideogram 4.6 Local Studio" hidden></iframe>
+
+    <main class="offline-wrap" id="guide-wrap">
+      <div class="showcase-stage" id="showcase-stage">
+        <img id="showcase-main-img" class="showcase-img" src="./assets/showcase-rooftop.jpg" alt="Ideogram 4.6 Cinematic Showcase">
+        <div class="showcase-overlay">
+          <div class="showcase-caption">
+            <h2 id="showcase-title">4K 시네마틱 타이포그래피 &amp; 리얼리즘</h2>
+            <p id="showcase-sub">네온 사인·물웅덩이 반사·볼류메트릭 조명까지 로컬 GPU에서 무료 무제한 생성</p>
+          </div>
+          <div class="showcase-thumbs" role="group" aria-label="Showcase selector">
+            <button type="button" class="thumb-btn is-active" data-shot="rooftop" title="네온 루프탑 타이포그래피">
+              <img src="./assets/showcase-rooftop.jpg" alt="Seoul neon rooftop ZERO WORK showcase">
+            </button>
+            <button type="button" class="thumb-btn" data-shot="coupe" title="브루탈리스트 워터 갤러리">
+              <img src="./assets/showcase-coupe.jpg" alt="Futuristic coupe brutalist gallery showcase">
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <span class="hero-badge" id="badge-text">로컬 GPU 전용 · 무료 무제한</span>
+      <h1 id="hero-title">Ideogram 4.6 Local Studio</h1>
+      <p class="lead" id="hero-desc">내 PC의 ComfyUI 위에서 복잡한 노드 연결 없이 Ideogram 4.6 Dev 4K 이미지 생성과 최대 3장 참조 정밀 편집을 실행하는 로컬 스튜디오입니다. 아래 로컬 앱을 실행하면 이 탭 안에 바로 연결됩니다.</p>
+
+      <div class="cta-row">
+        <button type="button" class="btn btn-primary" id="retry-main-btn">로컬 서버 다시 연결 (127.0.0.1:8789)</button>
+        <a class="btn" id="download-main-btn" href="https://github.com/kangyou04/ideogram-local-studio/releases" target="_blank" rel="noopener noreferrer">GitHub Releases에서 ZIP 받기 ↗</a>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3 id="c1-t">01 · 4K 텍스트 → 이미지</h3>
+          <p id="c1-d">1 MP ~ 8 MP(4K) 해상도, 비율 프리셋, Magic Prompt 자동 확장, 시드 고정 생성 지원</p>
+        </div>
+        <div class="card">
+          <h3 id="c2-t">02 · 멀티턴 정밀 편집</h3>
+          <p id="c2-d">최대 3장 동시 참조, SAM AI 객체 선택, 브러시·텍스트 레이어, Before/After 비교 및 MP4 저장</p>
+        </div>
+        <div class="card">
+          <h3 id="c3-t">03 · 3D 카메라 구도 연동</h3>
+          <p id="c3-d">Zero Work Studio 3D 카메라 구도 이미지 + 인물 레퍼런스를 넣어 각도·포즈를 그대로 유지</p>
+        </div>
+        <div class="card">
+          <h3 id="c4-t">04 · 원클릭 모델 설정</h3>
+          <p id="c4-d">ComfyUI 경로 자동 감지 후 Hugging Face Read 토큰으로 18.7GB 모델 4종 자동 다운로드</p>
+        </div>
+      </div>
+
+      <section class="steps">
+        <h2 id="steps-title">설치 및 연결 상세 가이드</h2>
+        <p class="sub" id="steps-sub">PC 환경에 따라 아래 탭에서 본인 상황에 맞는 절차를 선택해 따라 하시면 됩니다.</p>
+
+        <div class="guide-tabs" role="tablist" aria-label="설치 상황 선택">
+          <button type="button" class="guide-tab is-active" id="tab-new-btn" data-guide-tab="new" role="tab" aria-selected="true">처음 설치하는 분 (로컬 4단계)</button>
+          <button type="button" class="guide-tab" id="tab-existing-btn" data-guide-tab="existing" role="tab" aria-selected="false">이미 ComfyUI가 있는 분 (빠른 연결)</button>
+          <button type="button" class="guide-tab" id="tab-colab-btn" data-guide-tab="colab" role="tab" aria-selected="false">Google Colab 원격 연결 (Pro 권장)</button>
+        </div>
+
+        <div class="guide-pane" id="guide-pane-new">
+          <ol id="guide-list-new">
+            <li>
+              <strong>1단계 · ComfyUI 설치 및 실행 (<code>v0.48.1+</code> 필수)</strong><br>
+              <a href="https://github.com/comfyanonymous/ComfyUI" target="_blank" rel="noopener noreferrer">ComfyUI 공식 GitHub ↗</a>에서 Windows Portable 버전을 받아 압축을 풀고 실행합니다. 브라우저나 터미널에서 <code>http://127.0.0.1:8188</code>이 열려 있는 상태를 유지하세요.
+            </li>
+            <li>
+              <strong>2단계 · Ideogram Local Studio 다운로드 및 실행 (약 10 MB 미만)</strong><br>
+              <a href="https://github.com/kangyou04/ideogram-local-studio/releases" target="_blank" rel="noopener noreferrer">GitHub Releases 페이지 ↗</a>에서 최신 <code>ZIP</code>을 받아 압축을 푼 뒤, Windows는 <code>start.bat</code>을 더블클릭(macOS/Linux는 <code>python server.py</code>)해 <code>http://127.0.0.1:8789</code>를 켭니다.
+            </li>
+            <li>
+              <strong>3단계 · Hugging Face 라이선스 동의 &amp; Read 토큰 발급 (최초 1회 필수)</strong><br>
+              Ideogram 4.6 Dev는 라이선스 동의가 필요한 모델입니다.
+              <a href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy" target="_blank" rel="noopener noreferrer">ideogram-ai/Ideogram-4.6-dev-Comfy ↗</a>에 로그인 후 <strong>"Agree and access repository"</strong>를 누른 뒤,
+              <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">Hugging Face Access Tokens ↗</a>에서 <strong>Create new token → Read</strong>를 선택해 <code>hf_...</code> 토큰을 복사합니다.
+            </li>
+            <li>
+              <strong>4단계 · 원클릭 모델 4종 자동 다운로드 (총 18.73 GB) &amp; 연결</strong><br>
+              이 페이지 상단의 <strong>다시 연결</strong> 버튼을 누르면 로컬 스튜디오가 바로 열립니다. 스튜디오 안의 <strong>초기 설정</strong> 탭에서 <code>hf_...</code> 토큰을 붙여넣고 <strong>모델 4종 자동 다운로드</strong>를 클릭하세요. 상태가 <code>준비 완료 (4/4)</code>로 바뀌면 바로 4K 이미지 생성·정밀 편집을 쓸 수 있습니다.
+            </li>
+          </ol>
+        </div>
+
+        <div class="guide-pane" id="guide-pane-existing" hidden>
+          <ol id="guide-list-existing">
+            <li>
+              <strong>1단계 · 기존 ComfyUI 버전 확인 (<code>v0.48.1</code> 이상)</strong><br>
+              이미 사용 중인 ComfyUI가 구버전이면 Ideogram 4.6 노드가 인식되지 않습니다. 최신 버전으로 업데이트한 뒤 ComfyUI를 실행해 <code>http://127.0.0.1:8188</code>을 열어두세요.
+            </li>
+            <li>
+              <strong>2단계 · Ideogram Local Studio만 추가 실행</strong><br>
+              <a href="https://github.com/kangyou04/ideogram-local-studio/releases" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a>에서 <code>ideogram-local-studio</code> ZIP을 받아 <code>start.bat</code>(또는 <code>python server.py</code>)을 실행합니다.
+            </li>
+            <li>
+              <strong>3단계 · 기존 ComfyUI 폴더 연결 (중복 다운로드 없음)</strong><br>
+              상단 <strong>다시 연결</strong>을 눌러 스튜디오를 연 뒤 <strong>초기 설정</strong> 탭에서 기존 ComfyUI 경로를 확인합니다. 이미 아래 모델 4종을 받아두셨다면 중복 다운로드 없이 즉시 <code>준비 완료 (4/4)</code>로 인식되며, 없는 모델만 자동으로 받아집니다.
+            </li>
+          </ol>
+        </div>
+
+        <div class="guide-pane" id="guide-pane-colab" hidden>
+          <div class="spec-grid" style="margin-bottom:14px;">
+            <div class="spec-box">
+              <div class="k" id="ck1">Colab 무료 (T4 15GB · RAM 12.7GB)</div>
+              <div class="v" id="cv1" style="font-size:13px;font-weight:600;color:var(--muted);">18.73 GB 로딩 시 OOM·속도 저하 및 세션 제한 주의 (1 MP 테스트용)</div>
+            </div>
+            <div class="spec-box">
+              <div class="k" id="ck2">Colab Pro (L4 24GB / A100 40GB · 고용량 RAM)</div>
+              <div class="v" id="cv2" style="font-size:13px;font-weight:600;color:var(--ok);">2 MP ~ 4K 쾌적 실행 권장 · HTTPS 터널로 즉시 연결</div>
+            </div>
+          </div>
+          <ol id="guide-list-colab">
+            <li>
+              <strong>1단계 · 전용 Colab 노트북 다운로드 &amp; 열기</strong><br>
+              <a href="./Ideogram_4_6_Colab.ipynb" download="Ideogram_4_6_Colab.ipynb">Ideogram_4_6_Colab.ipynb 내려받기 ↓</a> 후 <a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Google Colab ↗</a>에 업로드하고, 상단 메뉴에서 <strong>런타임 → 런타임 유형 변경 → GPU(L4 / A100 권장)</strong>를 선택합니다.
+            </li>
+            <li>
+              <strong>2단계 · 셀 1~4 순서대로 실행 (HF Read 토큰 입력)</strong><br>
+              3번 셀에 <a href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy" target="_blank" rel="noopener noreferrer">라이선스 동의 ↗</a>를 마친 <code>hf_...</code> Read 토큰을 입력하고 4번 셀까지 실행하면 약 2~3분 내로 <code>https://xxxx.trycloudflare.com</code> 주소가 출력됩니다.
+            </li>
+            <li>
+              <strong>3단계 · 상단 주소칸에 터널 URL 붙여넣기 &amp; 연결</strong><br>
+              출력된 <code>https://xxxx.trycloudflare.com</code> 주소를 이 페이지 상단 주소칸에 붙여넣고 <strong>다시 연결</strong>을 누르면, 로컬 GPU 없이도 Zero Work Studio 탭 안에서 바로 실행됩니다. (Colab 세션 종료 시 디스크가 초기화되므로 재접속 시 4번 셀을 다시 실행하세요.)
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="steps">
+        <h2 id="spec-title">권장 PC 사양 및 다운로드 용량 안내</h2>
+        <div class="spec-grid">
+          <div class="spec-box">
+            <div class="k" id="sk1">권장 GPU (VRAM)</div>
+            <div class="v" id="sv1">NVIDIA 16GB 이상</div>
+          </div>
+          <div class="spec-box">
+            <div class="k" id="sk2">8~12GB GPU 사용 시</div>
+            <div class="v" id="sv2">1 MP ~ 2 MP 해상도 권장</div>
+          </div>
+          <div class="spec-box">
+            <div class="k" id="sk3">필요 디스크 여유 공간</div>
+            <div class="v" id="sv3">약 25 ~ 30 GB (RAM 32GB 권장)</div>
+          </div>
+          <div class="spec-box">
+            <div class="k" id="sk4">필수 모델 4종 총 용량</div>
+            <div class="v" id="sv4">18.73 GB (최초 1회 다운로드)</div>
+          </div>
+        </div>
+
+        <table class="model-table" aria-label="필수 모델 4종 용량 및 경로">
+          <thead>
+            <tr>
+              <th id="th-role">용도</th>
+              <th id="th-file">파일명</th>
+              <th id="th-dir">ComfyUI 저장 폴더</th>
+              <th class="num" id="th-size">용량</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td id="mr1">DiT 메인 모델 (int8)</td>
+              <td><code>ideogram_4.6_int8_convrot.safetensors</code></td>
+              <td><code>ComfyUI/models/diffusion_models/</code></td>
+              <td class="num">8.93 GB</td>
+            </tr>
+            <tr>
+              <td id="mr2">텍스트 인코더 (Qwen3-VL 8B)</td>
+              <td><code>qwen3vl_8b_int8_convrot.safetensors</code></td>
+              <td><code>ComfyUI/models/text_encoders/</code></td>
+              <td class="num">8.71 GB</td>
+            </tr>
+            <tr>
+              <td id="mr3">Magic Prompt LoRA</td>
+              <td><code>qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors</code></td>
+              <td><code>ComfyUI/models/loras/</code></td>
+              <td class="num">0.78 GB</td>
+            </tr>
+            <tr>
+              <td id="mr4">VAE</td>
+              <td><code>flux2-vae.safetensors</code></td>
+              <td><code>ComfyUI/models/vae/</code></td>
+              <td class="num">0.31 GB</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="steps">
+        <h2 id="faq-title">자주 묻는 질문 &amp; 연결 문제 해결</h2>
+        <details class="faq-item">
+          <summary id="fq1">‘다시 연결’을 눌렀는데도 로컬 서버 미실행으로 떠요</summary>
+          <p id="fa1"><code>ideogram-local-studio</code> 폴더의 <code>start.bat</code>(또는 <code>python server.py</code>) 창이 켜져 있는지 확인해 주세요. 기본 포트는 <code>http://127.0.0.1:8789</code>이며, 다른 포트로 실행했다면 상단 주소 입력칸을 수정한 뒤 <strong>다시 연결</strong>을 누르시면 됩니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary id="fq2">스튜디오는 열렸는데 우측 상단에 ‘ComfyUI 연결 끊김 (8188)’이 떠요</summary>
+          <p id="fa2">로컬 스튜디오 UI(<code>8789</code>)는 켜졌지만 실제 이미지를 계산하는 <strong>ComfyUI(<code>8188</code>)</strong>가 아직 실행되지 않은 상태입니다. PC에서 ComfyUI를 먼저 실행해 <code>127.0.0.1:8188</code>이 열리면 자동으로 녹색 연결 상태로 바뀝니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary id="fq3">RTX 5060 Ti 16GB 기준 생성 속도는 어느 정도인가요?</summary>
+          <p id="fa3"><code>int8_convrot</code> 12스텝 실측 기준 <strong>2 MP(1184×1760)</strong>는 텍스트→이미지 약 65초·정밀 편집 약 46초, <strong>2K+(4 MP)</strong>는 약 79~111초, <strong>4K(8 MP)</strong>는 약 4분 15초~5분 21초 소요됩니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary id="fq4">웹에서 바로 돌리지 않고 로컬 PC에 설치하는 이유는 무엇인가요?</summary>
+          <p id="fa4">Ideogram 4.6 Dev는 모델만 18.73 GB에 달해 브라우저 메모리로 실행할 수 없으며, Ideogram 4.6 Non-Commercial Model Agreement(비상업 및 연 매출 100만 달러 미만 상업 이용 무료 · 공용 호스팅 API 재판매 불가)를 준수하면서 무료 무제한으로 쓰기 위해 본인 PC의 로컬 GPU로 실행하는 구조입니다.</p>
+        </details>
+      </section>
+
+      <p class="note" id="license-note">※ Ideogram 4.6 Dev 모델은 18.7GB 대용량 가중치이며 Ideogram 4.6 Non-Commercial Model Agreement(호스팅 API 재판매 불가)를 준수하기 위해 웹 서버가 아닌 사용자 본인의 로컬 GPU(권장 NVIDIA 16GB VRAM)에서 실행됩니다.</p>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem("ai-photo-upscale.theme");
+        document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
+      } catch (e) {}
+
+      var params = new URLSearchParams(window.location.search);
+      var lang = params.get("lang") || "ko";
+
+      var I18N = {
+        ko: {
+          checking: "로컬 서버 확인 중...",
+          online: "로컬 Ideogram 4.6 연결됨",
+          offline: "로컬 서버 미실행",
+          reconnect: "다시 연결",
+          openDirect: "새 창 열기 ↗",
+          downloadTop: "로컬 앱 다운로드",
+          badge: "로컬 GPU 전용 · 무료 무제한",
+          desc: "내 PC의 ComfyUI 위에서 복잡한 노드 연결 없이 Ideogram 4.6 Dev 4K 이미지 생성과 최대 3장 참조 정밀 편집을 실행하는 로컬 스튜디오입니다. 아래 로컬 앱을 실행하면 이 탭 안에 바로 연결됩니다.",
+          retryMain: "로컬 서버 다시 연결",
+          dlMain: "GitHub Releases에서 ZIP 받기 ↗",
+          c1t: "01 · 4K 텍스트 → 이미지",
+          c1d: "1 MP ~ 8 MP(4K) 해상도, 비율 프리셋, Magic Prompt 자동 확장, 시드 고정 생성 지원",
+          c2t: "02 · 멀티턴 정밀 편집",
+          c2d: "최대 3장 동시 참조, SAM AI 객체 선택, 브러시·텍스트 레이어, Before/After 비교 및 MP4 저장",
+          c3t: "03 · 3D 카메라 구도 연동",
+          c3d: "Zero Work Studio 3D 카메라 구도 이미지 + 인물 레퍼런스를 넣어 각도·포즈를 그대로 유지",
+          c4t: "04 · 원클릭 모델 설정",
+          c4d: "ComfyUI 경로 자동 감지 후 Hugging Face Read 토큰으로 18.7GB 모델 4종 자동 다운로드",
+          stepsTitle: "설치 및 연결 상세 가이드",
+          stepsSub: "PC 환경에 따라 아래 탭에서 본인 상황에 맞는 절차를 선택해 따라 하시면 됩니다.",
+          tabNew: "처음 설치하는 분 (로컬 4단계)",
+          tabExisting: "이미 ComfyUI가 있는 분 (빠른 연결)",
+          tabColab: "Google Colab 원격 연결 (Pro 권장)",
+          ck: ["Colab 무료 (T4 15GB · RAM 12.7GB)", "Colab Pro (L4 24GB / A100 40GB · 고용량 RAM)"],
+          cv: ["18.73 GB 로딩 시 OOM·속도 저하 및 세션 제한 주의 (1 MP 테스트용)", "2 MP ~ 4K 쾌적 실행 권장 · HTTPS 터널로 즉시 연결"],
+          specTitle: "권장 PC 사양 및 다운로드 용량 안내",
+          sk: ["권장 GPU (VRAM)", "8~12GB GPU 사용 시", "필요 디스크 여유 공간", "필수 모델 4종 총 용량"],
+          sv: ["NVIDIA 16GB 이상", "1 MP ~ 2 MP 해상도 권장", "약 25 ~ 30 GB (RAM 32GB 권장)", "18.73 GB (최초 1회 다운로드)"],
+          th: ["용도", "파일명", "ComfyUI 저장 폴더", "용량"],
+          mr: ["DiT 메인 모델 (int8)", "텍스트 인코더 (Qwen3-VL 8B)", "Magic Prompt LoRA", "VAE"],
+          faqTitle: "자주 묻는 질문 & 연결 문제 해결",
+          note: "※ Ideogram 4.6 Dev 모델은 18.7GB 대용량 가중치이며 Ideogram 4.6 Non-Commercial Model Agreement(호스팅 API 재판매 불가)를 준수하기 위해 웹 서버가 아닌 사용자 본인의 로컬 GPU(권장 NVIDIA 16GB VRAM)에서 실행됩니다."
+        },
+        en: {
+          checking: "Checking local server...",
+          online: "Local Ideogram 4.6 Connected",
+          offline: "Local server not running",
+          reconnect: "Reconnect",
+          openDirect: "Open in new tab ↗",
+          downloadTop: "Download Local App",
+          badge: "Local GPU · Free Unlimited",
+          desc: "Run Ideogram 4.6 Dev 4K image generation and 3-image multi-turn precision editing on top of your local ComfyUI without node wiring. Start the local app below to connect right inside this tab.",
+          retryMain: "Reconnect Local Server",
+          dlMain: "Get ZIP from GitHub Releases ↗",
+          c1t: "01 · 4K Text to Image",
+          c1d: "1 MP to 8 MP (4K), aspect presets, Magic Prompt expansion, and seed lock.",
+          c2t: "02 · Multi-turn Precision Edit",
+          c2d: "Up to 3 reference images, SAM object selection, brush/text layers, Before/After MP4 export.",
+          c3t: "03 · 3D Camera Studio Bridge",
+          c3d: "Pair 3D Camera poses with character references to preserve angle, framing, and gaze.",
+          c4t: "04 · One-Click Model Setup",
+          c4d: "Auto-detects ComfyUI and downloads the 4 required models (18.7 GB) with your HF Read token.",
+          stepsTitle: "Detailed Setup & Connection Guide",
+          stepsSub: "Choose the tab below that matches your current PC setup.",
+          tabNew: "First-Time Setup (Local 4 Steps)",
+          tabExisting: "Already Have ComfyUI (Quick Connect)",
+          tabColab: "Google Colab Remote (Pro Rec.)",
+          ck: ["Colab Free (T4 15GB · 12.7GB RAM)", "Colab Pro (L4 24GB / A100 40GB · High-RAM)"],
+          cv: ["May hit OOM or session limits with 18.73 GB weights (1 MP testing only)", "Smooth 2 MP–4K generation · Instant HTTPS tunnel connection"],
+          colabHtml: '<li><strong>Step 1 · Download &amp; open the Colab notebook</strong><br>Download <a href="./Ideogram_4_6_Colab.ipynb" download="Ideogram_4_6_Colab.ipynb">Ideogram_4_6_Colab.ipynb ↓</a>, upload it to <a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Google Colab ↗</a>, and select <strong>Runtime → Change runtime type → GPU (L4 / A100 recommended)</strong>.</li><li><strong>Step 2 · Run cells 1–4 with your HF Read token</strong><br>Paste your <code>hf_...</code> Read token (after accepting the license) in Cell 3 and run Cell 4 to receive a <code>https://xxxx.trycloudflare.com</code> tunnel URL.</li><li><strong>Step 3 · Paste the tunnel URL above &amp; click Reconnect</strong><br>Paste the <code>https://xxxx.trycloudflare.com</code> address into the URL box at the top and click <strong>Reconnect</strong> to run Ideogram 4.6 right inside this tab.</li>',
+          newHtml: '<li><strong>Step 1 · Install &amp; run ComfyUI (<code>v0.48.1+</code> required)</strong><br>Download Windows Portable from <a href="https://github.com/comfyanonymous/ComfyUI" target="_blank" rel="noopener noreferrer">Official ComfyUI GitHub ↗</a>, extract, and launch so <code>http://127.0.0.1:8188</code> is running.</li><li><strong>Step 2 · Download &amp; launch Ideogram Local Studio (&lt; 10 MB)</strong><br>Get the latest <code>ZIP</code> from <a href="https://github.com/kangyou04/ideogram-local-studio/releases" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a>, extract, and run <code>start.bat</code> (or <code>python server.py</code>) to open <code>http://127.0.0.1:8789</code>.</li><li><strong>Step 3 · Accept Hugging Face license &amp; create Read token (one-time)</strong><br>Sign in to <a href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy" target="_blank" rel="noopener noreferrer">ideogram-ai/Ideogram-4.6-dev-Comfy ↗</a> and click <strong>"Agree and access repository"</strong>, then create a <strong>Read</strong> token (<code>hf_...</code>) at <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">HF Access Tokens ↗</a>.</li><li><strong>Step 4 · One-click download of 4 models (18.73 GB) &amp; connect</strong><br>Click <strong>Reconnect</strong> above, open the <strong>Setup</strong> tab inside the studio, paste your <code>hf_...</code> token, and click <strong>Auto-Download 4 Models</strong>. Once it shows <code>Ready (4/4)</code>, you can generate 4K images immediately.</li>',
+          existingHtml: '<li><strong>Step 1 · Update ComfyUI to <code>v0.48.1+</code></strong><br>Ensure your existing ComfyUI is updated to <code>v0.48.1</code> or newer and running on <code>http://127.0.0.1:8188</code>.</li><li><strong>Step 2 · Launch Ideogram Local Studio</strong><br>Download the <code>ideogram-local-studio</code> ZIP from <a href="https://github.com/kangyou04/ideogram-local-studio/releases" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a> and run <code>start.bat</code> (or <code>python server.py</code>).</li><li><strong>Step 3 · Point to existing ComfyUI folder (no re-download)</strong><br>Click <strong>Reconnect</strong> above and confirm your ComfyUI path in the <strong>Setup</strong> tab. Already downloaded models are detected immediately as <code>Ready (4/4)</code> without duplicating files.</li>',
+          specTitle: "Recommended PC Specs & Download Size",
+          sk: ["Recommended GPU (VRAM)", "8–12 GB GPUs", "Free Disk Space", "4 Required Models Total"],
+          sv: ["NVIDIA 16 GB+ VRAM", "1 MP – 2 MP recommended", "~25 – 30 GB (32 GB RAM rec.)", "18.73 GB (one-time download)"],
+          th: ["Role", "Filename", "ComfyUI Folder", "Size"],
+          mr: ["DiT Main Model (int8)", "Text Encoder (Qwen3-VL 8B)", "Magic Prompt LoRA", "VAE"],
+          faqTitle: "FAQ & Troubleshooting",
+          fq: [
+            "Still shows 'Local server not running' after clicking Reconnect",
+            "Studio opens, but top-right shows 'ComfyUI Disconnected (8188)'",
+            "How fast is generation on an RTX 5060 Ti 16GB?",
+            "Why does this run locally instead of in the browser?"
+          ],
+          fa: [
+            "Check that <code>start.bat</code> (or <code>python server.py</code>) is running on <code>http://127.0.0.1:8789</code>. If you used a custom port, update the URL input above and click <strong>Reconnect</strong>.",
+            "The local UI (<code>8789</code>) is connected, but <strong>ComfyUI (<code>8188</code>)</strong> is not running yet. Start ComfyUI and the status turns green automatically.",
+            "Measured with <code>int8_convrot</code> (12 steps): <strong>2 MP</strong> takes ~65s (edit ~46s), <strong>2K+ (4 MP)</strong> ~79–111s, and <strong>4K (8 MP)</strong> ~4m 15s–5m 21s.",
+            "Ideogram 4.6 Dev weights total 18.73 GB (far beyond browser memory) and require local execution to comply with the Ideogram 4.6 Non-Commercial Model Agreement (no hosted API resale)."
+          ],
+          note: "Ideogram 4.6 Dev (18.7 GB) runs on your local GPU (16 GB VRAM recommended) to comply with the Ideogram 4.6 Non-Commercial Model Agreement (no hosted API resale)."
+        },
+        ja: {
+          checking: "ローカルサーバーを確認中...",
+          online: "ローカル Ideogram 4.6 接続済み",
+          offline: "ローカルサーバー未起動",
+          reconnect: "再接続",
+          openDirect: "新しいタブで開く ↗",
+          downloadTop: "ローカルアプリ取得",
+          badge: "ローカルGPU専用 · 無料無制限",
+          desc: "ローカルPCのComfyUI上で複雑なノード接続なしに、Ideogram 4.6 Dev 4K画像生成と最大3枚参照の精密編集を実行できます。下のローカルアプリを起動するとこのタブ内に接続されます。",
+          retryMain: "ローカルサーバーに再接続",
+          dlMain: "GitHub ReleasesからZIPを入手 ↗",
+          c1t: "01 · 4K テキスト→画像生成",
+          c1d: "1 MP〜8 MP(4K)解像度、比率プリセット、Magic Prompt自動拡張、シード固定に対応。",
+          c2t: "02 · マルチターン精密編集",
+          c2d: "最大3枚同時参照、SAMオブジェクト選択、ブラシ・テキストレイヤー、Before/After MP4出力。",
+          c3t: "03 · 3Dカメラ構図連携",
+          c3d: "3Dカメラの構図画像と人物リファレンスを組み合わせてアングルやポーズを維持。",
+          c4t: "04 · ワンクリックモデル設定",
+          c4d: "ComfyUIを自動検出し、HF Readトークンで必須モデル4種(18.73 GB)を自動ダウンロード。",
+          stepsTitle: "インストール・接続詳細ガイド",
+          stepsSub: "PC環境に合わせて下のタブから手順を選択してください。",
+          tabNew: "初めて導入する方（ローカル4ステップ）",
+          tabExisting: "ComfyUI導入済みの方（クイック接続）",
+          tabColab: "Google Colab リモート接続（Pro推奨）",
+          ck: ["Colab 無料（T4 15GB · RAM 12.7GB）", "Colab Pro（L4 24GB / A100 40GB · 高RAM）"],
+          cv: ["18.73 GB読み込み時にOOMやセッション制限に注意（1 MPテスト向け）", "2 MP〜4K快適動作を推奨 · HTTPSトンネルで即接続"],
+          colabHtml: '<li><strong>ステップ1 · Colabノートブックを入手して開く</strong><br><a href="./Ideogram_4_6_Colab.ipynb" download="Ideogram_4_6_Colab.ipynb">Ideogram_4_6_Colab.ipynbをダウンロード ↓</a>し、<a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Google Colab ↗</a>へアップロード後、<strong>ランタイム → GPU（L4 / A100推奨）</strong>を選択します。</li><li><strong>ステップ2 · セル1〜4を順に実行（HF Readトークン入力）</strong><br>セル3に規約同意済みの<code>hf_...</code>トークンを入力しセル4まで実行すると、<code>https://xxxx.trycloudflare.com</code>が発行されます。</li><li><strong>ステップ3 · 上部URL欄に貼り付けて「再接続」</strong><br>発行された<code>https://xxxx.trycloudflare.com</code>を上部のURL入力欄に貼り付けて<strong>再接続</strong>を押すと、このタブ内ですぐ利用できます。</li>',
+          newHtml: '<li><strong>ステップ1 · ComfyUIの導入と起動（<code>v0.48.1+</code>必須）</strong><br><a href="https://github.com/comfyanonymous/ComfyUI" target="_blank" rel="noopener noreferrer">ComfyUI公式GitHub ↗</a>からWindows Portableを入手して起動し、<code>http://127.0.0.1:8188</code>を開いた状態にします。</li><li><strong>ステップ2 · Ideogram Local Studioの取得と起動（10 MB未満）</strong><br><a href="https://github.com/kangyou04/ideogram-local-studio/releases" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a>から最新<code>ZIP</code>を解凍し、<code>start.bat</code>（または<code>python server.py</code>）を実行して<code>http://127.0.0.1:8789</code>を起動します。</li><li><strong>ステップ3 · Hugging Face規約同意 &amp; Readトークン発行（初回のみ）</strong><br><a href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy" target="_blank" rel="noopener noreferrer">ideogram-ai/Ideogram-4.6-dev-Comfy ↗</a>で<strong>"Agree and access repository"</strong>をクリックし、<a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">HF Access Tokens ↗</a>で<strong>Read</strong>トークン（<code>hf_...</code>）を発行します。</li><li><strong>ステップ4 · モデル4種（計18.73 GB）自動ダウンロード &amp; 接続</strong><br>上部の<strong>再接続</strong>をクリック後、スタジオ内の<strong>初期設定</strong>タブに<code>hf_...</code>を入力し<strong>モデル4種自動ダウンロード</strong>を実行します。<code>準備完了 (4/4)</code>になればすぐ使えます。</li>',
+          existingHtml: '<li><strong>ステップ1 · ComfyUIを<code>v0.48.1+</code>に更新</strong><br>既存のComfyUIを最新版に更新し、<code>http://127.0.0.1:8188</code>で起動しておきます。</li><li><strong>ステップ2 · Ideogram Local Studioのみ追加起動</strong><br><a href="https://github.com/kangyou04/ideogram-local-studio/releases" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a>からZIPを取得し、<code>start.bat</code>（または<code>python server.py</code>）を実行します。</li><li><strong>ステップ3 · 既存ComfyUIフォルダを接続（重複DLなし）</strong><br><strong>再接続</strong>を押して<strong>初期設定</strong>タブでComfyUIパスを確認すると、配置済みモデルはそのまま<code>準備完了 (4/4)</code>として認識されます。</li>',
+          specTitle: "推奨PCスペックとダウンロード容量",
+          sk: ["推奨GPU (VRAM)", "8〜12GB GPUの場合", "必要空き容量", "必須モデル4種 合計容量"],
+          sv: ["NVIDIA 16GB以上", "1 MP〜2 MP解像度を推奨", "約25〜30 GB（RAM 32GB推奨）", "18.73 GB（初回のみ）"],
+          th: ["用途", "ファイル名", "ComfyUI保存先フォルダ", "容量"],
+          mr: ["DiTメインモデル (int8)", "テキストエンコーダ (Qwen3-VL 8B)", "Magic Prompt LoRA", "VAE"],
+          faqTitle: "よくある質問・トラブルシューティング",
+          fq: [
+            "「再接続」を押してもローカルサーバー未起動のままです",
+            "スタジオは開くのに右上に「ComfyUI未接続 (8188)」と出ます",
+            "RTX 5060 Ti 16GBでの生成速度はどのくらいですか？",
+            "ブラウザではなくローカルPCに導入する理由は？"
+          ],
+          fa: [
+            "<code>start.bat</code>（または<code>python server.py</code>）が<code>http://127.0.0.1:8789</code>で起動しているか確認してください。",
+            "ローカルUI（<code>8789</code>）は接続済みですが、推論元の<strong>ComfyUI（<code>8188</code>）</strong>が未起動です。ComfyUIを起動すると自動接続されます。",
+            "<code>int8_convrot</code> 12ステップ実測で<strong>2 MP</strong>は約65秒（編集約46秒）、<strong>2K+(4 MP)</strong>は約79〜111秒、<strong>4K(8 MP)</strong>は約4分15秒〜5分21秒です。",
+            "モデル容量が18.73 GBありブラウザでは実行できない点と、Ideogram 4.6ライセンス（ホスティングAPI再販禁止）を遵守するためローカルGPU実行を採用しています。"
+          ],
+          note: "※ Ideogram 4.6 Dev（18.73 GB）はホスティングAPI再販禁止ライセンスを遵守するため、ご自身のローカルGPU（NVIDIA 16GB VRAM推奨）で実行されます。"
+        },
+        zh: {
+          checking: "正在检测本地服务器...",
+          online: "本地 Ideogram 4.6 已连接",
+          offline: "本地服务器未运行",
+          reconnect: "重新连接",
+          openDirect: "新窗口打开 ↗",
+          downloadTop: "下载本地应用",
+          badge: "本地 GPU 专用 · 免费无限",
+          desc: "在本地 ComfyUI 上无需复杂节点连线，即可运行 Ideogram 4.6 Dev 4K 图像生成与最多 3 图参考精细编辑。启动下方本地应用后将直接接入此标签页。",
+          retryMain: "重新连接本地服务器",
+          dlMain: "前往 GitHub Releases 下载 ZIP ↗",
+          c1t: "01 · 4K 文生图",
+          c1d: "支持 1 MP–8 MP(4K) 分辨率、比例预设、Magic Prompt 自动扩展与固定种子。",
+          c2t: "02 · 多轮精细编辑",
+          c2d: "支持最多 3 张参考图、SAM 智能选区、画笔/文字图层与 Before/After 对比 MP4 导出。",
+          c3t: "03 · 3D 运镜构图联动",
+          c3d: "结合 3D 相机构图与人物参考图，精准保持视角、姿态与视线方向。",
+          c4t: "04 · 一键模型配置",
+          c4d: "自动识别 ComfyUI 路径，使用 Hugging Face Read 令牌一键下载 4 个必需模型（18.73 GB）。",
+          stepsTitle: "详细安装与连接指南",
+          stepsSub: "请根据您的电脑环境选择下方对应标签页按步骤操作。",
+          tabNew: "首次安装（本地 4 步）",
+          tabExisting: "已有 ComfyUI（快速连接）",
+          tabColab: "Google Colab 远程连接（推荐 Pro）",
+          ck: ["Colab 免费版（T4 15GB · 12.7GB 内存）", "Colab Pro（L4 24GB / A100 40GB · 高内存）"],
+          cv: ["加载 18.73 GB 权重易出现显存/内存不足或会话限制（仅限 1 MP 测试）", "推荐流畅运行 2 MP–4K · HTTPS 隧道一键接入"],
+          colabHtml: '<li><strong>第 1 步 · 下载并打开专用 Colab 笔记本</strong><br>点击下载 <a href="./Ideogram_4_6_Colab.ipynb" download="Ideogram_4_6_Colab.ipynb">Ideogram_4_6_Colab.ipynb ↓</a>，上传至 <a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Google Colab ↗</a>，在菜单中选择<strong>代码执行程序 → 更改运行时类型 → GPU（推荐 L4 / A100）</strong>。</li><li><strong>第 2 步 · 依次运行单元格 1–4（填入 HF Read 令牌）</strong><br>在第 3 格填入已同意协议的 <code>hf_...</code> 令牌并运行第 4 格，即可获得 <code>https://xxxx.trycloudflare.com</code> 隧道地址。</li><li><strong>第 3 步 · 粘贴隧道地址到顶部并点击“重新连接”</strong><br>将生成的 <code>https://xxxx.trycloudflare.com</code> 粘贴到页面顶部地址栏后点击<strong>重新连接</strong>，即可无需本地显卡直接在本页运行。</li>',
+          newHtml: '<li><strong>第 1 步 · 安装并启动 ComfyUI（需 <code>v0.48.1+</code>）</strong><br>前往 <a href="https://github.com/comfyanonymous/ComfyUI" target="_blank" rel="noopener noreferrer">ComfyUI 官方 GitHub ↗</a> 下载 Windows 便携版并启动，保持 <code>http://127.0.0.1:8188</code> 运行。</li><li><strong>第 2 步 · 下载并启动 Ideogram Local Studio（&lt; 10 MB）</strong><br>在 <a href="https://github.com/kangyou04/ideogram-local-studio/releases" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a> 下载最新 <code>ZIP</code> 解压，运行 <code>start.bat</code>（或 <code>python server.py</code>）启动 <code>http://127.0.0.1:8789</code>。</li><li><strong>第 3 步 · 同意 Hugging Face 协议并获取 Read 令牌（仅首次）</strong><br>登录 <a href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy" target="_blank" rel="noopener noreferrer">ideogram-ai/Ideogram-4.6-dev-Comfy ↗</a> 点击 <strong>"Agree and access repository"</strong>，再前往 <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">HF Access Tokens ↗</a> 创建 <strong>Read</strong> 令牌（<code>hf_...</code>）。</li><li><strong>第 4 步 · 一键下载 4 个模型（共 18.73 GB）并连接</strong><br>点击上方<strong>重新连接</strong>，进入工作室内的<strong>初始设置</strong>粘贴 <code>hf_...</code> 并点击<strong>自动下载 4 个模型</strong>，显示<code>准备完成 (4/4)</code>即可开始 4K 生成。</li>',
+          existingHtml: '<li><strong>第 1 步 · 将 ComfyUI 更新至 <code>v0.48.1+</code></strong><br>确保现有 ComfyUI 已升级至 <code>v0.48.1</code> 及以上并运行于 <code>http://127.0.0.1:8188</code>。</li><li><strong>第 2 步 · 仅启动 Ideogram Local Studio</strong><br>从 <a href="https://github.com/kangyou04/ideogram-local-studio/releases" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a> 下载 ZIP 并运行 <code>start.bat</code>（或 <code>python server.py</code>）。</li><li><strong>第 3 步 · 关联现有 ComfyUI 目录（无需重复下载）</strong><br>点击上方<strong>重新连接</strong>并在<strong>初始设置</strong>确认 ComfyUI 路径，已有模型会直接识别为<code>准备完成 (4/4)</code>。</li>',
+          specTitle: "推荐电脑配置与下载容量",
+          sk: ["推荐显卡 (VRAM)", "8–12GB 显卡建议", "所需磁盘空间", "4 个必需模型总容量"],
+          sv: ["NVIDIA 16GB 及以上", "建议使用 1 MP–2 MP 分辨率", "约 25–30 GB（建议 32GB 内存）", "18.73 GB（仅首次下载）"],
+          th: ["用途", "文件名", "ComfyUI 存放目录", "容量"],
+          mr: ["DiT 主模型 (int8)", "文本编码器 (Qwen3-VL 8B)", "Magic Prompt LoRA", "VAE"],
+          faqTitle: "常见问题与连接排查",
+          fq: [
+            "点击“重新连接”后仍显示本地服务器未运行",
+            "界面已打开但右上角提示“ComfyUI 未连接 (8188)”",
+            "RTX 5060 Ti 16GB 的生成速度如何？",
+            "为什么需要在本地电脑运行而不是直接在网页推理？"
+          ],
+          fa: [
+            "请确认 <code>start.bat</code>（或 <code>python server.py</code>）正在 <code>http://127.0.0.1:8789</code> 运行；如修改过端口，请在上方输入框更改后点击<strong>重新连接</strong>。",
+            "本地界面（<code>8789</code>）已启动，但负责计算的 <strong>ComfyUI（<code>8188</code>）</strong> 尚未启动。开启 ComfyUI 后会自动变为绿色已连接。",
+            "<code>int8_convrot</code> 12 步实测：<strong>2 MP</strong> 约 65 秒（编辑约 46 秒），<strong>2K+(4 MP)</strong> 约 79–111 秒，<strong>4K(8 MP)</strong> 约 4 分 15 秒–5 分 21 秒。",
+            "Ideogram 4.6 Dev 模型高达 18.73 GB 无法在浏览器直接运行，且为遵守官方非商业托管协议（禁止转售托管 API），采用本地 GPU 免费无限运行。"
+          ],
+          note: "※ Ideogram 4.6 Dev（18.73 GB）为遵守官方协议（禁止托管 API 转售），需在用户本机 GPU（推荐 NVIDIA 16GB 显存）上运行。"
+        }
+      };
+      var T = I18N[lang] || I18N.en;
+      if (lang === "ko") T = I18N.ko;
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+
+      var statusDot = document.getElementById("status-dot");
+      var statusText = document.getElementById("status-text");
+      var urlInput = document.getElementById("local-url-input");
+      var reconnectBtn = document.getElementById("reconnect-btn");
+      var retryMainBtn = document.getElementById("retry-main-btn");
+      var openDirectBtn = document.getElementById("open-direct-btn");
+      var downloadTopBtn = document.getElementById("download-top-btn");
+      var downloadMainBtn = document.getElementById("download-main-btn");
+      var frame = document.getElementById("local-ideogram-frame");
+      var showcaseStage = document.getElementById("showcase-stage");
+      var showcaseMainImg = document.getElementById("showcase-main-img");
+      var showcaseTitle = document.getElementById("showcase-title");
+      var showcaseSub = document.getElementById("showcase-sub");
+      var thumbBtns = document.querySelectorAll(".thumb-btn[data-shot]");
+      var guideTabs = document.querySelectorAll(".guide-tab[data-guide-tab]");
+      var guidePaneNew = document.getElementById("guide-pane-new");
+      var guidePaneExisting = document.getElementById("guide-pane-existing");
+      var guidePaneColab = document.getElementById("guide-pane-colab");
+      var isOnline = false;
+
+      guideTabs.forEach(function (tabBtn) {
+        tabBtn.addEventListener("click", function () {
+          var target = tabBtn.dataset.guideTab;
+          guideTabs.forEach(function (b) {
+            var active = b.dataset.guideTab === target;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-selected", String(active));
+          });
+          if (guidePaneNew) guidePaneNew.hidden = target !== "new";
+          if (guidePaneExisting) guidePaneExisting.hidden = target !== "existing";
+          if (guidePaneColab) guidePaneColab.hidden = target !== "colab";
+        });
+      });
+
+      var SHOTS = {
+        rooftop: {
+          src: "./assets/showcase-rooftop.jpg",
+          title: {
+            ko: "4K 시네마틱 타이포그래피 & 리얼리즘",
+            en: "4K Cinematic Typography & Photorealism",
+            ja: "4K シネマティック・タイポグラフィ & リアリズム",
+            zh: "4K 电影级排版与超写实光影"
+          },
+          sub: {
+            ko: "네온 사인·물웅덩이 반사·볼류메트릭 조명까지 로컬 GPU에서 무료 무제한 생성",
+            en: "Sharp neon lettering, puddle reflections, and volumetric rain lighting rendered locally.",
+            ja: "ネオンサイン・水たまり反射・ボリューメトリック照明までローカルGPUで無料無制限生成",
+            zh: "霓虹招牌、雨地倒影与体积光效均可在本地 GPU 免费无限生成"
+          }
+        },
+        coupe: {
+          src: "./assets/showcase-coupe.jpg",
+          title: {
+            ko: "브루탈리스트 워터 갤러리 · 스튜디오 라이팅",
+            en: "Brutalist Water Gallery · Studio Lighting",
+            ja: "ブルータリスト・ウォーターギャラリー · スタジオ照明",
+            zh: "粗野主义水景画廊 · 影棚级布光"
+          },
+          sub: {
+            ko: "천장 채광 갓레이·바닥 수면 반사·정밀한 금속 질감을 8 MP(4K) 네이티브 해상도로 구현",
+            en: "Volumetric skylight shafts, mirror-like water reflections, and crisp metallic detail in 4K.",
+            ja: "天窓のゴッドレイ・水面反射・緻密な金属質感を8 MP(4K)ネイティブ解像度で描画",
+            zh: "以 8 MP(4K) 原生分辨率呈现天窗丁达尔光束、水面镜面反射与金属质感"
+          }
+        }
+      };
+
+      function selectShot(key) {
+        var shot = SHOTS[key] || SHOTS.rooftop;
+        showcaseMainImg.src = shot.src;
+        showcaseTitle.textContent = shot.title[lang] || shot.title.en;
+        showcaseSub.textContent = shot.sub[lang] || shot.sub.en;
+        thumbBtns.forEach(function (b) {
+          b.classList.toggle("is-active", b.dataset.shot === key);
+        });
+      }
+      thumbBtns.forEach(function (b) {
+        b.addEventListener("click", function () { selectShot(b.dataset.shot); });
+      });
+      selectShot("rooftop");
+
+      function syncViewMode() {
+        if (!isOnline) {
+          frame.hidden = true;
+          showcaseStage.hidden = false;
+          return;
+        }
+        showcaseStage.hidden = true;
+        frame.hidden = false;
+      }
+
+      reconnectBtn.textContent = T.reconnect;
+      openDirectBtn.textContent = T.openDirect;
+      downloadTopBtn.textContent = T.downloadTop;
+      document.getElementById("badge-text").textContent = T.badge;
+      document.getElementById("hero-desc").textContent = T.desc;
+      retryMainBtn.textContent = T.retryMain;
+      downloadMainBtn.textContent = T.dlMain;
+      document.getElementById("c1-t").textContent = T.c1t;
+      document.getElementById("c1-d").textContent = T.c1d;
+      document.getElementById("c2-t").textContent = T.c2t;
+      document.getElementById("c2-d").textContent = T.c2d;
+      document.getElementById("c3-t").textContent = T.c3t;
+      document.getElementById("c3-d").textContent = T.c3d;
+      document.getElementById("c4-t").textContent = T.c4t;
+      document.getElementById("c4-d").textContent = T.c4d;
+      document.getElementById("steps-title").textContent = T.stepsTitle;
+      document.getElementById("steps-sub").textContent = T.stepsSub;
+      document.getElementById("tab-new-btn").textContent = T.tabNew;
+      document.getElementById("tab-existing-btn").textContent = T.tabExisting;
+      document.getElementById("tab-colab-btn").textContent = T.tabColab;
+      if (T.ck && T.cv) {
+        document.getElementById("ck1").textContent = T.ck[0];
+        document.getElementById("cv1").textContent = T.cv[0];
+        document.getElementById("ck2").textContent = T.ck[1];
+        document.getElementById("cv2").textContent = T.cv[1];
+      }
+      if (T.newHtml) document.getElementById("guide-list-new").innerHTML = T.newHtml;
+      if (T.existingHtml) document.getElementById("guide-list-existing").innerHTML = T.existingHtml;
+      if (T.colabHtml) document.getElementById("guide-list-colab").innerHTML = T.colabHtml;
+      document.getElementById("spec-title").textContent = T.specTitle;
+      for (var si = 0; si < 4; si += 1) {
+        document.getElementById("sk" + (si + 1)).textContent = T.sk[si];
+        document.getElementById("sv" + (si + 1)).textContent = T.sv[si];
+        document.getElementById("mr" + (si + 1)).textContent = T.mr[si];
+      }
+      document.getElementById("th-role").textContent = T.th[0];
+      document.getElementById("th-file").textContent = T.th[1];
+      document.getElementById("th-dir").textContent = T.th[2];
+      document.getElementById("th-size").textContent = T.th[3];
+      document.getElementById("faq-title").textContent = T.faqTitle;
+      if (T.fq && T.fa) {
+        for (var fi = 0; fi < 4; fi += 1) {
+          document.getElementById("fq" + (fi + 1)).textContent = T.fq[fi];
+          document.getElementById("fa" + (fi + 1)).innerHTML = T.fa[fi];
+        }
+      }
+      document.getElementById("license-note").textContent = T.note;
+
+      function trackEvent(eventName, props) {
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: "zws-track", event: eventName, props: props || {} }, window.location.origin);
+          } else if (typeof window.umami?.track === "function") {
+            window.umami.track(eventName, props || {});
+          }
+        } catch (e) {}
+      }
+
+      var ALLOWED_BACKEND_RE = /^(https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?|https:\/\/[a-z0-9-]+\.trycloudflare\.com)$/i;
+
+      try {
+        var savedUrl = localStorage.getItem("zws.ideogramLocalUrl");
+        if (savedUrl && ALLOWED_BACKEND_RE.test(savedUrl)) {
+          urlInput.value = savedUrl;
+        }
+      } catch (e) {}
+
+      function getCleanBaseUrl() {
+        var raw = (urlInput.value || "http://127.0.0.1:8789").trim().replace(/\/+$/, "");
+        if (!ALLOWED_BACKEND_RE.test(raw)) {
+          raw = "http://127.0.0.1:8789";
+          urlInput.value = raw;
+        }
+        try { localStorage.setItem("zws.ideogramLocalUrl", raw); } catch (e) {}
+        openDirectBtn.href = raw;
+        return raw;
+      }
+
+      async function checkAndConnect() {
+        var baseUrl = getCleanBaseUrl();
+        statusDot.classList.remove("is-online");
+        statusText.textContent = T.checking;
+
+        var ctrl = new AbortController();
+        var timer = setTimeout(function () { ctrl.abort(); }, 2500);
+        try {
+          await fetch(baseUrl + "/api/status", {
+            mode: "no-cors",
+            cache: "no-store",
+            signal: ctrl.signal
+          });
+          clearTimeout(timer);
+          statusDot.classList.add("is-online");
+          statusText.textContent = T.online;
+          isOnline = true;
+          if (frame.src !== baseUrl + "/") {
+            frame.src = baseUrl + "/";
+          }
+          syncViewMode();
+          trackEvent("ideogram_connect_ok", { port: new URL(baseUrl).port || "8789" });
+        } catch (err) {
+          clearTimeout(timer);
+          statusDot.classList.remove("is-online");
+          statusText.textContent = T.offline;
+          isOnline = false;
+          syncViewMode();
+        }
+      }
+
+      reconnectBtn.addEventListener("click", checkAndConnect);
+      retryMainBtn.addEventListener("click", checkAndConnect);
+      urlInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") checkAndConnect();
+      });
+      downloadTopBtn.addEventListener("click", function () { trackEvent("ideogram_download_click", { pos: "top" }); });
+      downloadMainBtn.addEventListener("click", function () { trackEvent("ideogram_download_click", { pos: "main" }); });
+
+      checkAndConnect();
+    })();
+  </script>
+</body>
+</html>

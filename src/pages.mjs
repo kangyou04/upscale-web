@@ -135,6 +135,12 @@ const APP_OG_META = {
     ja: { title: "無料3Dカメラプロンプトスタジオ（100種ムーブ・16種天候FX）| Zero Work Studio", desc: "100種の3Dカメラワークと360°アングル・16種天候FXをプレビューし、AI動画用英語プロンプトを即コピー" },
     zh: { title: "免费 3D 相机运镜提示词工作室（100 种运镜 · 16 种天气）| Zero Work Studio", desc: "实时预览 100 种 3D 相机运镜、360° 视角与 16 种天气特效，一键复制 AI 视频英文提示词" },
   },
+  ideogram: {
+    ko: { title: "Ideogram 4.6 Local Studio (무료 로컬 GPU 4K 생성 · 정밀 편집) | Zero Work Studio", desc: "로컬 PC ComfyUI 위에서 복잡한 노드 연결 없이 Ideogram 4.6 Dev 4K 이미지 생성과 최대 3장 참조 정밀 편집을 무료 무제한으로 실행하세요" },
+    en: { title: "Ideogram 4.6 Local Studio (Free Local GPU 4K Generation & Editing) | Zero Work Studio", desc: "Run Ideogram 4.6 Dev 4K text-to-image and 3-image multi-turn precision editing locally on ComfyUI with zero node wiring" },
+    ja: { title: "Ideogram 4.6 Local Studio（無料ローカルGPU 4K生成・精密編集）| Zero Work Studio", desc: "ローカルPCのComfyUI上で複雑なノード接続なしにIdeogram 4.6 Dev 4K画像生成と最大3枚参照の精密編集を無料実行" },
+    zh: { title: "Ideogram 4.6 Local Studio（免费本地 GPU 4K 生成与精细编辑）| Zero Work Studio", desc: "在本地 ComfyUI 上无需复杂节点连接，免费无限运行 Ideogram 4.6 Dev 4K 图像生成与最多 3 图参考精细编辑" },
+  },
 };
 
 const APP_OG_IMAGES = {
@@ -142,6 +148,7 @@ const APP_OG_IMAGES = {
   voice: "/assets/og-voice.jpg",
   "3d": "/assets/og-3d.jpg",
   camera: "/assets/og-camera.jpg",
+  ideogram: "/assets/og-ideogram.jpg",
 };
 
 export function renderHomePage({ lang, origin, env, appParam = "" }) {
@@ -285,6 +292,10 @@ ${head}
         <a class="brand brand-tab" href="/camera-studio/?lang=${lang}" data-app-tab="camera" role="tab" aria-selected="false">
           <span class="brand-icon brand-icon--voice" aria-hidden="true">CAM</span>
           <span>${lang === "ko" ? "3D 카메라" : lang === "ja" ? "3Dカメラ" : lang === "zh" ? "3D 运镜" : "3D Camera"}</span>
+        </a>
+        <a class="brand brand-tab" href="/ideogram-studio/?lang=${lang}" data-app-tab="ideogram" role="tab" aria-selected="false">
+          <span class="brand-icon brand-icon--voice" aria-hidden="true">IG</span>
+          <span>${lang === "ko" ? "Ideogram 4.6" : "Ideogram 4.6"}</span>
         </a>
       </div>
       <nav class="topnav" id="upscale-topnav" aria-label="Primary">
@@ -809,6 +820,10 @@ ${head}
 
   <section id="camera-view" class="lyric-embed-section" hidden aria-label="3D Camera Prompt Studio">
     <iframe id="camera-frame" class="lyric-embed-frame" title="3D Camera Prompt Studio" loading="lazy"></iframe>
+  </section>
+
+  <section id="ideogram-view" class="lyric-embed-section" hidden aria-label="Ideogram 4.6 Local Studio">
+    <iframe id="ideogram-frame" class="lyric-embed-frame" title="Ideogram 4.6 Local Studio" loading="lazy"></iframe>
   </section>
 
   <footer class="mast-footer">
