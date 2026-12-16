@@ -77,6 +77,8 @@
           <button type="button" class="cam-btn" data-cam="top" data-i18n="camTop">위에서</button>
           <button type="button" class="cam-btn" id="spin-toggle" data-i18n="camSpin">자동 회전</button>
           <button type="button" class="cam-btn" id="sweep-toggle" data-i18n="camSweep">✨ 빛 스윕</button>
+          <button type="button" class="cam-btn" id="bloom-toggle" data-i18n="camBloom">✦ 네온 글로우</button>
+          <button type="button" class="cam-btn" id="wet-stage-toggle" data-i18n="camWetStage">🌊 젖은 바닥 반사</button>
         </div>
 
         <div class="video-bar" aria-label="영상 저장">
@@ -177,6 +179,7 @@ Studio</textarea>
             <button type="button" class="mat-chip" data-mat="liquid"><i class="swatch" style="background:linear-gradient(135deg,#ffffff,#d8e4f5,#64748b,#f8fafc)"></i>액체 크롬</button>
             <button type="button" class="mat-chip" data-mat="holo"><i class="swatch" style="background:linear-gradient(135deg,#ff9cee,#a0f0ff,#d4ff3f,#b28dff)"></i>홀로그램</button>
             <button type="button" class="mat-chip" data-mat="prism"><i class="swatch" style="background:linear-gradient(135deg,#ffffff,#a5f3fc,#c084fc,#38bdf8)"></i>크리스탈 굴절</button>
+            <button type="button" class="mat-chip" data-mat="neontube"><i class="swatch" style="background:linear-gradient(135deg,#ff3b9a,#00e5ff)"></i>네온 튜브</button>
             <button type="button" class="mat-chip" data-mat="lime"><i class="swatch" style="background:linear-gradient(135deg,#f6ff96,#e2f855,#7ca600)"></i>네온 라임</button>
             <button type="button" class="mat-chip" data-mat="clay"><i class="swatch" style="background:linear-gradient(135deg,#ff9eb5,#ff4d7d)"></i>젤리/클레이</button>
             <button type="button" class="mat-chip" data-mat="glass"><i class="swatch" style="background:linear-gradient(135deg,#dff8ff,#7dd3fc,#38bdf8)"></i>유리 글래스</button>
@@ -221,6 +224,10 @@ Studio</textarea>
           <label class="field">
             <span><span data-i18n="sweepSpeedLabel">빛 스윕 속도</span> (<span id="sweep-speed-val" class="mono">1.0x</span>)</span>
             <input id="sweep-speed-range" type="range" min="0.4" max="2.5" step="0.1" value="1.0">
+          </label>
+          <label class="field">
+            <span><span data-i18n="sweepAngleLabel">빛 스윕 각도</span> (<span id="sweep-angle-val" class="mono">25°</span>)</span>
+            <input id="sweep-angle-range" type="range" min="-90" max="90" step="5" value="25">
           </label>
         </div>
       </section>
