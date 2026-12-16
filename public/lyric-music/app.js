@@ -9,6 +9,18 @@ const THEMES = [
 ];
 
 const $ = id => document.getElementById(id);
+
+function trackEvent(eventName, props = {}) {
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'zws-track', event: eventName, props }, window.location.origin);
+    } else if (typeof window.umami?.track === 'function') {
+      window.umami.track(eventName, props);
+    }
+  } catch {
+    // Never let analytics break rendering flows.
+  }
+}
 const canvas = $('stage-canvas');
 const ctx = canvas.getContext('2d');
 const audio = $('audio');
@@ -718,6 +730,7 @@ $('render').addEventListener('click', async () => {
   }
   state.recording = true;
   state.cancelRequested = false;
+  trackEvent('lyric_render_start', { aspect: state.aspect, quality: state.quality, cuesCount: state.cues.length });
   $('result-actions').hidden = true;
   $('result-video').hidden = true;
   $('progress').hidden = false;
@@ -822,6 +835,7 @@ $('render').addEventListener('click', async () => {
     $('result-actions').hidden = false;
     $('progress').value = 100;
     setStatus(t().statusDone((blob.size / 1024 / 1024).toFixed(1), ext.toUpperCase()));
+    trackEvent('lyric_render_complete', { aspect: state.aspect, quality: state.quality, ext });
   } catch (err) {
     setStatus(t().statusFail(err?.message || 'Error'), true);
   } finally {
@@ -834,6 +848,10 @@ $('render').addEventListener('click', async () => {
     $('progress').hidden = true;
     updateReady();
   }
+});
+
+$('download')?.addEventListener('click', () => {
+  trackEvent('lyric_download', { aspect: state.aspect, ext: (state.resultName || '').split('.').pop() || 'webm' });
 });
 
 $('share-video').addEventListener('click', async () => {
