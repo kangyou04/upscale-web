@@ -619,6 +619,7 @@
     renderAtmospheres();
     renderModels();
     renderStudioControls();
+    updateOutputModeLabels();
     updateStudioPrompt();
     updateTranslateHint();
   }
@@ -1219,7 +1220,150 @@
     if (file && file.type.startsWith("image/")) loadCustomPhotoFile(file);
   });
 
-  // Prompt Style Toggle (Concise / Natural / Detailed)
+  // Top-level Video vs Image Composition Mode Switcher
+  let activeOutputMode = "video";
+  let lastVideoPromptStyle = "natural";
+  function updateOutputModeLabels() {
+    const previsLbl = $("previs-bar-label");
+    if (!previsLbl) return;
+    const d = ui();
+    previsLbl.innerHTML = activeOutputMode === "image"
+      ? (d.previsBarImageHtml || '📷 3D 구도 레퍼런스 이미지 저장 <small>(UI·미니맵 제외 · AI 이미지 생성용)</small>')
+      : (d.previsBarVideoHtml || '🎬 3D 프리비즈 영상 <small>(UI 제외 · AI 레퍼런스용)</small>');
+  }
+  function setOutputMode(mode) {
+    activeOutputMode = mode === "image" ? "image" : "video";
+    document.body.classList.toggle("is-image-mode", activeOutputMode === "image");
+    $("studio-output-mode-bar")?.querySelectorAll("[data-outmode]").forEach((btn) => {
+      const on = btn.dataset.outmode === activeOutputMode;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    updateOutputModeLabels();
+    if (activeOutputMode === "image") {
+      if (activePromptStyle !== "still") lastVideoPromptStyle = activePromptStyle;
+      activePromptStyle = "still";
+      studio?.setPlaying?.(false);
+    } else {
+      activePromptStyle = lastVideoPromptStyle || "natural";
+    }
+    $("prompt-style-pills")?.querySelectorAll("[data-pstyle]").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.pstyle === activePromptStyle);
+    });
+    isManualPromptEdit = false;
+    updateStudioPrompt();
+  }
+  $("studio-output-mode-bar")?.querySelectorAll("[data-outmode]").forEach((btn) => {
+    btn.addEventListener("click", () => setOutputMode(btn.dataset.outmode));
+  });
+
+  // Interactive Before/After 3D-vs-AI Comparison Slider in Image Composition Guide
+  const imgCompareStage = $("img-guide-compare");
+  const imgCompareRange = $("img-guide-compare-range");
+  if (imgCompareStage && imgCompareRange) {
+    const setCompareSplit = (pct) => {
+      const clamped = Math.max(0, Math.min(100, Number(pct) || 50));
+      imgCompareStage.style.setProperty("--split", `${clamped}%`);
+      imgCompareRange.value = String(clamped);
+    };
+    imgCompareRange.addEventListener("input", () => setCompareSplit(imgCompareRange.value));
+    let draggingCompare = false;
+    const updateFromPointer = (clientX) => {
+      const rect = imgCompareStage.getBoundingClientRect();
+      if (!rect.width) return;
+      setCompareSplit(((clientX - rect.left) / rect.width) * 100);
+    };
+    imgCompareStage.addEventListener("pointerdown", (e) => {
+      draggingCompare = true;
+      updateFromPointer(e.clientX);
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (draggingCompare) updateFromPointer(e.clientX);
+    });
+    window.addEventListener("pointerup", () => { draggingCompare = false; });
+  }
+
+  // Clean 3D Composition PNG Export (UI & minimap excluded)
+  const stillPngBtn = $("btn-export-still-png");
+  if (stillPngBtn) {
+    stillPngBtn.addEventListener("click", async () => {
+      if (!studio?.exportCleanFramePng || stillPngBtn.disabled) return;
+      const origLabel = stillPngBtn.textContent;
+      stillPngBtn.disabled = true;
+      stillPngBtn.textContent = "캡처 중...";
+      try {
+        const aspect = $("previs-aspect")?.value || "16:9";
+        const res = await studio.exportCleanFramePng({ aspect });
+        if (res?.blob) {
+          const url = URL.createObjectURL(res.blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = res.filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 15000);
+          showToast(`📷 UI 제외 구도 PNG 저장 완료 (${res.width}×${res.height})`);
+        }
+      } catch (err) {
+        showToast(err?.message || "구도 PNG 저장 실패");
+      } finally {
+        stillPngBtn.disabled = false;
+        stillPngBtn.textContent = origLabel;
+      }
+    });
+  }
+
+  // ControlNet Depth Map & OpenPose COCO-18 PNG Export
+  const cnPreviewBar = $("controlnet-preview-bar");
+  const cnPreviewImg = $("controlnet-preview-img");
+  const cnPreviewLabel = $("controlnet-preview-label");
+  const cnPreviewMeta = $("controlnet-preview-meta");
+  $("btn-controlnet-preview-close")?.addEventListener("click", () => {
+    if (cnPreviewBar) cnPreviewBar.hidden = true;
+  });
+
+  function bindControlNetExport(btnId, methodName, labelText, eventName) {
+    const btn = $(btnId);
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      if (!studio?.[methodName] || btn.disabled) return;
+      const origLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "추출 중...";
+      try {
+        const aspect = $("previs-aspect")?.value || "16:9";
+        const res = await studio[methodName]({ aspect });
+        if (res?.blob) {
+          const url = URL.createObjectURL(res.blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = res.filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 15000);
+          if (cnPreviewBar && cnPreviewImg) {
+            cnPreviewImg.src = res.dataUrl;
+            if (cnPreviewLabel) cnPreviewLabel.textContent = `${labelText} 추출 완료`;
+            if (cnPreviewMeta) cnPreviewMeta.textContent = `${res.filename} · ${res.width}×${res.height} · ComfyUI / ControlNet 바로 사용`;
+            cnPreviewBar.hidden = false;
+          }
+          trackCameraEvent(eventName, { aspect, width: res.width, height: res.height });
+          showToast(`${labelText} 저장 완료 (${res.width}×${res.height})`);
+        }
+      } catch (err) {
+        showToast(err?.message || `${labelText} 추출 실패`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origLabel;
+      }
+    });
+  }
+  bindControlNetExport("btn-export-depth-png", "exportDepthMapPng", "ControlNet Depth Map", "camera_export_depth");
+  bindControlNetExport("btn-export-openpose-png", "exportOpenPosePng", "ControlNet OpenPose (COCO-18)", "camera_export_openpose");
+
+  // Prompt Style Toggle (Concise / Natural / Detailed / Still)
   $("prompt-style-pills").querySelectorAll("[data-pstyle]").forEach((btn) => {
     btn.addEventListener("click", () => {
       activePromptStyle = btn.dataset.pstyle;
