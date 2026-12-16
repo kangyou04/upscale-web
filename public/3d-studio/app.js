@@ -3,6 +3,11 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
+import { Reflector } from "three/addons/objects/Reflector.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import opentype from "https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.module.js";
 
 const $ = (id) => document.getElementById(id);
@@ -40,6 +45,7 @@ const MATERIALS = {
   liquid: { front: "#ffffff", side: "#c6d4e8", metalness: 1.0, roughness: 0.025, clearcoat: 1.0, transmission: 0, emissive: "#000000", emissiveIntensity: 0, iridescence: 0.42, iridescenceIOR: 1.8, iridescenceRange: [120, 420], dispersion: 0, envMapIntensity: 2.2 },
   holo: { front: "#eef6ff", side: "#b8c7ff", metalness: 0.92, roughness: 0.06, clearcoat: 1.0, transmission: 0, emissive: "#1b1440", emissiveIntensity: 0.14, iridescence: 1.0, iridescenceIOR: 1.65, iridescenceRange: [180, 680], dispersion: 0, envMapIntensity: 1.95 },
   prism: { front: "#e6faff", side: "#74d8ff", metalness: 0.02, roughness: 0.02, clearcoat: 1.0, transmission: 0.94, ior: 1.72, thickness: 2.2, dispersion: 2.8, attenuationColor: "#7de6ff", attenuationDistance: 1.8, iridescence: 0.55, iridescenceIOR: 1.5, iridescenceRange: [160, 520], emissive: "#000000", emissiveIntensity: 0, envMapIntensity: 1.85 },
+  neontube: { front: "#ff2e93", side: "#00d8ff", metalness: 0.22, roughness: 0.12, clearcoat: 1.0, transmission: 0, emissive: "#ff2478", emissiveIntensity: 0.58, followColorEmissive: true, iridescence: 0.22, iridescenceIOR: 1.5, iridescenceRange: [180, 520], dispersion: 0, envMapIntensity: 1.15 },
   lime: { front: "#e2f855", side: "#6d8c00", metalness: 0.18, roughness: 0.18, clearcoat: 1.0, transmission: 0, emissive: "#b8e600", emissiveIntensity: 0.22, iridescence: 0, dispersion: 0, envMapIntensity: 1.2 },
   clay: { front: "#ff5c8a", side: "#c9184a", metalness: 0.04, roughness: 0.28, clearcoat: 0.9, transmission: 0, emissive: "#000000", emissiveIntensity: 0, iridescence: 0, dispersion: 0, envMapIntensity: 1.0 },
   glass: { front: "#bdf0ff", side: "#5ec8f2", metalness: 0.04, roughness: 0.04, clearcoat: 1.0, transmission: 0.88, ior: 1.54, thickness: 1.5, dispersion: 1.4, attenuationColor: "#8be4ff", attenuationDistance: 2.4, iridescence: 0.2, iridescenceIOR: 1.4, iridescenceRange: [140, 420], emissive: "#000000", emissiveIntensity: 0, envMapIntensity: 1.6 },
@@ -58,13 +64,13 @@ const STUDIO_I18N = {
     icSparkle: "✦ Sparkle", icQuestion: "❓ Question", icExclamation: "❗ Exclaim", icSwoosh: "✔ Swoosh", icDiamond: "◆ Diamond", icPlay: "▶ Creator",
     dragHint: "Left-drag: Rotate · Right-drag: Pan · Scroll: Zoom",
     dragHintTouch: "1 finger: Rotate · 2 fingers: Zoom/Pan",
-    camFront: "Front", camHero: "Hero Angle", camLeft: "Left 30°", camRight: "Right 30°", camTop: "Top", camPan: "✋ Pan Mode", camSpin: "Auto Spin", camSweep: "✨ Light Sweep",
+    camFront: "Front", camHero: "Hero Angle", camLeft: "Left 30°", camRight: "Right 30°", camTop: "Top", camPan: "✋ Pan Mode", camSpin: "Auto Spin", camSweep: "✨ Light Sweep", camBloom: "✦ Neon Bloom", camWetStage: "🌊 Wet Floor",
     modeText: "3D Text", modeSvg: "Logo · Icon (SVG)", textLabel: "3D Text (multi-line supported)",
     fontLabel: "Font", customFont: "+ Custom Font", iconLabel: "Built-in Icons",
     svgUploadTitle: "Upload Your SVG Logo", svgUploadSub: "Click or drop an SVG to extrude in 3D",
     matLabel: "3D Material Presets", frontColor: "Front Color", sideColor: "Side Color", randomColor: "🎲 Random",
     depthLabel: "Depth", bevelLabel: "Bevel", lightLabel: "Light Angle", roughLabel: "Roughness",
-    sweepWidthLabel: "Sweep Width", sweepSpeedLabel: "Sweep Speed",
+    sweepWidthLabel: "Sweep Width", sweepSpeedLabel: "Sweep Speed", sweepAngleLabel: "Sweep Angle",
     archLabel: "Arch Curve", waveLabel: "Wave Curve",
     aboutHeading: "What is 3D Text & Logo Studio?",
     aboutLead: "Create 3D typography and transparent 4K logo PNGs for YouTube thumbnails and blogs right in your browser with zero install",
@@ -95,13 +101,13 @@ const STUDIO_I18N = {
     icSparkle: "✦ スパークル", icQuestion: "❓ はてな", icExclamation: "❗ びっくり", icSwoosh: "✔ チェック", icDiamond: "◆ ダイヤ", icPlay: "▶ 再生",
     dragHint: "左ドラッグ：回転 · 右ドラッグ：移動 · ホイール：拡大縮小",
     dragHintTouch: "1本指：回転 · 2本指：拡大/移動",
-    camFront: "正面", camHero: "サムネ角度", camLeft: "左30°", camRight: "右30°", camTop: "上から", camPan: "✋ 移動モード", camSpin: "自動回転", camSweep: "✨ 光スウィープ",
+    camFront: "正面", camHero: "サムネ角度", camLeft: "左30°", camRight: "右30°", camTop: "上から", camPan: "✋ 移動モード", camSpin: "自動回転", camSweep: "✨ 光スウィープ", camBloom: "✦ ネオングロー", camWetStage: "🌊 濡れた床反射",
     modeText: "3Dテキスト", modeSvg: "ロゴ・アイコン(SVG)", textLabel: "3Dテキスト（改行対応）",
     fontLabel: "フォント", customFont: "+ 自分のフォント", iconLabel: "プリセットアイコン",
     svgUploadTitle: "SVGロゴをアップロード", svgUploadSub: "クリックまたはドロップで3D立体化",
     matLabel: "3D質感プリセット", frontColor: "前面カラー", sideColor: "側面カラー", randomColor: "🎲 ランダム",
     depthLabel: "厚み", bevelLabel: "角の丸み", lightLabel: "ライト角度", roughLabel: "光沢・粗さ",
-    sweepWidthLabel: "スウィープ幅", sweepSpeedLabel: "スウィープ速度",
+    sweepWidthLabel: "スウィープ幅", sweepSpeedLabel: "スウィープ速度", sweepAngleLabel: "スウィープ角度",
     archLabel: "アーチ曲げ", waveLabel: "ウェーブ",
     aboutHeading: "3Dテキスト・ロゴスタジオとは？",
     aboutLead: "Blender不要でブラウザだけでYouTubeサムネイルやブログ用の3D透過PNGを作成できる無料ツールです",
@@ -132,13 +138,13 @@ const STUDIO_I18N = {
     icSparkle: "✦ 星芒", icQuestion: "❓ 问号", icExclamation: "❗ 感叹号", icSwoosh: "✔ 勾形", icDiamond: "◆ 钻石", icPlay: "▶ 播放",
     dragHint: "左键拖拽：旋转 · 右键拖拽：平移 · 滚轮：缩放",
     dragHintTouch: "单指：旋转 · 双指：缩放/平移",
-    camFront: "正面", camHero: "封面角度", camLeft: "左 30°", camRight: "右 30°", camTop: "俯视", camPan: "✋ 平移模式", camSpin: "自动旋转", camSweep: "✨ 扫光特效",
+    camFront: "正面", camHero: "封面角度", camLeft: "左 30°", camRight: "右 30°", camTop: "俯视", camPan: "✋ 平移模式", camSpin: "自动旋转", camSweep: "✨ 扫光特效", camBloom: "✦ 霓虹辉光", camWetStage: "🌊 湿地面反射",
     modeText: "3D 文字", modeSvg: "标志 · 图标 (SVG)", textLabel: "输入 3D 文字（支持换行）",
     fontLabel: "字体", customFont: "+ 本地字体", iconLabel: "内置封面图标",
     svgUploadTitle: "上传自定义 SVG 标志", svgUploadSub: "点击或拖入即可生成 3D 立体模型",
     matLabel: "3D 材质预设", frontColor: "正面颜色", sideColor: "侧面颜色", randomColor: "🎲 随机",
     depthLabel: "立体厚度", bevelLabel: "倒角圆润", lightLabel: "灯光角度", roughLabel: "光泽粗糙度",
-    sweepWidthLabel: "扫光宽度", sweepSpeedLabel: "扫光速度",
+    sweepWidthLabel: "扫光宽度", sweepSpeedLabel: "扫光速度", sweepAngleLabel: "扫光角度",
     archLabel: "拱形弯曲", waveLabel: "波浪弯曲",
     aboutHeading: "什么是 3D 文字·标志工作室？",
     aboutLead: "无需安装建模软件，在浏览器中免费制作视频封面与博客用的 3D 立体透明 PNG 素材",
@@ -253,15 +259,19 @@ const sweepUniforms = {
   uSweepStrength: { value: 0.0 },
   uSweepWidth: { value: 0.65 },
   uSweepPower: { value: 0.85 },
+  uSweepCos: { value: Math.cos((25 * Math.PI) / 180) },
+  uSweepSin: { value: Math.sin((25 * Math.PI) / 180) },
 };
 
 function attachLightSweepShader(material) {
-  material.customProgramCacheKey = () => "light-sweep-v2";
+  material.customProgramCacheKey = () => "light-sweep-v3";
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSweepPos = sweepUniforms.uSweepPos;
     shader.uniforms.uSweepStrength = sweepUniforms.uSweepStrength;
     shader.uniforms.uSweepWidth = sweepUniforms.uSweepWidth;
     shader.uniforms.uSweepPower = sweepUniforms.uSweepPower;
+    shader.uniforms.uSweepCos = sweepUniforms.uSweepCos;
+    shader.uniforms.uSweepSin = sweepUniforms.uSweepSin;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -274,12 +284,12 @@ function attachLightSweepShader(material) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform float uSweepPos;\nuniform float uSweepStrength;\nuniform float uSweepWidth;\nuniform float uSweepPower;\nvarying vec3 vSweepWorldPos;"
+        "#include <common>\nuniform float uSweepPos;\nuniform float uSweepStrength;\nuniform float uSweepWidth;\nuniform float uSweepPower;\nuniform float uSweepCos;\nuniform float uSweepSin;\nvarying vec3 vSweepWorldPos;"
       )
       .replace(
         "#include <dithering_fragment>",
         `if (uSweepStrength > 0.001) {
-          float sweepDiag = vSweepWorldPos.x - vSweepWorldPos.y * 0.42;
+          float sweepDiag = vSweepWorldPos.x * uSweepCos - vSweepWorldPos.y * uSweepSin;
           float sweepD = sweepDiag - uSweepPos;
           float sweepW = max(0.15, uSweepWidth);
           float sweepCore = exp(-(sweepD * sweepD) / (0.14 * sweepW * sweepW));
@@ -294,6 +304,129 @@ function attachLightSweepShader(material) {
 
 const rootGroup = new THREE.Group();
 scene.add(rootGroup);
+
+// ==================== NEON BLOOM & WET FLOOR REFLECTION STAGE ====================
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(640, 460), 0.32, 0.35, 0.78);
+const outputPass = new OutputPass();
+composer.addPass(renderPass);
+composer.addPass(bloomPass);
+composer.addPass(outputPass);
+
+const wetStageGroup = new THREE.Group();
+wetStageGroup.visible = false;
+scene.add(wetStageGroup);
+
+let wetReflector = null;
+let wetGlazeMesh = null;
+let wetLightL = null;
+let wetLightR = null;
+
+function buildWetFloorStage() {
+  if (wetReflector) return;
+  const floorGeo = new THREE.PlaneGeometry(26, 26);
+  wetReflector = new Reflector(floorGeo, {
+    clipBias: 0.003,
+    textureWidth: 1024,
+    textureHeight: 1024,
+    color: 0x454e66,
+  });
+  wetReflector.rotation.x = -Math.PI / 2;
+  wetStageGroup.add(wetReflector);
+
+  // Procedural wet puddle & dark tile glaze mask over the mirror reflector
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "rgba(5, 7, 14, 0.78)";
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.strokeStyle = "rgba(18, 24, 38, 0.55)";
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= 512; i += 64) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "destination-out";
+  const puddles = [
+    [256, 256, 175, 0.86],
+    [160, 290, 95, 0.72],
+    [360, 235, 105, 0.74],
+    [220, 175, 80, 0.62],
+    [310, 330, 88, 0.65],
+  ];
+  for (const [px, py, pr, alpha] of puddles) {
+    const grad = ctx.createRadialGradient(px, py, pr * 0.12, px, py, pr);
+    grad.addColorStop(0, `rgba(0,0,0,${alpha})`);
+    grad.addColorStop(0.65, `rgba(0,0,0,${alpha * 0.45})`);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+  const edgeGrad = ctx.createRadialGradient(256, 256, 120, 256, 256, 256);
+  edgeGrad.addColorStop(0, "rgba(5,7,14,0)");
+  edgeGrad.addColorStop(0.72, "rgba(5,7,14,0.45)");
+  edgeGrad.addColorStop(1, "rgba(5,7,14,0.98)");
+  ctx.fillStyle = edgeGrad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  const glazeTex = new THREE.CanvasTexture(c);
+  glazeTex.colorSpace = THREE.SRGBColorSpace;
+  wetGlazeMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(26, 26),
+    new THREE.MeshBasicMaterial({ map: glazeTex, transparent: true, depthWrite: false })
+  );
+  wetGlazeMesh.rotation.x = -Math.PI / 2;
+  wetGlazeMesh.position.y = 0.006;
+  wetStageGroup.add(wetGlazeMesh);
+
+  wetLightL = new THREE.PointLight(0xff2e93, 2.4, 12, 1.8);
+  wetLightL.position.set(-2.4, 1.1, 2.2);
+  wetStageGroup.add(wetLightL);
+
+  wetLightR = new THREE.PointLight(0x00d8ff, 2.4, 12, 1.8);
+  wetLightR.position.set(2.4, 1.1, 1.8);
+  wetStageGroup.add(wetLightR);
+}
+
+function syncWetStagePositionAndLights() {
+  if (!state.wetStage) {
+    wetStageGroup.visible = false;
+    scene.background = null;
+    scene.fog = null;
+    return;
+  }
+  buildWetFloorStage();
+  wetStageGroup.visible = true;
+  scene.background = new THREE.Color(0x05070e);
+  scene.fog = new THREE.FogExp2(0x05070e, 0.075);
+
+  const box = new THREE.Box3().setFromObject(rootGroup);
+  const floorY = box.isEmpty() ? -1.15 : Math.min(-0.4, box.min.y - 0.14);
+  wetStageGroup.position.y = floorY;
+  if (wetLightL) wetLightL.color.set(state.frontColor || "#ff2e93");
+  if (wetLightR) wetLightR.color.set(state.sideColor || "#00d8ff");
+}
+
+function renderSceneFrame(forTransparentExport = false) {
+  const useComposer = !forTransparentExport && (state.neonBloom || state.wetStage);
+  if (useComposer) {
+    const prevBg = scene.background;
+    if (!state.wetStage) {
+      scene.background = new THREE.Color(0x080a11);
+    }
+    bloomPass.strength = state.neonBloom ? (state.matKey === "neontube" ? 0.34 : 0.24) : 0.0;
+    bloomPass.radius = 0.35;
+    bloomPass.threshold = state.matKey === "neontube" ? 0.78 : 0.85;
+    composer.render();
+    if (!state.wetStage) scene.background = prevBg;
+  } else {
+    renderer.render(scene, camera);
+  }
+}
 
 const state = {
   mode: "text",
@@ -314,6 +447,8 @@ const state = {
   waveAmp: 0,
   autoSpin: false,
   lightSweep: false,
+  neonBloom: false,
+  wetStage: false,
   sweepSpeed: 1.0,
   sweepStartTime: 0,
   videoMotion: "static",
@@ -363,16 +498,18 @@ function makeMaterials() {
   const frontMat = new THREE.MeshPhysicalMaterial({
     ...physBase,
     color: new THREE.Color(state.frontColor),
+    emissive: new THREE.Color(preset.followColorEmissive ? state.frontColor : preset.emissive),
     roughness: state.roughness,
     emissiveIntensity: preset.emissiveIntensity,
   });
   const sideMat = new THREE.MeshPhysicalMaterial({
     ...physBase,
     color: new THREE.Color(state.sideColor),
+    emissive: new THREE.Color(preset.followColorEmissive ? state.sideColor : preset.emissive),
     roughness: Math.min(0.95, state.roughness + 0.05),
     clearcoat: preset.clearcoat * 0.75,
     transmission: preset.transmission * 0.92,
-    emissiveIntensity: preset.emissiveIntensity * 0.7,
+    emissiveIntensity: preset.followColorEmissive ? preset.emissiveIntensity * 0.85 : preset.emissiveIntensity * 0.7,
   });
   attachLightSweepShader(frontMat);
   attachLightSweepShader(sideMat);
@@ -865,6 +1002,7 @@ async function rebuildMesh() {
     clearRootGroup();
     normalizeAndCenter(container);
     rootGroup.add(container);
+    syncWetStagePositionAndLights();
     loaderEl.hidden = true;
   } catch (err) {
     loaderEl.hidden = false;
@@ -882,6 +1020,8 @@ function resizeCanvas() {
   const w = well.clientWidth || 640;
   const h = well.clientHeight || 460;
   renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  bloomPass.setSize(w, h);
   camera.aspect = w / h;
   camera.fov = camera.aspect < 1 ? Math.min(54, Math.round(36 / Math.max(0.68, camera.aspect))) : 36;
   camera.updateProjectionMatrix();
@@ -910,7 +1050,7 @@ function applySweepPhase(active, t) {
   const envelope = Math.sin(u * Math.PI);
   sweepUniforms.uSweepPos.value = pos;
   sweepUniforms.uSweepStrength.value = Math.min(1.0, envelope * 1.35);
-  sweepLight.position.set(pos, 0.6, 2.8);
+  sweepLight.position.set(pos * sweepUniforms.uSweepCos.value, -pos * sweepUniforms.uSweepSin.value + 0.6, 2.8);
   sweepLight.intensity = 4.8 * envelope * sweepUniforms.uSweepPower.value;
 }
 
@@ -950,7 +1090,7 @@ function animate(now = performance.now()) {
     applySweepPhase(false, 0);
   }
   controls.update();
-  renderer.render(scene, camera);
+  renderSceneFrame(false);
 }
 animate();
 
@@ -1055,6 +1195,15 @@ document.querySelectorAll(".mat-chip").forEach((btn) => {
     $("rough-range").value = String(preset.roughness);
     $("rough-val").textContent = preset.roughness.toFixed(2);
     document.querySelectorAll(".mat-chip").forEach((b) => b.classList.toggle("is-active", b === btn));
+    if (key === "neontube") {
+      state.neonBloom = true;
+      state.wetStage = true;
+      $("bloom-toggle")?.classList.add("is-active");
+      $("wet-stage-toggle")?.classList.add("is-active");
+      document.querySelectorAll(".bg-pill").forEach((b) => b.classList.toggle("is-active", b.dataset.bg === "dark"));
+      well.classList.remove("bg-checker", "bg-light");
+      well.classList.add("bg-dark");
+    }
     rebuildMesh();
   });
 });
@@ -1135,6 +1284,18 @@ $("sweep-speed-range")?.addEventListener("input", (e) => {
     $("sweep-toggle")?.classList.add("is-active");
   }
 });
+$("sweep-angle-range")?.addEventListener("input", (e) => {
+  const deg = Number(e.target.value);
+  const rad = (deg * Math.PI) / 180;
+  sweepUniforms.uSweepCos.value = Math.cos(rad);
+  sweepUniforms.uSweepSin.value = Math.sin(rad);
+  $("sweep-angle-val").textContent = `${deg}°`;
+  if (!state.lightSweep) {
+    state.lightSweep = true;
+    state.sweepStartTime = performance.now();
+    $("sweep-toggle")?.classList.add("is-active");
+  }
+});
 $("arch-range").addEventListener("input", (e) => {
   state.archDeg = Number(e.target.value);
   $("arch-val").textContent = `${state.archDeg}°`;
@@ -1192,6 +1353,27 @@ $("sweep-toggle")?.addEventListener("click", () => {
   if (state.lightSweep) state.sweepStartTime = performance.now();
   else applySweepPhase(false, 0);
   $("sweep-toggle").classList.toggle("is-active", state.lightSweep);
+});
+
+$("bloom-toggle")?.addEventListener("click", () => {
+  state.neonBloom = !state.neonBloom;
+  $("bloom-toggle").classList.toggle("is-active", state.neonBloom);
+  if (state.neonBloom && !state.wetStage) {
+    document.querySelectorAll(".bg-pill").forEach((b) => b.classList.toggle("is-active", b.dataset.bg === "dark"));
+    well.classList.remove("bg-checker", "bg-light");
+    well.classList.add("bg-dark");
+  }
+});
+
+$("wet-stage-toggle")?.addEventListener("click", () => {
+  state.wetStage = !state.wetStage;
+  $("wet-stage-toggle").classList.toggle("is-active", state.wetStage);
+  if (state.wetStage) {
+    document.querySelectorAll(".bg-pill").forEach((b) => b.classList.toggle("is-active", b.dataset.bg === "dark"));
+    well.classList.remove("bg-checker", "bg-light");
+    well.classList.add("bg-dark");
+  }
+  syncWetStagePositionAndLights();
 });
 
 $("video-motion")?.addEventListener("change", (e) => {
@@ -1277,6 +1459,8 @@ $("download-video-btn")?.addEventListener("click", async () => {
   try {
     renderer.setPixelRatio(1);
     renderer.setSize(outW, outH, false);
+    composer.setSize(outW, outH);
+    bloomPass.setSize(outW, outH);
     camera.aspect = outW / outH;
     camera.fov = 36;
     camera.updateProjectionMatrix();
@@ -1306,7 +1490,8 @@ $("download-video-btn")?.addEventListener("click", async () => {
       applyMotionPose(motion, tNorm, startRotY, startPosY);
       const tSweep = (tNorm * Math.max(0.4, state.sweepSpeed)) % 1;
       applySweepPhase(recordSweep, tSweep);
-      renderer.render(scene, camera);
+      const isTransparentVideo = bgMode === "transparent" && !state.wetStage;
+      renderSceneFrame(isTransparentVideo);
 
       ctx2d.clearRect(0, 0, outW, outH);
       if (bgFill) {
@@ -1356,10 +1541,12 @@ $("download-video-btn")?.addEventListener("click", async () => {
     applySweepPhase(false, 0);
     renderer.setPixelRatio(prevPixelRatio);
     renderer.setSize(prevW, prevH, false);
+    composer.setSize(prevW, prevH);
+    bloomPass.setSize(prevW, prevH);
     camera.aspect = prevW / prevH;
     camera.fov = prevFov;
     camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
+    renderSceneFrame(false);
     state.autoSpin = prevAutoSpin;
     state.isRecordingVideo = false;
     btn.disabled = false;
@@ -1381,19 +1568,23 @@ $("download-png-btn").addEventListener("click", () => {
 
   renderer.setPixelRatio(1);
   renderer.setSize(outW, outH, false);
+  composer.setSize(outW, outH);
+  bloomPass.setSize(outW, outH);
   camera.aspect = outW / outH;
   camera.fov = 36;
   camera.updateProjectionMatrix();
   renderer.setClearColor(0x000000, 0);
-  renderer.render(scene, camera);
+  renderSceneFrame(!state.wetStage && !state.neonBloom);
 
   canvas.toBlob((blob) => {
     renderer.setPixelRatio(prevPixelRatio);
     renderer.setSize(prevW, prevH, false);
+    composer.setSize(prevW, prevH);
+    bloomPass.setSize(prevW, prevH);
     camera.aspect = prevW / prevH;
     camera.fov = prevFov;
     camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
+    renderSceneFrame(false);
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
