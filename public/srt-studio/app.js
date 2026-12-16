@@ -1,5 +1,17 @@
 const $ = (id) => document.getElementById(id);
 
+function trackEvent(eventName, props = {}) {
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "zws-track", event: eventName, props }, window.location.origin);
+    } else if (typeof window.umami?.track === "function") {
+      window.umami.track(eventName, props);
+    }
+  } catch {
+    // Never let analytics break voice/SRT flows.
+  }
+}
+
 const TRANSFORMERS_CDN = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
 const WHISPER_MODEL = "onnx-community/whisper-large-v3-turbo";
 const SUPERTONIC_MODEL = "open-world-group/Supertonic-3-ONNX";
@@ -639,6 +651,7 @@ runTtsBtn.addEventListener("click", async () => {
       true,
     );
     setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, "음성 + SRT 자막 원스텝 생성 완료!", 100);
+    trackEvent("voice_tts_complete", { voice, lang, lines: lines.length });
     mainAudio.play().catch(() => {});
   } catch (err) {
     setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, `오류: ${err?.message || err}`, 0);
@@ -953,6 +966,7 @@ async function runWhisperOnBlob(blob, langCode, progressTarget) {
     const extra = filteredCount > 0 ? ` (환각 문구 ${filteredCount}건 자동 제거)` : "";
     setProgress(wrap, textEl, pctEl, fillEl, `완료! 총 ${cues.length}개 자막 추출${extra}`, 100);
   }
+  trackEvent("voice_whisper_complete", { lang: langCode || "auto", cuesCount: cues.length });
 }
 
 alignLyricsBtn?.addEventListener("click", () => {
@@ -1013,10 +1027,12 @@ downloadWavBtn.addEventListener("click", () => {
   document.body.appendChild(a);
   a.click();
   a.remove();
+  trackEvent("voice_download_wav", {});
 });
 
 sendLyricBtn?.addEventListener("click", () => {
   if (!isEmbedded || !activeAudioBlob || !cues.length) return;
+  trackEvent("voice_send_to_lyric", { cuesCount: cues.length });
   window.parent.postMessage(
     {
       type: "send-to-lyric",
@@ -1031,6 +1047,7 @@ sendLyricBtn?.addEventListener("click", () => {
 copySrtBtn.addEventListener("click", async () => {
   if (!cues.length) return;
   await navigator.clipboard.writeText(buildSrtText());
+  trackEvent("voice_copy_srt", { cuesCount: cues.length });
   const prev = copySrtBtn.textContent;
   copySrtBtn.textContent = "복사됨 ✓";
   setTimeout(() => { copySrtBtn.textContent = prev; }, 1600);
@@ -1047,4 +1064,5 @@ downloadSrtBtn.addEventListener("click", () => {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
+  trackEvent("voice_download_srt", { cuesCount: cues.length });
 });

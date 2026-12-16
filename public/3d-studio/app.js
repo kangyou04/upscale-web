@@ -7,6 +7,18 @@ import opentype from "https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/openty
 
 const $ = (id) => document.getElementById(id);
 
+function trackEvent(eventName, props = {}) {
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "zws-track", event: eventName, props }, window.location.origin);
+    } else if (typeof window.umami?.track === "function") {
+      window.umami.track(eventName, props);
+    }
+  } catch {
+    // Never let analytics break export flows.
+  }
+}
+
 const FONT_URLS = {
   blackhan: "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/blackhansans/BlackHanSans-Regular.ttf",
   jua: "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/jua/Jua-Regular.ttf",
@@ -1320,6 +1332,7 @@ $("download-video-btn")?.addEventListener("click", async () => {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2500);
+    trackEvent("studio3d_export_video", { mode: state.mode, motion, durationSec, bgMode, ext });
   } catch (err) {
     loaderEl.hidden = false;
     loaderEl.textContent = `영상 저장 오류: ${err?.message || err}`;
@@ -1377,6 +1390,7 @@ $("download-png-btn").addEventListener("click", () => {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
+    trackEvent("studio3d_export_png", { mode: state.mode, size: `${outW}x${outH}` });
   }, "image/png");
 });
 
