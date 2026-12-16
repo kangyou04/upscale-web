@@ -6,15 +6,22 @@ const FEEDBACK_DAILY_LIMIT = 5;
 const memoryQuotaFallback = new Map();
 const memoryFeedbackFallback = new Map();
 
+const SECURITY_HEADERS = {
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "SAMEORIGIN",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "content-security-policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+};
+
 function htmlResponse(html, status = 200, extraHeaders = {}) {
   return new Response(html, {
     status,
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "public, max-age=300",
-      "x-content-type-options": "nosniff",
-      "referrer-policy": "strict-origin-when-cross-origin",
-      "content-security-policy": "frame-ancestors 'self'",
+      ...SECURITY_HEADERS,
       ...extraHeaders,
     },
   });
@@ -397,7 +404,20 @@ export default {
     }
 
     if (env?.ASSETS) {
-      return env.ASSETS.fetch(request);
+      const assetRes = await env.ASSETS.fetch(request);
+      const ct = assetRes.headers.get("content-type") || "";
+      if (ct.includes("text/html")) {
+        const headers = new Headers(assetRes.headers);
+        for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+          if (!headers.has(k)) headers.set(k, v);
+        }
+        return new Response(assetRes.body, {
+          status: assetRes.status,
+          statusText: assetRes.statusText,
+          headers,
+        });
+      }
+      return assetRes;
     }
 
     return new Response("Not Found", { status: 404 });
