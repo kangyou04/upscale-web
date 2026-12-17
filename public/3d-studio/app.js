@@ -60,7 +60,7 @@ const STUDIO_I18N = {
     videoLabel: "Video Export", dlVideo: "Save Video ↓",
     motStatic: "Static (Current)", motSpin360: "360° Turntable", motSwing: "Swing (±25°)", motFloat: "Float",
     dur3: "3s", dur4: "4s", dur6: "6s",
-    vbgTransparent: "Transparent (WebM)", vbgDark: "Dark (MP4/WebM)", vbgGreen: "Green Screen", vbgLight: "Light",
+    vbgTransparent: "Transparent (WebM)", vbgDark: "Dark (MP4/WebM)", vbgGreen: "Green Screen", vbgLight: "Light", seamlessLoop: "Seamless Loop",
     icSparkle: "✦ Sparkle", icQuestion: "❓ Question", icExclamation: "❗ Exclaim", icSwoosh: "✔ Swoosh", icDiamond: "◆ Diamond", icPlay: "▶ Creator",
     dragHint: "Left-drag: Rotate · Right-drag: Pan · Scroll: Zoom",
     dragHintTouch: "1 finger: Rotate · 2 fingers: Zoom/Pan",
@@ -97,7 +97,7 @@ const STUDIO_I18N = {
     videoLabel: "動画保存", dlVideo: "動画を保存 ↓",
     motStatic: "静止（現在の画面）", motSpin360: "360° ターンテーブル", motSwing: "左右スイング (±25°)", motFloat: "浮遊",
     dur3: "3秒", dur4: "4秒", dur6: "6秒",
-    vbgTransparent: "透過背景 (WebM)", vbgDark: "ダーク背景 (MP4/WebM)", vbgGreen: "グリーンバック", vbgLight: "ライト背景",
+    vbgTransparent: "透過背景 (WebM)", vbgDark: "ダーク背景 (MP4/WebM)", vbgGreen: "グリーンバック", vbgLight: "ライト背景", seamlessLoop: "シームレスループ",
     icSparkle: "✦ スパークル", icQuestion: "❓ はてな", icExclamation: "❗ びっくり", icSwoosh: "✔ チェック", icDiamond: "◆ ダイヤ", icPlay: "▶ 再生",
     dragHint: "左ドラッグ：回転 · 右ドラッグ：移動 · ホイール：拡大縮小",
     dragHintTouch: "1本指：回転 · 2本指：拡大/移動",
@@ -134,7 +134,7 @@ const STUDIO_I18N = {
     videoLabel: "视频导出", dlVideo: "保存视频 ↓",
     motStatic: "静止（当前画面）", motSpin360: "360° 旋转台", motSwing: "左右摇摆 (±25°)", motFloat: "悬浮",
     dur3: "3秒", dur4: "4秒", dur6: "6秒",
-    vbgTransparent: "透明背景 (WebM)", vbgDark: "深色背景 (MP4/WebM)", vbgGreen: "绿幕抠像", vbgLight: "浅色背景",
+    vbgTransparent: "透明背景 (WebM)", vbgDark: "深色背景 (MP4/WebM)", vbgGreen: "绿幕抠像", vbgLight: "浅色背景", seamlessLoop: "无缝循环",
     icSparkle: "✦ 星芒", icQuestion: "❓ 问号", icExclamation: "❗ 感叹号", icSwoosh: "✔ 勾形", icDiamond: "◆ 钻石", icPlay: "▶ 播放",
     dragHint: "左键拖拽：旋转 · 右键拖拽：平移 · 滚轮：缩放",
     dragHintTouch: "单指：旋转 · 双指：缩放/平移",
@@ -1483,12 +1483,16 @@ $("download-video-btn")?.addEventListener("click", async () => {
     recorder.start();
     const bgFill = VIDEO_BG_COLORS[bgMode] || null;
     const recordSweep = state.lightSweep;
+    const isSeamless = $("video-seamless")?.checked !== false;
+    // Snap sweep cycles to an integer when Seamless Loop is enabled so frame N wraps cleanly to frame 0
+    const sweepCycles = isSeamless ? Math.max(1, Math.round(state.sweepSpeed)) : Math.max(0.4, state.sweepSpeed);
     const t0 = performance.now();
 
+    // i = 0 .. totalFrames - 1 uses wrapping phase (i / totalFrames) and skips the duplicate endpoint frame
     for (let i = 0; i < totalFrames; i += 1) {
       const tNorm = i / totalFrames;
       applyMotionPose(motion, tNorm, startRotY, startPosY);
-      const tSweep = (tNorm * Math.max(0.4, state.sweepSpeed)) % 1;
+      const tSweep = (tNorm * sweepCycles) % 1;
       applySweepPhase(recordSweep, tSweep);
       const isTransparentVideo = bgMode === "transparent" && !state.wetStage;
       renderSceneFrame(isTransparentVideo);

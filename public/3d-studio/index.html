@@ -100,6 +100,10 @@
             <option value="green" data-i18n="vbgGreen">초록 크로마키</option>
             <option value="light" data-i18n="vbgLight">밝은 배경</option>
           </select>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted,#9aa3b2);cursor:pointer;white-space:nowrap;" title="정수 주기 순환 위상(frame/frameCount)으로 마지막 중복 프레임 없이 완벽한 무한 루프 영상 저장">
+            <input id="video-seamless" type="checkbox" checked style="accent-color:#d4ff3f;cursor:pointer;">
+            <span data-i18n="seamlessLoop">무한 루프</span>
+          </label>
           <button type="button" id="download-video-btn" class="btn-video" data-i18n="dlVideo">영상 저장 ↓</button>
         </div>
       </section>
