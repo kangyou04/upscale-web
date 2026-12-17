@@ -16,7 +16,7 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
   ).join("\n  ");
 
   const googleCode = (env?.GOOGLE_SITE_VERIFICATION || "OJrdWqHQaWa2qHXWT5R6n-8FOEnZn3HNh9u1pYyng5Y").trim();
-  const naverCode = (env?.NAVER_SITE_VERIFICATION || "0412f0bd4c9e2536b908634a1118323d71c4e2ea").trim();
+  const naverCode = (env?.NAVER_SITE_VERIFICATION || "be29e182c1531bf83099b3cb178e2236083c2649").trim();
   const googleVerify = googleCode
     ? `<meta name="google-site-verification" content="${escapeHtml(googleCode)}">`
     : "";
@@ -1018,7 +1018,12 @@ export function renderRobotsTxt(origin) {
 }
 
 export function renderSitemapXml(origin) {
-  const urls = ["/", "/en", "/ja", "/zh", "/lyric-music/", "/srt-studio/", "/3d-studio/", "/camera-studio/", "/privacy", "/licenses"];
+  const urls = [
+    "/", "/en", "/ja", "/zh",
+    "/lyric-music/", "/srt-studio/", "/3d-studio/", "/camera-studio/",
+    "/depth-3d/", "/ideogram-studio/", "/advertise",
+    "/privacy", "/licenses",
+  ];
   const items = urls
     .map((path) => `  <url><loc>${escapeHtml(`${origin}${path}`)}</loc></url>`)
     .join("\n");
