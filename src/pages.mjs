@@ -304,6 +304,10 @@ ${head}
           <span class="brand-icon brand-icon--voice" aria-hidden="true">IG</span>
           <span>${lang === "ko" ? "Ideogram 4.6" : "Ideogram 4.6"}</span>
         </a>
+        <a class="brand brand-tab" href="/motion-gif/" title="${lang === "ko" ? "사진·누끼·동영상을 움직이는 GIF 스티커·움짤로 변환" : "Turn photos, cutouts, and videos into animated GIFs"}">
+          <span class="brand-icon brand-icon--voice" aria-hidden="true">GIF</span>
+          <span>${lang === "ko" ? "GIF 모션" : lang === "ja" ? "GIFモーション" : lang === "zh" ? "GIF 动图" : "GIF Motion"}</span>
+        </a>
       </div>
       <nav class="topnav" id="upscale-topnav" aria-label="Primary">
         <a href="#engines">${escapeHtml(t.navEngines)}</a>
@@ -479,6 +483,9 @@ ${head}
                 </button>
                 <a class="tool-btn" id="send-to-depth3d-btn" href="/depth-3d/?lang=${lang}" title="${lang === "ko" ? "사진 1장을 Three.js 3D 입체 패럴랙스 영상으로 변환" : "Turn 1 photo into a 3D depth parallax video"}">
                   <span>${lang === "ko" ? "3D 입체 영상" : lang === "ja" ? "3D立体動画" : lang === "zh" ? "3D 立体视频" : "3D Depth Video"}</span>
+                </a>
+                <a class="tool-btn" id="send-to-motion-gif-btn" href="/motion-gif/" title="${lang === "ko" ? "배경 제거·업스케일 결과를 움직이는 GIF 스티커로 바로 제작" : "Turn result into an animated GIF sticker"}">
+                  <span>${lang === "ko" ? "GIF 스티커" : lang === "ja" ? "GIFステッカー" : lang === "zh" ? "GIF 贴纸" : "GIF Sticker"}</span>
                 </a>
                 <button type="button" class="tool-btn" id="clear-btn" disabled>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1045,7 +1052,7 @@ export function renderSitemapXml(origin) {
   const urls = [
     "/", "/en", "/ja", "/zh",
     "/lyric-music/", "/srt-studio/", "/3d-studio/", "/camera-studio/",
-    "/depth-3d/", "/ideogram-studio/", "/advertise",
+    "/depth-3d/", "/ideogram-studio/", "/motion-gif/", "/advertise",
     "/privacy", "/licenses",
   ];
   const items = urls
