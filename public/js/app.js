@@ -155,6 +155,7 @@ const el = {
   downloadBtn: document.getElementById("download-btn"),
   sendToCameraBtn: document.getElementById("send-to-camera-btn"),
   sendToDepth3dBtn: document.getElementById("send-to-depth3d-btn"),
+  sendToMotionGifBtn: document.getElementById("send-to-motion-gif-btn"),
   clearBtn: document.getElementById("clear-btn"),
   eraserCanvas: document.getElementById("eraser-canvas"),
   eraserCursor: document.getElementById("eraser-cursor"),
@@ -2368,6 +2369,29 @@ el.sendToDepth3dBtn?.addEventListener("click", async (event) => {
     // Fall back to direct navigation if storage quota is exceeded.
   }
   window.location.href = `/depth-3d/?lang=${encodeURIComponent(CONFIG.lang)}`;
+});
+
+el.sendToMotionGifBtn?.addEventListener("click", async (event) => {
+  if (!state.resultBlob) return;
+  event.preventDefault();
+  trackEvent("upscale_to_motion_gif", { mode: state.lastResultMode || state.mode, scale: state.scale });
+  try {
+    const bmp = await createImageBitmap(state.resultBlob);
+    const maxSide = 720;
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    c.getContext("2d").drawImage(bmp, 0, 0, w, h);
+    bmp.close?.();
+    const dataUrl = c.toDataURL("image/png");
+    sessionStorage.setItem("zws.motionGifHandoff", JSON.stringify({ dataUrl, name: state.sourceFile?.name || "sticker.png" }));
+  } catch {
+    // Fall back to direct navigation if storage quota is exceeded.
+  }
+  window.location.href = "/motion-gif/";
 });
 
 el.clearBtn.addEventListener("click", resetAll);
