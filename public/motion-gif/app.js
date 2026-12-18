@@ -3,7 +3,10 @@ import { I18N, SUPPORTED_LANGS, detectLang } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
 let activeLang = detectLang();
-const t = (key) => (I18N[activeLang] || I18N.ko)[key] || I18N.ko[key] || key;
+const t = (key) => {
+  const dict = I18N[activeLang] || I18N.ko;
+  return dict[key] !== undefined ? dict[key] : (I18N.ko[key] !== undefined ? I18N.ko[key] : key);
+};
 
 const PRESETS = [
   { id: "bounce", name: "바운스 (통통 탄성)", short: "바운스", icon: "🏀" },
