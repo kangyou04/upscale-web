@@ -616,6 +616,20 @@
       ]
     },
     {
+      id: "ots2",
+      label: "2인 대면 갈등",
+      items: [
+        { type: "mannequin", x: 0.45, y: 0, z: -1.55, rotDeg: 170, scale: 1.0, pose: "crossed" }
+      ]
+    },
+    {
+      id: "walk2",
+      label: "2인 동행",
+      items: [
+        { type: "mannequin", x: 1.05, y: 0, z: 0.15, rotDeg: -8, scale: 1.0, pose: "neutral" }
+      ]
+    },
+    {
       id: "dining",
       label: "식탁 씬",
       items: [
