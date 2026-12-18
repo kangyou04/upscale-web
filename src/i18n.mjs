@@ -102,11 +102,11 @@ export const COPY = {
     colBestFor: "추천 용도",
     rowWebGpuEngine: "브라우저 WebGPU",
     rowWebGpuDesc:
-      "방문자 기기의 GPU에서 직접 계산해 서버 대기열이나 전송 걱정이 없으며, 상품컷·일러스트·일상 사진 확대에 최적화되어 있습니다",
+      "방문자 기기의 GPU에서 직접 계산해 서버 전송 걱정이 없으며, 실사 표준·애니 6B 업스케일, GFPGAN 인물 얼굴 복원, BEN2·ORMBG 정밀 누끼, 최대 20장 일괄 ZIP 처리를 모두 무료 무제한 지원합니다",
     rowWebGpuWhere: "방문자 기기 내부 (미전송)",
-    rowWebGpuCost: "무료 무제한",
-    rowWebGpuScales: "×2, ×4",
-    rowWebGpuBest: "쇼핑몰 상품컷, 일러스트, 프라이버시 사진",
+    rowWebGpuCost: "무료 무제한 (최대 20장 일괄)",
+    rowWebGpuScales: "×2, ×4 · 얼굴복원 · 정밀누끼",
+    rowWebGpuBest: "인물 복원, 일러스트, 쇼핑몰 누끼, 대량 배치",
     rowKandinskyEngine: "AI 2.0",
     rowKandinskyDesc:
       "원격 GPU에서 흐린 질감과 디테일을 정교하게 재구성하며, 원본 크기를 유지하는 ×1 보정과 창의성 조절을 지원합니다",
