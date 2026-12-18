@@ -226,7 +226,9 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
     paths: LANG_PATHS,
     demoImageUrl: "/assets/demo-hd.jpg?v=2",
     modelUrl: "/models/realesr-general-x4v3.onnx",
+    animeModelUrl: "https://huggingface.co/deepghs/imgutils-models/resolve/main/real_esrgan/RealESRGAN_x4plus_anime_6B.onnx",
     bgModelUrl: "https://huggingface.co/onnx-community/BEN2-ONNX/resolve/main/onnx/model_fp16.onnx",
+    bgPreciseModelUrl: "https://huggingface.co/onnx-community/ormbg-ONNX/resolve/main/onnx/model_fp16.onnx",
     ortWasmPath: `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`,
     kandinskyBackend:
       (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" &&
@@ -573,6 +575,27 @@ ${head}
                 <output class="num field-value" id="creativity-output">4</output>
               </div>
               <input id="creativity-input" class="range-input" type="range" min="0" max="8" step="1" value="4">
+            </div>
+
+            <div class="dock-options-row" id="local-model-options">
+              <div class="option-group" id="upscale-model-group">
+                <span class="field-label">${lang === "ko" ? "모델 · 보정" : lang === "ja" ? "モデル・補正" : lang === "zh" ? "模型与修复" : "Model & Enhance"}</span>
+                <div class="option-pills" role="radiogroup" aria-label="${lang === "ko" ? "업스케일 모델" : "Upscale model"}">
+                  <button type="button" class="option-pill is-selected" data-upscale-model="photo" role="radio" aria-checked="true">${lang === "ko" ? "실사 표준" : lang === "ja" ? "実写標準" : lang === "zh" ? "实拍标准" : "Photo"}</button>
+                  <button type="button" class="option-pill" data-upscale-model="anime" role="radio" aria-checked="false">${lang === "ko" ? "애니·일러스트 6B" : lang === "ja" ? "アニメ・イラスト 6B" : lang === "zh" ? "动漫插画 6B" : "Anime 6B"}</button>
+                </div>
+                <button type="button" class="option-toggle" id="face-restore-btn" aria-pressed="false" title="${lang === "ko" ? "인물 사진의 흐릿한 눈·입·피부를 GFPGAN v1.4로 선명하게 복원합니다 (최초 1회 모델 캐시)" : "Restore blurry faces using GFPGAN v1.4 locally in browser"}">
+                  <span class="option-toggle-dot" aria-hidden="true"></span>
+                  <span>${lang === "ko" ? "인물 얼굴 복원 (GFPGAN)" : lang === "ja" ? "顔補正 (GFPGAN)" : lang === "zh" ? "人脸修复 (GFPGAN)" : "Face Restore (GFPGAN)"}</span>
+                </button>
+              </div>
+              <div class="option-group" id="bg-model-group" hidden>
+                <span class="field-label">${lang === "ko" ? "누끼 모델" : lang === "ja" ? "切り抜きモデル" : lang === "zh" ? "抠图模型" : "Cutout Model"}</span>
+                <div class="option-pills" role="radiogroup" aria-label="${lang === "ko" ? "배경 제거 모델" : "Cutout model"}">
+                  <button type="button" class="option-pill is-selected" data-bg-model="ben2" role="radio" aria-checked="true">${lang === "ko" ? "BEN2 표준 (빠름)" : lang === "ja" ? "BEN2 標準" : lang === "zh" ? "BEN2 标准" : "BEN2 Fast"}</button>
+                  <button type="button" class="option-pill" data-bg-model="birefnet" role="radio" aria-checked="false">${lang === "ko" ? "ORMBG 정밀 (머리카락·테두리)" : lang === "ja" ? "ORMBG 高精度" : lang === "zh" ? "ORMBG 精细" : "ORMBG Precise"}</button>
+                </div>
+              </div>
             </div>
 
             <div class="dock-eraser-row" id="eraser-controls" hidden>

@@ -1,4 +1,5 @@
 import { removeBackgroundInBrowser, removeBackgroundOnServer } from "./bg-remover.js";
+import { restoreFacesOnBlob } from "./face-restorer.js";
 import { buildAutoCornerMaskCanvas, eraseInBrowser } from "./lama-eraser.js";
 import { inspectImageMetadata, stripImageMetadata } from "./metadata-inspector.js";
 import { buildZipBlob } from "./zip-builder.js";
@@ -110,6 +111,12 @@ const el = {
   engineKandinskyBadge: document.getElementById("engine-kandinsky-badge"),
   scaleGroup: document.getElementById("scale-group"),
   scaleButtons: [...document.querySelectorAll("[data-scale]")],
+  localModelOptions: document.getElementById("local-model-options"),
+  upscaleModelGroup: document.getElementById("upscale-model-group"),
+  upscaleModelButtons: [...document.querySelectorAll("[data-upscale-model]")],
+  faceRestoreBtn: document.getElementById("face-restore-btn"),
+  bgModelGroup: document.getElementById("bg-model-group"),
+  bgModelButtons: [...document.querySelectorAll("[data-bg-model]")],
   creativityGroup: document.getElementById("creativity-group"),
   creativityInput: document.getElementById("creativity-input"),
   creativityOutput: document.getElementById("creativity-output"),
@@ -192,6 +199,9 @@ const state = {
   lastResultMode: "upscale",
   engine: "webgpu",
   scale: 4,
+  upscaleModel: "photo",
+  faceRestore: false,
+  bgModel: "ben2",
   creativity: 4,
   isDemoShowcase: true,
   sourceFile: null,
@@ -412,6 +422,32 @@ function syncEngineControls() {
   }
   el.creativityGroup.hidden = isBg || isErase || isMeta || !isKandinsky;
 
+  const showUpscaleLocalOpts = !isBg && !isErase && !isMeta && !isKandinsky;
+  const showBgLocalOpts = isBg && !isKandinsky;
+  if (el.localModelOptions) {
+    el.localModelOptions.hidden = !showUpscaleLocalOpts && !showBgLocalOpts;
+  }
+  if (el.upscaleModelGroup) {
+    el.upscaleModelGroup.hidden = !showUpscaleLocalOpts;
+  }
+  if (el.bgModelGroup) {
+    el.bgModelGroup.hidden = !showBgLocalOpts;
+  }
+  el.upscaleModelButtons.forEach((btn) => {
+    const active = btn.dataset.upscaleModel === state.upscaleModel;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
+  if (el.faceRestoreBtn) {
+    el.faceRestoreBtn.classList.toggle("is-active", state.faceRestore);
+    el.faceRestoreBtn.setAttribute("aria-pressed", String(state.faceRestore));
+  }
+  el.bgModelButtons.forEach((btn) => {
+    const active = btn.dataset.bgModel === state.bgModel;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
+
   if (isErase && state.sourceBitmap && !el.stageSingle.hidden) {
     syncEraserOverlay();
   } else if (el.eraserCanvas) {
@@ -630,13 +666,20 @@ async function runUpscale() {
       });
     } else if (isBg) {
       if (state.engine === "webgpu") {
+        const bgUrl = state.bgModel === "birefnet" && CONFIG.bgPreciseModelUrl
+          ? CONFIG.bgPreciseModelUrl
+          : CONFIG.bgModelUrl;
         outcome = await removeBackgroundInBrowser({
           imageBitmap: state.sourceBitmap,
-          modelUrl: CONFIG.bgModelUrl,
+          modelUrl: bgUrl,
           wasmPath: CONFIG.ortWasmPath,
           signal: state.abortController.signal,
           onProgress: ({ stage, percent }) => {
-            const label = stage === "download" ? T.runningBgDownload : T.runningBgLocal;
+            const label = stage === "download"
+              ? (state.bgModel === "birefnet" && CONFIG.lang === "ko"
+                ? "ORMBG 정밀 누끼 모델 다운로드 중 (최초 1회 캐시)..."
+                : T.runningBgDownload)
+              : T.runningBgLocal;
             setProgress(label, percent, `${percent}%`);
           },
         });
@@ -650,24 +693,61 @@ async function runUpscale() {
         });
       }
     } else if (state.engine === "webgpu") {
+      const upUrl = state.upscaleModel === "anime" && CONFIG.animeModelUrl
+        ? CONFIG.animeModelUrl
+        : CONFIG.modelUrl;
       outcome = await upscaleInBrowser({
         imageBitmap: state.sourceBitmap,
         scale: state.scale,
-        modelUrl: CONFIG.modelUrl,
+        modelUrl: upUrl,
         wasmPath: CONFIG.ortWasmPath,
         maxInputSide: CONFIG.maxWebGpuInputSide,
         signal: state.abortController.signal,
         onProgress: ({ stage, percent, done, total, provider }) => {
+          const scaledPct = state.faceRestore ? Math.min(68, Math.round(percent * 0.68)) : percent;
           if (stage === "init") {
-            setProgress(T.runningInit, percent, `${percent}%`);
+            const initLabel = state.upscaleModel === "anime" && CONFIG.lang === "ko"
+              ? "애니·일러스트 6B 모델 로드 중..."
+              : T.runningInit;
+            setProgress(initLabel, scaledPct, `${scaledPct}%`);
           } else if (stage === "tile") {
             const label = provider ? `${T.runningTile} (${provider.toUpperCase()})` : T.runningTile;
-            setProgress(label, percent, `${done} / ${total} (${percent}%)`);
+            setProgress(label, scaledPct, `${done} / ${total} (${scaledPct}%)`);
           } else {
-            setProgress(T.runningTile, 100, "100%");
+            setProgress(T.runningTile, scaledPct, `${scaledPct}%`);
           }
         },
       });
+      if (state.faceRestore && outcome?.resultBlob) {
+        const faceRes = await restoreFacesOnBlob({
+          imageBlob: outcome.resultBlob,
+          wasmPath: CONFIG.ortWasmPath,
+          signal: state.abortController.signal,
+          onProgress: ({ stage, percent, modelName, loadedMb, totalMb, done, total }) => {
+            const overallPct = Math.min(99, 68 + Math.round(percent * 0.31));
+            let label = CONFIG.lang === "ko" ? "GFPGAN 인물 얼굴 복원 중..." : "Restoring faces (GFPGAN)...";
+            if (stage === "download") {
+              const mb = loadedMb && totalMb ? ` (${loadedMb}/${totalMb} MB · 1회 캐시)` : "";
+              label = CONFIG.lang === "ko"
+                ? `${modelName || "GFPGAN"} 모델 다운로드 중${mb}`
+                : `Downloading ${modelName || "GFPGAN"}${mb}`;
+            } else if (stage === "detect") {
+              label = CONFIG.lang === "ko" ? "얼굴 위치 탐지 중 (YOLOFace)..." : "Detecting faces...";
+            } else if (stage === "restore") {
+              label = CONFIG.lang === "ko"
+                ? `얼굴 선명 복원 중 (${done || 0}/${total || 1})...`
+                : `Restoring face (${done || 0}/${total || 1})...`;
+            }
+            setProgress(label, overallPct, `${overallPct}%`);
+          },
+        });
+        outcome = {
+          ...outcome,
+          resultBlob: faceRes.resultBlob,
+          elapsedMs: (outcome.elapsedMs || 0) + (faceRes.elapsedMs || 0),
+          facesRestored: faceRes.facesRestored || 0,
+        };
+      }
     } else {
       outcome = await upscaleWithKandinsky({
         backend: CONFIG.kandinskyBackend || "hf",
@@ -737,9 +817,15 @@ async function runUpscale() {
       scale: state.scale,
       sec: Number(sec),
     });
+    const faceNote = outcome.facesRestored > 0
+      ? (CONFIG.lang === "ko" ? ` · 얼굴 ${outcome.facesRestored}명 복원` : ` · ${outcome.facesRestored} face(s)`)
+      : (state.faceRestore && !isBg && !isErase && !isMeta ? (CONFIG.lang === "ko" ? " · 얼굴 미탐지" : " · 0 faces") : "");
+    const modelNote = isBg
+      ? (state.bgModel === "birefnet" ? "ORMBG, " : "BEN2, ")
+      : (!isErase && !isMeta && state.engine === "webgpu" && state.upscaleModel === "anime" ? "Anime 6B, " : "");
     el.stageSpecs.textContent = isBg
-      ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${outcome.provider.toUpperCase()}, ${sec}s)`
-      : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${outcome.provider.toUpperCase()}, ${sec}s)`;
+      ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${modelNote}${outcome.provider.toUpperCase()}, ${sec}s)`
+      : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${modelNote}${outcome.provider.toUpperCase()}, ${sec}s${faceNote})`;
   } catch (err) {
     if (err?.name === "AbortError") {
       trackEvent("upscale_abort", { mode: state.mode, engine: state.engine });
@@ -757,7 +843,8 @@ async function runUpscale() {
     } else if (err?.code === "KANDINSKY_LIMIT") {
       showNotice(T.errKandinskyLimit, true);
     } else {
-      showNotice(err?.message || "Processing failed", true);
+      console.error("[studio-run-error]", err);
+      showNotice(err?.message || String(err) || "Processing failed", true);
     }
   } finally {
     state.abortController = null;
@@ -1818,7 +1905,7 @@ el.fileInput.addEventListener("change", () => {
 });
 
 // ==================== BATCH QUEUE & ZIP DOWNLOAD ====================
-const MAX_BATCH_FILES = 10;
+const MAX_BATCH_FILES = 20;
 const batchState = {
   items: [], // { id, file, name, thumbUrl, status: 'pending'|'running'|'done'|'error', resultBlob, outName, errMsg }
   running: false,
@@ -1827,9 +1914,12 @@ const batchState = {
 function updateBatchModeChip() {
   if (!el.batchModeChip) return;
   const isKo = CONFIG.lang === "ko";
+  const upModelTag = state.upscaleModel === "anime" ? " · 애니6B" : "";
+  const faceTag = state.faceRestore ? " · 얼굴복원" : "";
+  const bgTag = state.bgModel === "birefnet" ? "ORMBG 정밀" : "BEN2 표준";
   const labels = {
-    upscale: isKo ? `업스케일 ×${state.scale} (WebGPU)` : `Upscale ×${state.scale}`,
-    "remove-bg": isKo ? "배경 제거 (로컬)" : "Remove BG (Local)",
+    upscale: isKo ? `업스케일 ×${state.scale}${upModelTag}${faceTag}` : `Upscale ×${state.scale}${state.upscaleModel === "anime" ? " Anime" : ""}${state.faceRestore ? " +Face" : ""}`,
+    "remove-bg": isKo ? `배경 제거 (${bgTag})` : `Remove BG (${state.bgModel === "birefnet" ? "ORMBG" : "BEN2"})`,
     erase: isKo ? "AI 지우개 (우하단 ✦ 자동)" : "AI Eraser (Auto Corner)",
     metadata: isKo ? "메타데이터 완전 삭제" : "Strip Metadata",
   };
@@ -1957,21 +2047,35 @@ async function runBatchQueue() {
             signal,
           });
         } else if (mode === "remove-bg") {
+          const bgUrl = state.bgModel === "birefnet" && CONFIG.bgPreciseModelUrl
+            ? CONFIG.bgPreciseModelUrl
+            : CONFIG.bgModelUrl;
           outcome = await removeBackgroundInBrowser({
             imageBitmap: bmp,
-            modelUrl: CONFIG.bgModelUrl,
+            modelUrl: bgUrl,
             wasmPath: CONFIG.ortWasmPath,
             signal,
           });
         } else {
+          const upUrl = state.upscaleModel === "anime" && CONFIG.animeModelUrl
+            ? CONFIG.animeModelUrl
+            : CONFIG.modelUrl;
           outcome = await upscaleInBrowser({
             imageBitmap: bmp,
             scale: state.scale === 1 ? 2 : state.scale,
-            modelUrl: CONFIG.modelUrl,
+            modelUrl: upUrl,
             wasmPath: CONFIG.ortWasmPath,
             maxInputSide: CONFIG.maxWebGpuInputSide,
             signal,
           });
+          if (state.faceRestore && outcome?.resultBlob) {
+            const faceRes = await restoreFacesOnBlob({
+              imageBlob: outcome.resultBlob,
+              wasmPath: CONFIG.ortWasmPath,
+              signal,
+            });
+            outcome = { ...outcome, resultBlob: faceRes.resultBlob };
+          }
         }
 
         let finalBlob = outcome.resultBlob;
@@ -2304,6 +2408,29 @@ el.loupeActualBtn.addEventListener("click", () => {
 el.loupeImages.forEach((img) => img.addEventListener("load", renderLoupe));
 const loupeResizeObserver = new ResizeObserver(renderLoupe);
 el.loupeOverviews.forEach((overview) => loupeResizeObserver.observe(overview));
+
+// Model & enhancement option buttons
+el.upscaleModelButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (state.busy) return;
+    state.upscaleModel = btn.dataset.upscaleModel === "anime" ? "anime" : "photo";
+    syncEngineControls();
+  });
+});
+
+el.faceRestoreBtn?.addEventListener("click", () => {
+  if (state.busy) return;
+  state.faceRestore = !state.faceRestore;
+  syncEngineControls();
+});
+
+el.bgModelButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (state.busy) return;
+    state.bgModel = btn.dataset.bgModel === "birefnet" ? "birefnet" : "ben2";
+    syncEngineControls();
+  });
+});
 
 // Initialize
 syncEngineControls();

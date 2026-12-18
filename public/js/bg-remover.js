@@ -161,11 +161,18 @@ export async function removeBackgroundInBrowser({ imageBitmap, modelUrl, wasmPat
   const rgba = inputCtx.getImageData(0, 0, MODEL_SIZE, MODEL_SIZE).data;
   const area = MODEL_SIZE * MODEL_SIZE;
   const inputData = new Float32Array(3 * area);
+  const useImageNetNorm = !String(modelUrl || "").toLowerCase().includes("ormbg");
   for (let i = 0; i < area; i += 1) {
     const p = i * 4;
-    inputData[i] = (rgba[p] / 255 - IMAGENET_MEAN[0]) / IMAGENET_STD[0];
-    inputData[area + i] = (rgba[p + 1] / 255 - IMAGENET_MEAN[1]) / IMAGENET_STD[1];
-    inputData[2 * area + i] = (rgba[p + 2] / 255 - IMAGENET_MEAN[2]) / IMAGENET_STD[2];
+    if (useImageNetNorm) {
+      inputData[i] = (rgba[p] / 255 - IMAGENET_MEAN[0]) / IMAGENET_STD[0];
+      inputData[area + i] = (rgba[p + 1] / 255 - IMAGENET_MEAN[1]) / IMAGENET_STD[1];
+      inputData[2 * area + i] = (rgba[p + 2] / 255 - IMAGENET_MEAN[2]) / IMAGENET_STD[2];
+    } else {
+      inputData[i] = rgba[p] / 255;
+      inputData[area + i] = rgba[p + 1] / 255;
+      inputData[2 * area + i] = rgba[p + 2] / 255;
+    }
   }
 
   let outputs;
@@ -189,7 +196,8 @@ export async function removeBackgroundInBrowser({ imageBitmap, modelUrl, wasmPat
 
   onProgress?.({ stage: "infer", percent: 86 });
   const outputName = ctxState.session.outputNames[ctxState.session.outputNames.length - 1];
-  const rawMask = outputs[outputName].data;
+  const outTensor = outputs[outputName];
+  const rawMask = typeof outTensor.getData === "function" ? await outTensor.getData() : outTensor.data;
 
   const maskCanvas = document.createElement("canvas");
   maskCanvas.width = MODEL_SIZE;

@@ -1,8 +1,8 @@
 import * as ort from "/vendor/ort/ort.webgpu.min.mjs";
 
-let cachedSession = null;
-let cachedProvider = null;
-let loadingPromise = null;
+const sessionCache = new Map();
+const loadingPromises = new Map();
+const UPSCALE_CACHE_NAME = "ai-studio-upscale-models-v1";
 
 export async function probeBrowserAccelerator() {
   if (typeof navigator !== "undefined" && "gpu" in navigator && navigator.gpu) {
@@ -29,30 +29,77 @@ export function fitDimensions(width, height, maxSide) {
   };
 }
 
-async function getSession(modelUrl, wasmPath) {
-  if (cachedSession) {
-    return { session: cachedSession, provider: cachedProvider };
-  }
-  if (loadingPromise) return loadingPromise;
+async function fetchModelInput(modelUrl, signal, onProgress) {
+  // Local same-origin models (/models/...) can be passed directly or cached; remote HF models use Cache API
+  if (!/^https?:\/\//i.test(modelUrl)) return modelUrl;
+  let cache = null;
+  try {
+    if ("caches" in window) {
+      cache = await caches.open(UPSCALE_CACHE_NAME);
+      const cached = await cache.match(modelUrl);
+      if (cached && cached.ok) {
+        return new Uint8Array(await cached.arrayBuffer());
+      }
+    }
+  } catch {}
 
-  loadingPromise = (async () => {
+  const res = await fetch(modelUrl, { signal, mode: "cors" });
+  if (!res.ok) throw new Error(`Failed to fetch upscale model (${res.status})`);
+  const total = Number(res.headers.get("content-length") || 0);
+  if (!res.body || !total) {
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    try { await cache?.put(modelUrl, new Response(bytes, { headers: { "content-type": "application/octet-stream" } })); } catch {}
+    return bytes;
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+  while (true) {
+    if (signal?.aborted) {
+      await reader.cancel();
+      throw new DOMException("Aborted", "AbortError");
+    }
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    onProgress?.({ stage: "download", percent: Math.min(18, Math.max(2, Math.round((loaded / total) * 18))), loaded, total });
+  }
+  const bytes = new Uint8Array(loaded);
+  let offset = 0;
+  for (const ch of chunks) {
+    bytes.set(ch, offset);
+    offset += ch.byteLength;
+  }
+  try { await cache?.put(modelUrl, new Response(bytes, { headers: { "content-type": "application/octet-stream" } })); } catch {}
+  return bytes;
+}
+
+async function getSession(modelUrl, wasmPath, signal, onProgress) {
+  if (sessionCache.has(modelUrl)) {
+    return sessionCache.get(modelUrl);
+  }
+  if (loadingPromises.has(modelUrl)) return loadingPromises.get(modelUrl);
+
+  const p = (async () => {
     ort.env.wasm.wasmPaths = wasmPath;
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.simd = true;
 
+    const modelSource = await fetchModelInput(modelUrl, signal, onProgress);
     const preferred = await probeBrowserAccelerator();
     const attempts = preferred === "webgpu" ? [["webgpu", "wasm"], ["wasm"]] : [["wasm"]];
 
     let lastError = null;
     for (const providers of attempts) {
       try {
-        const session = await ort.InferenceSession.create(modelUrl, {
+        const session = await ort.InferenceSession.create(modelSource, {
           executionProviders: providers,
           graphOptimizationLevel: "all",
         });
-        cachedSession = session;
-        cachedProvider = providers[0];
-        return { session, provider: cachedProvider };
+        const entry = { session, provider: providers[0] };
+        sessionCache.set(modelUrl, entry);
+        return entry;
       } catch (err) {
         lastError = err;
       }
@@ -60,10 +107,11 @@ async function getSession(modelUrl, wasmPath) {
     throw lastError || new Error("Failed to initialize ONNX Runtime session.");
   })();
 
+  loadingPromises.set(modelUrl, p);
   try {
-    return await loadingPromise;
+    return await p;
   } finally {
-    loadingPromise = null;
+    loadingPromises.delete(modelUrl);
   }
 }
 
@@ -79,25 +127,26 @@ function rgbaToNchwFloat32(rgba, width, height) {
   return data;
 }
 
-function nchwCropToImageData(outputData, outW, outH, cropX, cropY, cropW, cropH) {
-  const plane = outW * outH;
-  const rgba = new Uint8ClampedArray(cropW * cropH * 4);
-  for (let y = 0; y < cropH; y += 1) {
-    const srcRow = (cropY + y) * outW;
-    const dstRow = y * cropW;
-    for (let x = 0; x < cropW; x += 1) {
-      const srcIdx = srcRow + cropX + x;
-      const dstIdx = (dstRow + x) * 4;
-      const r = outputData[srcIdx];
-      const g = outputData[plane + srcIdx];
-      const b = outputData[2 * plane + srcIdx];
-      rgba[dstIdx] = r <= 0 ? 0 : r >= 1 ? 255 : Math.round(r * 255);
-      rgba[dstIdx + 1] = g <= 0 ? 0 : g >= 1 ? 255 : Math.round(g * 255);
-      rgba[dstIdx + 2] = b <= 0 ? 0 : b >= 1 ? 255 : Math.round(b * 255);
-      rgba[dstIdx + 3] = 255;
+// Cosine feather ramp weight in [0.001, 1.0] for seamless overlap blending across tiles
+function buildFeatherWeights(len, fadeLeft, fadeRight) {
+  const w = new Float32Array(len);
+  w.fill(1.0);
+  if (fadeLeft > 0) {
+    const fl = Math.min(fadeLeft, len);
+    for (let i = 0; i < fl; i += 1) {
+      const t = (i + 0.5) / fl;
+      w[i] = Math.min(w[i], 0.5 - 0.5 * Math.cos(t * Math.PI));
     }
   }
-  return new ImageData(rgba, cropW, cropH);
+  if (fadeRight > 0) {
+    const fr = Math.min(fadeRight, len);
+    for (let i = 0; i < fr; i += 1) {
+      const t = (i + 0.5) / fr;
+      const idx = len - 1 - i;
+      w[idx] = Math.min(w[idx], 0.5 - 0.5 * Math.cos(t * Math.PI));
+    }
+  }
+  return w;
 }
 
 function canvasToBlob(canvas) {
@@ -132,7 +181,7 @@ export async function upscaleInBrowser({
   const startedAt = performance.now();
   onProgress?.({ stage: "init", percent: 5, done: 0, total: 1 });
 
-  const { session, provider } = await getSession(modelUrl, wasmPath);
+  const { session, provider } = await getSession(modelUrl, wasmPath, signal, onProgress);
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
   const fitted = fitDimensions(imageBitmap.width, imageBitmap.height, maxInputSide);
@@ -145,39 +194,46 @@ export async function upscaleInBrowser({
   srcCtx.drawImage(imageBitmap, 0, 0, fitted.width, fitted.height);
 
   const modelScale = 4;
-  const tileSize = provider === "webgpu" ? 128 : 96;
-  const pad = 12;
+  // Upgraded tile size on WebGPU (192px vs 128px) + cosine-feathered overlap blending (zero visible seams)
+  const tileSize = provider === "webgpu" ? 192 : 96;
+  const overlap = 16;
+  const step = tileSize - overlap;
 
-  const xCount = Math.ceil(fitted.width / tileSize);
-  const yCount = Math.ceil(fitted.height / tileSize);
-  const totalTiles = xCount * yCount;
+  const xs = [];
+  for (let x = 0; x < fitted.width; x += step) {
+    const x0 = Math.max(0, Math.min(x, fitted.width - tileSize));
+    if (!xs.length || xs[xs.length - 1] !== x0) xs.push(x0);
+    if (x0 + tileSize >= fitted.width) break;
+  }
+  const ys = [];
+  for (let y = 0; y < fitted.height; y += step) {
+    const y0 = Math.max(0, Math.min(y, fitted.height - tileSize));
+    if (!ys.length || ys[ys.length - 1] !== y0) ys.push(y0);
+    if (y0 + tileSize >= fitted.height) break;
+  }
+  const totalTiles = xs.length * ys.length;
 
-  const fullOutCanvas = document.createElement("canvas");
-  fullOutCanvas.width = fitted.width * modelScale;
-  fullOutCanvas.height = fitted.height * modelScale;
-  const fullOutCtx = fullOutCanvas.getContext("2d");
+  const fullW = fitted.width * modelScale;
+  const fullH = fitted.height * modelScale;
+  const accRgb = new Float32Array(fullW * fullH * 3);
+  const accW = new Float32Array(fullW * fullH);
 
   const inputName = session.inputNames[0];
   const outputName = session.outputNames[0];
   let doneTiles = 0;
 
-  for (let ty = 0; ty < yCount; ty += 1) {
-    for (let tx = 0; tx < xCount; tx += 1) {
+  for (let yi = 0; yi < ys.length; yi += 1) {
+    for (let xi = 0; xi < xs.length; xi += 1) {
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
-      const x0 = tx * tileSize;
-      const y0 = ty * tileSize;
+      const x0 = xs[xi];
+      const y0 = ys[yi];
       const x1 = Math.min(x0 + tileSize, fitted.width);
       const y1 = Math.min(y0 + tileSize, fitted.height);
+      const pw = x1 - x0;
+      const ph = y1 - y0;
 
-      const px0 = Math.max(0, x0 - pad);
-      const py0 = Math.max(0, y0 - pad);
-      const px1 = Math.min(fitted.width, x1 + pad);
-      const py1 = Math.min(fitted.height, y1 + pad);
-      const pw = px1 - px0;
-      const ph = py1 - py0;
-
-      const tilePixels = srcCtx.getImageData(px0, py0, pw, ph).data;
+      const tilePixels = srcCtx.getImageData(x0, y0, pw, ph).data;
       const inputTensor = new ort.Tensor("float32", rgbaToNchwFloat32(tilePixels, pw, ph), [1, 3, ph, pw]);
 
       let outputs;
@@ -186,13 +242,30 @@ export async function upscaleInBrowser({
         const outTensor = outputs[outputName];
         const outData = await outTensor.getData();
 
-        const validX = (x0 - px0) * modelScale;
-        const validY = (y0 - py0) * modelScale;
-        const validW = (x1 - x0) * modelScale;
-        const validH = (y1 - y0) * modelScale;
+        const outW = pw * modelScale;
+        const outH = ph * modelScale;
+        const plane = outW * outH;
+        const fadePx = overlap * modelScale;
+        const wx = buildFeatherWeights(outW, xi > 0 ? fadePx : 0, xi < xs.length - 1 ? fadePx : 0);
+        const wy = buildFeatherWeights(outH, yi > 0 ? fadePx : 0, yi < ys.length - 1 ? fadePx : 0);
 
-        const patch = nchwCropToImageData(outData, pw * modelScale, ph * modelScale, validX, validY, validW, validH);
-        fullOutCtx.putImageData(patch, x0 * modelScale, y0 * modelScale);
+        const dstBaseX = x0 * modelScale;
+        const dstBaseY = y0 * modelScale;
+        for (let y = 0; y < outH; y += 1) {
+          const wRow = wy[y];
+          const srcRow = y * outW;
+          const dstRow = (dstBaseY + y) * fullW + dstBaseX;
+          for (let x = 0; x < outW; x += 1) {
+            const w = wRow * wx[x];
+            const sIdx = srcRow + x;
+            const dIdx = dstRow + x;
+            const d3 = dIdx * 3;
+            accRgb[d3] += outData[sIdx] * w;
+            accRgb[d3 + 1] += outData[plane + sIdx] * w;
+            accRgb[d3 + 2] += outData[2 * plane + sIdx] * w;
+            accW[dIdx] += w;
+          }
+        }
       } finally {
         inputTensor.dispose?.();
         if (outputs) {
@@ -203,11 +276,32 @@ export async function upscaleInBrowser({
       }
 
       doneTiles += 1;
-      const percent = Math.min(96, Math.round(10 + (doneTiles / totalTiles) * 86));
+      const percent = Math.min(96, Math.round(18 + (doneTiles / totalTiles) * 78));
       onProgress?.({ stage: "tile", percent, done: doneTiles, total: totalTiles, provider });
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
   }
+
+  const fullOutCanvas = document.createElement("canvas");
+  fullOutCanvas.width = fullW;
+  fullOutCanvas.height = fullH;
+  const fullOutCtx = fullOutCanvas.getContext("2d");
+  const outImg = fullOutCtx.createImageData(fullW, fullH);
+  const rgbaOut = outImg.data;
+  const totalPx = fullW * fullH;
+  for (let i = 0; i < totalPx; i += 1) {
+    const invW = accW[i] > 1e-6 ? 1 / accW[i] : 1;
+    const i3 = i * 3;
+    const i4 = i * 4;
+    const r = accRgb[i3] * invW;
+    const g = accRgb[i3 + 1] * invW;
+    const b = accRgb[i3 + 2] * invW;
+    rgbaOut[i4] = r <= 0 ? 0 : r >= 1 ? 255 : Math.round(r * 255);
+    rgbaOut[i4 + 1] = g <= 0 ? 0 : g >= 1 ? 255 : Math.round(g * 255);
+    rgbaOut[i4 + 2] = b <= 0 ? 0 : b >= 1 ? 255 : Math.round(b * 255);
+    rgbaOut[i4 + 3] = 255;
+  }
+  fullOutCtx.putImageData(outImg, 0, 0);
 
   const finalWidth = fitted.width * scale;
   const finalHeight = fitted.height * scale;
