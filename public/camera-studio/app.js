@@ -48,6 +48,8 @@
   let activeModel = "Pure";
   let activeMoveGroup = "all";
   let activePromptStyle = "natural"; // "concise" | "natural" | "structured"
+  let activeVfAspect = "16:9"; // "16:9" | "9:16" | "2.39:1" | "4:5" | "1:1"
+  let showVfThirds = false;
   let selectedAtmos = new Set();
   let favorites = loadFavorites();
   let hasCustomPhoto = false;
@@ -402,9 +404,17 @@
       const bridgeClause = includePrevisBridge
         ? "Use the attached reference photograph as the photorealistic live-action visual subject and strictly follow the exact camera movement and timing from the attached 3D previs video (never render 3D mannequins or gray grid)."
         : "";
-      const assembled = [bridgeClause, cleanScene, cameraOnlyPrompt, atmosPrompt, modelObj?.suffix || ""].filter(Boolean).join(" ");
+      const aspectClauseMap = {
+        "9:16": "Framed in 9:16 vertical mobile aspect ratio.",
+        "2.39:1": "Framed in 2.39:1 anamorphic widescreen cinema aspect ratio.",
+        "4:5": "Framed in 4:5 vertical portrait aspect ratio.",
+        "1:1": "Framed in 1:1 square aspect ratio.",
+      };
+      const aspectClause = aspectClauseMap[activeVfAspect] || "";
+      const assembled = [bridgeClause, cleanScene, cameraOnlyPrompt, aspectClause, atmosPrompt, modelObj?.suffix || ""].filter(Boolean).join(" ");
       $("prompt-output").value = assembled;
     }
+    updateDirectorViewfinder();
     $("prompt-manual-badge").hidden = !isManualPromptEdit;
     $("btn-resync-prompt").hidden = !isManualPromptEdit;
     updateWordCount();
@@ -2369,6 +2379,134 @@
     reader.readAsText(file);
   });
 
+  // ==================== 3D DIRECTOR VIEWFINDER & SHORT-DRAMA PRESETS ====================
+  const VF_RATIOS = {
+    "16:9": 16 / 9,
+    "9:16": 9 / 16,
+    "2.39:1": 2.39,
+    "4:5": 4 / 5,
+    "1:1": 1,
+  };
+
+  function updateDirectorViewfinder() {
+    const well = $("canvas-well");
+    const overlay = $("director-vf-overlay");
+    const frame = $("vf-frame");
+    const thirds = $("vf-thirds");
+    const hud = $("vf-hud");
+    if (!well || !overlay || !frame) return;
+
+    const needsOverlay = activeVfAspect !== "16:9" || showVfThirds;
+    overlay.hidden = !needsOverlay;
+    if (!needsOverlay) return;
+
+    const cw = Math.max(1, well.clientWidth);
+    const ch = Math.max(1, well.clientHeight);
+    const targetR = VF_RATIOS[activeVfAspect] || (16 / 9);
+    const curR = cw / ch;
+
+    let fw = cw;
+    let fh = ch;
+    if (curR > targetR) {
+      fw = Math.min(cw, Math.round(ch * targetR));
+      fh = ch;
+    } else {
+      fw = cw;
+      fh = Math.min(ch, Math.round(cw / targetR));
+    }
+    const left = Math.max(0, Math.round((cw - fw) / 2));
+    const top = Math.max(0, Math.round((ch - fh) / 2));
+    const right = Math.max(0, cw - left - fw);
+    const bottom = Math.max(0, ch - top - fh);
+
+    frame.style.left = `${left}px`;
+    frame.style.top = `${top}px`;
+    frame.style.width = `${fw}px`;
+    frame.style.height = `${fh}px`;
+
+    const mTop = $("vf-matte-top");
+    const mBot = $("vf-matte-bottom");
+    const mLeft = $("vf-matte-left");
+    const mRight = $("vf-matte-right");
+    if (mTop) mTop.style.height = `${top}px`;
+    if (mBot) mBot.style.height = `${bottom}px`;
+    if (mLeft) { mLeft.style.top = `${top}px`; mLeft.style.height = `${fh}px`; mLeft.style.width = `${left}px`; }
+    if (mRight) { mRight.style.top = `${top}px`; mRight.style.height = `${fh}px`; mRight.style.width = `${right}px`; }
+
+    if (thirds) thirds.hidden = !showVfThirds;
+    if (hud) {
+      const st = studio?.getState?.();
+      const lens = st?.lens ?? st?.focalLength ?? $("side-lens")?.value ?? 35;
+      hud.textContent = `${lens}mm · ${activeVfAspect}${showVfThirds ? " · 3분할" : ""}`;
+    }
+  }
+
+  $("df-aspect-pills")?.querySelectorAll("[data-vf-aspect]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeVfAspect = btn.dataset.vfAspect || "16:9";
+      $("df-aspect-pills").querySelectorAll("[data-vf-aspect]").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+      });
+      const previsSel = $("previs-aspect");
+      if (previsSel && (activeVfAspect === "9:16" || activeVfAspect === "16:9")) {
+        previsSel.value = activeVfAspect;
+      }
+      isManualPromptEdit = false;
+      updateDirectorViewfinder();
+      updateStudioPrompt();
+    });
+  });
+
+  $("btn-vf-thirds")?.addEventListener("click", (e) => {
+    showVfThirds = !showVfThirds;
+    e.currentTarget.classList.toggle("is-active", showVfThirds);
+    e.currentTarget.setAttribute("aria-pressed", String(showVfThirds));
+    updateDirectorViewfinder();
+  });
+
+  $("director-frame-bar")?.querySelectorAll("[data-dir-scene]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!studio) return;
+      const key = btn.dataset.dirScene;
+      $("director-frame-bar").querySelectorAll("[data-dir-scene]").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+      });
+      studio.setSubject?.("human");
+      isManualPromptEdit = false;
+      if (key === "ots2") {
+        activeScenePreset = "ots2";
+        studio.applyScenePreset?.("ots2");
+        studio.setLens?.(85);
+        activeVfAspect = "9:16";
+      } else if (key === "crowd3") {
+        activeScenePreset = "crowd";
+        studio.applyScenePreset?.("crowd");
+        studio.setLens?.(35);
+        activeVfAspect = "2.39:1";
+      } else if (key === "walk2") {
+        activeScenePreset = "walk2";
+        studio.applyScenePreset?.("walk2");
+        studio.setLens?.(50);
+        activeVfAspect = "16:9";
+      }
+      showVfThirds = true;
+      $("btn-vf-thirds")?.classList.add("is-active");
+      $("btn-vf-thirds")?.setAttribute("aria-pressed", "true");
+      $("df-aspect-pills")?.querySelectorAll("[data-vf-aspect]").forEach((b) => {
+        b.classList.toggle("is-active", b.dataset.vfAspect === activeVfAspect);
+      });
+      renderStudioControls();
+      renderStageBuilder();
+      updateDirectorViewfinder();
+      updateStudioPrompt();
+      showToast(`디렉터 씬 프리셋 적용됨 (${activeVfAspect})`);
+    });
+  });
+
+  if (typeof ResizeObserver !== "undefined" && $("canvas-well")) {
+    new ResizeObserver(() => updateDirectorViewfinder()).observe($("canvas-well"));
+  }
+
   // Boot 3D Studio
   studio = Studio3D.create($("studio-canvas"), $("studio-mini"), () => {
     if (studio && studio.getState().dragging) isManualPromptEdit = false;
@@ -2382,4 +2520,5 @@
   renderStageBuilder();
   applyLanguage(activeLang);
   applySharedPresetFromUrl();
+  updateDirectorViewfinder();
 })();

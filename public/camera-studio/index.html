@@ -88,8 +88,44 @@
             <div class="canvas-well" id="canvas-well">
               <canvas id="studio-gl" class="stage-gl" width="960" height="540" aria-hidden="true"></canvas>
               <canvas id="studio-canvas" width="960" height="540" aria-label="실시간 3D 카메라 뷰포트"></canvas>
+              <div class="director-vf-overlay" id="director-vf-overlay" aria-hidden="true" hidden>
+                <div class="vf-matte vf-matte-top" id="vf-matte-top"></div>
+                <div class="vf-matte vf-matte-bottom" id="vf-matte-bottom"></div>
+                <div class="vf-matte vf-matte-left" id="vf-matte-left"></div>
+                <div class="vf-matte vf-matte-right" id="vf-matte-right"></div>
+                <div class="vf-frame" id="vf-frame">
+                  <span class="vf-hud mono" id="vf-hud">35mm · 16:9</span>
+                  <div class="vf-thirds" id="vf-thirds" hidden>
+                    <i class="vf-line vf-v1"></i>
+                    <i class="vf-line vf-v2"></i>
+                    <i class="vf-line vf-h1"></i>
+                    <i class="vf-line vf-h2"></i>
+                    <i class="vf-cross"></i>
+                  </div>
+                </div>
+              </div>
               <canvas id="studio-mini" class="mini-locator" width="248" height="122" title="TOP / SIDE 🎥"></canvas>
               <span class="drag-hint" data-i18n="dragHint">드래그: 각도·높이 조절 · 휠: 거리(줌) 조절 → 아래 통합 프롬프트 실시간 반영</span>
+            </div>
+
+            <div class="director-frame-bar" id="director-frame-bar" aria-label="3D 디렉터 화면비 및 숏드라마 구도 프리셋">
+              <div class="df-group">
+                <span class="df-label">화면비</span>
+                <div class="df-pills" id="df-aspect-pills" role="radiogroup" aria-label="뷰포트 화면비">
+                  <button type="button" class="df-pill is-active" data-vf-aspect="16:9">16:9</button>
+                  <button type="button" class="df-pill" data-vf-aspect="9:16">9:16 쇼츠</button>
+                  <button type="button" class="df-pill" data-vf-aspect="2.39:1">2.39:1 시네마</button>
+                  <button type="button" class="df-pill" data-vf-aspect="4:5">4:5</button>
+                  <button type="button" class="df-pill" data-vf-aspect="1:1">1:1</button>
+                </div>
+                <button type="button" id="btn-vf-thirds" class="df-toggle" aria-pressed="false" title="3분할 구도 가이드선 및 중앙 십자선 표시">⊞ 3분할선</button>
+              </div>
+              <div class="df-group">
+                <span class="df-label">디렉터 씬</span>
+                <button type="button" class="df-scene-btn" data-dir-scene="ots2" title="2인 대면 갈등 + 85mm 인물 렌즈">🎭 2인 대면 OTS</button>
+                <button type="button" class="df-scene-btn" data-dir-scene="crowd3" title="3인 삼각 대치 + 35mm 시네마 구도">⚡ 3인 삼각 대치</button>
+                <button type="button" class="df-scene-btn" data-dir-scene="walk2" title="2인 나란히 동행 + 50mm 표준">🚶 2인 동행</button>
+              </div>
             </div>
 
             <div class="canvas-mode-bar" id="canvas-mode-bar" aria-label="화면 마우스/터치 조작 모드">
