@@ -1,6 +1,9 @@
 import { GIFEncoder, quantize, applyPalette } from "https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js";
+import { I18N, SUPPORTED_LANGS, detectLang } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
+let activeLang = detectLang();
+const t = (key) => (I18N[activeLang] || I18N.ko)[key] || I18N.ko[key] || key;
 
 const PRESETS = [
   { id: "bounce", name: "바운스 (통통 탄성)", short: "바운스", icon: "🏀" },
@@ -505,8 +508,9 @@ function syncMeta() {
     $("stage-meta").textContent = `${state.size}×${state.size} · 장당 ${state.frameDelay.toFixed(2)}초 · ${state.maxColors}색 · ${bgTag}`;
   } else {
     const pr = PRESETS.find((p) => p.id === state.presetId) || PRESETS[0];
-    $("active-preset-name").textContent = pr.name;
-    $("stage-meta").textContent = `${state.size}×${state.size} · ${state.fps}fps · ${state.maxColors}색 · ${bgTag}`;
+    const dict = (I18N[activeLang] || I18N.ko).presets || I18N.ko.presets;
+    $("active-preset-name").textContent = dict[pr.id]?.[0] || pr.name;
+    $("stage-meta").textContent = `${state.size}×${state.size} · ${state.fps}fps · ${state.maxColors}c`;
   }
   $("canvas-stage").classList.toggle("is-checker", state.mode !== "video" && state.bgMode === "transparent");
 }
@@ -540,10 +544,14 @@ function setMode(nextMode) {
 }
 
 function renderPresetGrid() {
+  const dict = (I18N[activeLang] || I18N.ko).presets || I18N.ko.presets;
   $("preset-grid").innerHTML = PRESETS.map(
-    (p) => `<button type="button" class="preset-btn ${p.id === state.presetId ? "is-active" : ""}" data-preset="${p.id}">
-      <span class="p-icon">${p.icon}</span><span>${p.short}</span>
-    </button>`
+    (p) => {
+      const shortLabel = dict[p.id]?.[1] || p.short;
+      return `<button type="button" class="preset-btn ${p.id === state.presetId ? "is-active" : ""}" data-preset="${p.id}">
+        <span class="p-icon">${p.icon}</span><span>${shortLabel}</span>
+      </button>`;
+    }
   ).join("");
   $("preset-grid").querySelectorAll("[data-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -552,6 +560,32 @@ function renderPresetGrid() {
       syncMeta();
     });
   });
+}
+
+function applyLanguage(lang) {
+  if (!SUPPORTED_LANGS.includes(lang)) lang = "ko";
+  activeLang = lang;
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+  try { localStorage.setItem("ai-photo-upscale.lang", lang); } catch {}
+  document.title = t("pageTitle");
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.dataset.i18n;
+    const val = t(key);
+    if (typeof val === "string") el.textContent = val;
+  });
+
+  if ($("inp-caption")) $("inp-caption").placeholder = t("capPlaceholder");
+  const isLight = document.documentElement.dataset.theme === "light";
+  if ($("theme-toggle-btn")) $("theme-toggle-btn").textContent = isLight ? t("themeDark") : t("themeLight");
+  if ($("btn-play-toggle")) $("btn-play-toggle").textContent = state.playing ? t("playPause") : t("playResume");
+
+  $("lang-pills")?.querySelectorAll("[data-lang]").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.lang === lang);
+  });
+
+  renderPresetGrid();
+  syncMeta();
 }
 
 function renderFilmstrip() {
@@ -1073,10 +1107,14 @@ $("btn-export-gif").addEventListener("click", exportGif);
 $("btn-export-webm").addEventListener("click", exportWebm);
 $("result-close-btn").addEventListener("click", () => { $("result-card").hidden = true; });
 
+$("lang-pills")?.querySelectorAll("[data-lang]").forEach((btn) => {
+  btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
+});
+
 $("theme-toggle-btn").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = next;
-  $("theme-toggle-btn").textContent = next === "light" ? "🌙 다크" : "☀ 라이트";
+  $("theme-toggle-btn").textContent = next === "light" ? t("themeDark") : t("themeLight");
 });
 
 // Boot
@@ -1084,8 +1122,7 @@ if (!checkSessionHandoff()) {
   state.rawCanvas = createSampleSticker(0);
   rebuildSpriteCaches();
 }
-renderPresetGrid();
-syncMeta();
+applyLanguage(activeLang);
 
 let startTs = performance.now();
 let lastMultiSwitch = performance.now();

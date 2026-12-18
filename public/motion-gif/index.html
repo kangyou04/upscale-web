@@ -19,14 +19,20 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand-wrap">
-        <a class="brand" href="/">← 스튜디오</a>
+        <a class="brand" href="/" data-i18n="backStudio">← 스튜디오</a>
         <span class="title-chip">
           <span class="icon-box">GIF</span>
-          <span>움직이는 GIF · 스티커 모션</span>
+          <span data-i18n="brandTitle">움직이는 GIF · 스티커 모션</span>
         </span>
       </div>
       <div class="topbar-controls">
-        <span class="status-pill"><i class="dot"></i> 100% 브라우저 로컬 GIF 인코딩 (서버 미전송)</span>
+        <span class="status-pill"><i class="dot"></i> <span data-i18n="statusLocal">100% 브라우저 로컬 GIF 인코딩 (서버 미전송)</span></span>
+        <div class="lang-pills" id="lang-pills" role="group" aria-label="Language">
+          <button type="button" class="lang-pill is-active" data-lang="ko">한국어</button>
+          <button type="button" class="lang-pill" data-lang="en">EN</button>
+          <button type="button" class="lang-pill" data-lang="ja">日本語</button>
+          <button type="button" class="lang-pill" data-lang="zh">中文</button>
+        </div>
         <button id="theme-toggle-btn" class="ctrl-btn" type="button">☀ 라이트</button>
       </div>
     </div>
@@ -34,23 +40,23 @@
 
   <main class="container studio-main">
     <section class="hero">
-      <div class="hero-badge">무료 무제한 · 1장 스티커 모션 · 여러 장 사진 GIF 움짤 · 투명 배경 지원</div>
-      <h1>사진·누끼를 1초 만에 <span>움직이는 GIF 스티커·움짤</span>로</h1>
-      <p>1장 이미지에 모션·모양 크롭·테두리·자막을 입히거나, 여러 장의 사진을 묶어 초고속 GIF 움짤로 바로 저장하세요</p>
+      <div class="hero-badge" data-i18n="heroBadge">무료 무제한 · 1장 스티커 모션 · 여러 장 사진 GIF 움짤 · 동영상 → GIF</div>
+      <h1><span data-i18n="heroTitlePre">사진·누끼·영상을 1초 만에 </span><span class="accent" data-i18n="heroTitleAccent">움직이는 GIF 스티커·움짤</span><span data-i18n="heroTitlePost">로</span></h1>
+      <p data-i18n="heroDesc">1장 이미지에 모션·모양 크롭·테두리·자막을 입히거나, 여러 장의 사진·동영상을 초고속 GIF로 바로 저장하세요</p>
     </section>
 
     <div class="mode-switch-bar" role="tablist" aria-label="작업 모드 선택">
       <button type="button" class="mode-tab is-active" data-gif-mode="single" role="tab" aria-selected="true">
-        <span>✨ 1장 스티커 모션</span>
-        <small>12종 루프 모션 · 모양 크롭 · 테두리</small>
+        <span data-i18n="tabSingle">✨ 1장 스티커 모션</span>
+        <small data-i18n="tabSingleSub">12종 루프 모션 · 모양 크롭 · 테두리</small>
       </button>
       <button type="button" class="mode-tab" data-gif-mode="multi" role="tab" aria-selected="false">
-        <span>🎞 여러 장 사진 → GIF</span>
-        <small>사진 2~20장 순서 편집 · 움짤 변환</small>
+        <span data-i18n="tabMulti">🎞 여러 장 사진 → GIF</span>
+        <small data-i18n="tabMultiSub">사진 2~20장 순서 편집 · 움짤 변환</small>
       </button>
       <button type="button" class="mode-tab" data-gif-mode="video" role="tab" aria-selected="false">
-        <span>🎬 동영상 → GIF 변환</span>
-        <small>MP4·WebM·MOV 구간 자르기 · 무설치</small>
+        <span data-i18n="tabVideo">🎬 동영상 → GIF 변환</span>
+        <small data-i18n="tabVideoSub">MP4·WebM·MOV 구간 자르기 · 무설치</small>
       </button>
     </div>
 
@@ -63,22 +69,22 @@
             <span id="stage-meta" class="mono stage-meta">512×512 · 20fps · 128색 · 투명 GIF</span>
           </div>
           <div class="stage-actions">
-            <button type="button" id="btn-play-toggle" class="mini-btn is-active" aria-pressed="true">⏸ 멈춤</button>
-            <button type="button" id="btn-sample-swap" class="mini-btn">✨ 샘플 변경</button>
+            <button type="button" id="btn-play-toggle" class="mini-btn is-active" aria-pressed="true" data-i18n="playPause">⏸ 멈춤</button>
+            <button type="button" id="btn-sample-swap" class="mini-btn" data-i18n="sampleSwap">✨ 샘플 변경</button>
           </div>
         </div>
 
         <div class="canvas-stage is-checker" id="canvas-stage">
           <canvas id="motion-canvas" width="512" height="512" aria-label="실시간 GIF 모션 미리보기"></canvas>
-          <div class="stage-drop-overlay" id="stage-drop-overlay" hidden>이미지를 놓아 업로드</div>
+          <div class="stage-drop-overlay" id="stage-drop-overlay" hidden data-i18n="dropOverlay">이미지를 놓아 업로드</div>
         </div>
 
         <div class="upload-bar">
           <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" multiple hidden />
           <input type="file" id="video-file-input" accept="video/mp4,video/webm,video/quicktime,video/*" hidden />
-          <button type="button" id="btn-upload" class="btn btn--secondary">📁 이미지 / 투명 PNG 올리기</button>
-          <button type="button" id="btn-upload-video" class="btn btn--secondary" hidden>🎥 동영상 올리기 (MP4 · WebM · MOV)</button>
-          <span class="upload-hint" id="upload-hint">드래그 &amp; 드롭 또는 Ctrl+V · 여러 장·동영상 자동 인식</span>
+          <button type="button" id="btn-upload" class="btn btn--secondary" data-i18n="btnUploadImg">📁 이미지 / 투명 PNG 올리기</button>
+          <button type="button" id="btn-upload-video" class="btn btn--secondary" hidden data-i18n="btnUploadVid">🎥 동영상 올리기 (MP4 · WebM · MOV)</button>
+          <span class="upload-hint" id="upload-hint" data-i18n="uploadHint">드래그 &amp; 드롭 또는 Ctrl+V · 여러 장·동영상 자동 인식</span>
         </div>
 
         <!-- Multi-photo filmstrip (visible only in multi mode) -->
@@ -86,9 +92,9 @@
           <div class="filmstrip-head">
             <strong id="filmstrip-count">프레임 0장 (최대 20장)</strong>
             <div class="filmstrip-actions">
-              <button type="button" id="btn-multi-add" class="mini-btn is-lime">+ 사진 추가</button>
-              <button type="button" id="btn-multi-sample" class="mini-btn">샘플 3장 넣기</button>
-              <button type="button" id="btn-multi-clear" class="mini-btn">비우기</button>
+              <button type="button" id="btn-multi-add" class="mini-btn is-lime" data-i18n="btnMultiAdd">+ 사진 추가</button>
+              <button type="button" id="btn-multi-sample" class="mini-btn" data-i18n="btnMultiSample">샘플 3장 넣기</button>
+              <button type="button" id="btn-multi-clear" class="mini-btn" data-i18n="btnMultiClear">비우기</button>
             </div>
           </div>
           <div class="filmstrip-list" id="filmstrip-list"></div>
@@ -96,10 +102,10 @@
 
         <div class="export-bar">
           <button type="button" id="btn-export-gif" class="btn btn--primary">
-            <span id="export-gif-label">⬇ 움직이는 GIF 저장</span>
+            <span id="export-gif-label" data-i18n="btnExportGif">⬇ 움직이는 GIF 저장</span>
           </button>
           <button type="button" id="btn-export-webm" class="btn btn--secondary">
-            <span id="export-webm-label">🎬 WebM 영상 저장</span>
+            <span id="export-webm-label" data-i18n="btnExportWebm">🎬 WebM 영상 저장</span>
           </button>
         </div>
 
@@ -116,11 +122,11 @@
             <img id="result-gif-img" alt="생성된 움직이는 GIF 미리보기" />
           </div>
           <div class="result-info">
-            <strong id="result-title">GIF 생성 완료!</strong>
+            <strong id="result-title" data-i18n="resultTitle">GIF 생성 완료!</strong>
             <span id="result-meta" class="mono"></span>
             <div class="result-btns">
-              <a id="result-download-link" class="mini-btn is-lime" download="motion-sticker.gif">다시 다운로드 ↓</a>
-              <button type="button" id="result-close-btn" class="mini-btn">닫기</button>
+              <a id="result-download-link" class="mini-btn is-lime" download="motion-sticker.gif" data-i18n="resultDownload">다시 다운로드 ↓</a>
+              <button type="button" id="result-close-btn" class="mini-btn" data-i18n="btnClose">닫기</button>
             </div>
           </div>
         </div>
@@ -132,26 +138,26 @@
         <div id="single-controls">
           <div class="ctrl-block">
             <div class="ctrl-head">
-              <h3>1. 모션 프리셋 (12종 심리스 루프)</h3>
-              <span class="ctrl-sub">클릭 즉시 적용</span>
+              <h3 data-i18n="secPresets">1. 모션 프리셋 (12종 심리스 루프)</h3>
+              <span class="ctrl-sub" data-i18n="secPresetsSub">클릭 즉시 적용</span>
             </div>
             <div class="preset-grid" id="preset-grid"></div>
           </div>
 
           <div class="ctrl-block">
             <div class="ctrl-head">
-              <h3>2. 모양 크롭 &amp; 스티커 테두리</h3>
-              <span class="ctrl-sub">일반 사진도 스티커화</span>
+              <h3 data-i18n="secShape">2. 모양 크롭 &amp; 스티커 테두리</h3>
+              <span class="ctrl-sub" data-i18n="secShapeSub">일반 사진도 스티커화</span>
             </div>
             <div class="bg-pills" id="shape-pills" role="radiogroup" aria-label="모양 크롭">
-              <button type="button" class="pill is-active" data-shape="none">원본</button>
-              <button type="button" class="pill" data-shape="circle">● 원형</button>
-              <button type="button" class="pill" data-shape="rounded">▢ 둥근 사각</button>
-              <button type="button" class="pill" data-shape="heart">♥ 하트</button>
+              <button type="button" class="pill is-active" data-shape="none" data-i18n="shapeNone">원본</button>
+              <button type="button" class="pill" data-shape="circle" data-i18n="shapeCircle">● 원형</button>
+              <button type="button" class="pill" data-shape="rounded" data-i18n="shapeRounded">▢ 둥근 사각</button>
+              <button type="button" class="pill" data-shape="heart" data-i18n="shapeHeart">♥ 하트</button>
             </div>
             <div class="sticker-row">
               <button type="button" id="btn-sticker-outline" class="toggle-pill is-active" aria-pressed="true">
-                <span class="toggle-dot"></span> 흰색 스티커 테두리
+                <span class="toggle-dot"></span> <span data-i18n="outlineLabel">흰색 스티커 테두리</span>
               </button>
               <input id="inp-outline-size" type="range" min="2" max="18" step="1" value="8" title="테두리 두께" />
               <span id="val-outline" class="mono">8px</span>
@@ -160,18 +166,18 @@
 
           <div class="ctrl-block">
             <div class="ctrl-head">
-              <h3>3. 속도 · 강도 · 크기</h3>
+              <h3 data-i18n="secSpeed">3. 속도 · 강도 · 크기</h3>
             </div>
             <div class="slider-row">
-              <label>루프 길이 <strong id="val-duration" class="mono">1.4초</strong></label>
+              <label><span data-i18n="lblDuration">루프 길이</span> <strong id="val-duration" class="mono">1.4s</strong></label>
               <input id="inp-duration" type="range" min="0.6" max="3.0" step="0.1" value="1.4" />
             </div>
             <div class="slider-row">
-              <label>움직임 강도 <strong id="val-intensity" class="mono">100%</strong></label>
+              <label><span data-i18n="lblIntensity">움직임 강도</span> <strong id="val-intensity" class="mono">100%</strong></label>
               <input id="inp-intensity" type="range" min="30" max="180" step="5" value="100" />
             </div>
             <div class="slider-row">
-              <label>이미지 크기 <strong id="val-scale" class="mono">74%</strong></label>
+              <label><span data-i18n="lblScale">이미지 크기</span> <strong id="val-scale" class="mono">74%</strong></label>
               <input id="inp-scale" type="range" min="40" max="96" step="2" value="74" />
             </div>
           </div>
@@ -181,16 +187,16 @@
         <div id="multi-controls" hidden>
           <div class="ctrl-block">
             <div class="ctrl-head">
-              <h3>1. 움짤 프레임 속도 &amp; 맞춤</h3>
-              <span class="ctrl-sub">여러 장 사진 → GIF</span>
+              <h3 data-i18n="secMulti">1. 움짤 프레임 속도 &amp; 맞춤</h3>
+              <span class="ctrl-sub" data-i18n="secMultiSub">여러 장 사진 → GIF</span>
             </div>
             <div class="slider-row">
-              <label>장당 노출 시간 <strong id="val-frame-delay" class="mono">0.40초</strong></label>
+              <label><span data-i18n="lblFrameDelay">장당 노출 시간</span> <strong id="val-frame-delay" class="mono">0.40s</strong></label>
               <input id="inp-frame-delay" type="range" min="0.1" max="2.0" step="0.05" value="0.4" />
             </div>
             <div class="bg-pills" id="fit-pills" role="radiogroup" aria-label="사진 맞춤 방식">
-              <button type="button" class="pill is-active" data-fit="cover">꽉 채우기 (Cover)</button>
-              <button type="button" class="pill" data-fit="contain">전체 보이기 (Contain)</button>
+              <button type="button" class="pill is-active" data-fit="cover" data-i18n="fitCover">꽉 채우기 (Cover)</button>
+              <button type="button" class="pill" data-fit="contain" data-i18n="fitContain">전체 보이기 (Contain)</button>
             </div>
           </div>
         </div>
@@ -199,52 +205,52 @@
         <div id="video-controls" hidden>
           <div class="ctrl-block">
             <div class="ctrl-head">
-              <h3>1. 동영상 구간 자르기 (원본 비율 유지)</h3>
-              <span class="ctrl-sub" id="video-info-badge">동영상을 올려주세요</span>
+              <h3 data-i18n="secVideo">1. 동영상 구간 자르기 (원본 비율 유지)</h3>
+              <span class="ctrl-sub" id="video-info-badge" data-i18n="videoWaiting">동영상을 올려주세요</span>
             </div>
             <div class="slider-row">
-              <label>시작 시점 <strong id="val-vstart" class="mono">0.0초</strong></label>
+              <label><span data-i18n="lblVStart">시작 시점</span> <strong id="val-vstart" class="mono">0.0s</strong></label>
               <input id="inp-vstart" type="range" min="0" max="10" step="0.1" value="0" disabled />
             </div>
             <div class="slider-row">
-              <label>변환 길이 (최대 10초) <strong id="val-vdur" class="mono">3.0초</strong></label>
+              <label><span data-i18n="lblVDur">변환 길이 (최대 10초)</span> <strong id="val-vdur" class="mono">3.0s</strong></label>
               <input id="inp-vdur" type="range" min="0.5" max="10" step="0.1" value="3.0" disabled />
             </div>
-            <p class="video-tip">MP4·WebM·MOV 영상을 서버 전송 없이 브라우저에서 바로 고화질 GIF로 변환합니다. (10~15fps + 64~128색 조합이 용량·화질 밸런스가 가장 좋습니다)</p>
+            <p class="video-tip" data-i18n="videoTip">MP4·WebM·MOV 영상을 서버 전송 없이 브라우저에서 바로 고화질 GIF로 변환합니다. (10~15fps + 64~128색 조합이 용량·화질 밸런스가 가장 좋습니다)</p>
           </div>
         </div>
 
         <!-- SHARED: BACKGROUND & CAPTION -->
         <div class="ctrl-block">
           <div class="ctrl-head">
-            <h3>배경 &amp; 자막</h3>
+            <h3 data-i18n="secBgCap">배경 &amp; 자막</h3>
           </div>
           <div class="bg-pills" id="bg-pills" role="radiogroup" aria-label="배경 선택">
-            <button type="button" class="pill is-active" data-bg="transparent">투명 (스티커)</button>
-            <button type="button" class="pill" data-bg="#0e1117">다크</button>
-            <button type="button" class="pill" data-bg="#ffffff">화이트</button>
-            <button type="button" class="pill" data-bg="#00ff00">크로마그린</button>
+            <button type="button" class="pill is-active" data-bg="transparent" data-i18n="bgTrans">투명 (스티커)</button>
+            <button type="button" class="pill" data-bg="#0e1117" data-i18n="bgDark">다크</button>
+            <button type="button" class="pill" data-bg="#ffffff" data-i18n="bgWhite">화이트</button>
+            <button type="button" class="pill" data-bg="#00ff00" data-i18n="bgChroma">크로마그린</button>
             <label class="pill color-pill" title="직접 색상 선택">
-              커스텀 <input type="color" id="inp-bg-color" value="#1e1b4b" />
+              <span data-i18n="bgCustom">커스텀</span> <input type="color" id="inp-bg-color" value="#1e1b4b" />
             </label>
           </div>
           <div class="caption-row">
             <input id="inp-caption" type="text" maxlength="24" placeholder="자막 입력 (예: ㅋㅋㅋ, GOOD!, 화이팅!)" />
             <select id="sel-caption-pos" aria-label="자막 위치">
-              <option value="bottom" selected>하단</option>
-              <option value="top">상단</option>
+              <option value="bottom" selected data-i18n="capBottom">하단</option>
+              <option value="top" data-i18n="capTop">상단</option>
             </select>
           </div>
           <div class="caption-sub-row">
             <div class="color-swatches" id="caption-colors" role="radiogroup" aria-label="자막 색상">
-              <button type="button" class="swatch is-active" data-cap-color="#ffffff" style="background:#ffffff" title="화이트"></button>
-              <button type="button" class="swatch" data-cap-color="#d4ff3f" style="background:#d4ff3f" title="라임"></button>
-              <button type="button" class="swatch" data-cap-color="#facc15" style="background:#facc15" title="옐로우"></button>
-              <button type="button" class="swatch" data-cap-color="#ff6b9d" style="background:#ff6b9d" title="핑크"></button>
+              <button type="button" class="swatch is-active" data-cap-color="#ffffff" style="background:#ffffff" title="White"></button>
+              <button type="button" class="swatch" data-cap-color="#d4ff3f" style="background:#d4ff3f" title="Lime"></button>
+              <button type="button" class="swatch" data-cap-color="#facc15" style="background:#facc15" title="Yellow"></button>
+              <button type="button" class="swatch" data-cap-color="#ff6b9d" style="background:#ff6b9d" title="Pink"></button>
             </div>
-            <input id="inp-caption-size" type="range" min="70" max="140" step="5" value="100" title="자막 크기" />
-            <button type="button" id="btn-caption-sync" class="toggle-pill" aria-pressed="false" title="자막도 캐릭터와 함께 움직입니다">
-              <span class="toggle-dot"></span> 자막 연동
+            <input id="inp-caption-size" type="range" min="70" max="140" step="5" value="100" title="Caption size" />
+            <button type="button" id="btn-caption-sync" class="toggle-pill" aria-pressed="false">
+              <span class="toggle-dot"></span> <span data-i18n="capSync">자막 연동</span>
             </button>
           </div>
         </div>
@@ -252,19 +258,19 @@
         <!-- SHARED: EXPORT QUALITY & COMPRESSION -->
         <div class="ctrl-block">
           <div class="ctrl-head">
-            <h3>출력 해상도 · FPS · 용량 압축</h3>
+            <h3 data-i18n="secExport">출력 해상도 · FPS · 용량 압축</h3>
           </div>
           <div class="export-opts-3">
             <div class="opt-item">
-              <span>해상도</span>
+              <span data-i18n="lblSize">해상도</span>
               <select id="sel-size">
-                <option value="320">320px (초경량)</option>
-                <option value="512" selected>512px (표준)</option>
-                <option value="720">720px (고화질)</option>
+                <option value="320" data-i18n="opt320">320px (초경량)</option>
+                <option value="512" selected data-i18n="opt512">512px (표준)</option>
+                <option value="720" data-i18n="opt720">720px (고화질)</option>
               </select>
             </div>
             <div class="opt-item" id="opt-fps-wrap">
-              <span>FPS</span>
+              <span data-i18n="lblFps">FPS</span>
               <select id="sel-fps">
                 <option value="15">15 fps</option>
                 <option value="20" selected>20 fps</option>
@@ -272,11 +278,11 @@
               </select>
             </div>
             <div class="opt-item">
-              <span>색상 (용량)</span>
+              <span data-i18n="lblColors">색상 (용량)</span>
               <select id="sel-colors">
-                <option value="64">64색 (초경량)</option>
-                <option value="128" selected>128색 (균형)</option>
-                <option value="256">256색 (고화질)</option>
+                <option value="64" data-i18n="opt64">64색 (초경량)</option>
+                <option value="128" selected data-i18n="opt128">128색 (균형)</option>
+                <option value="256" data-i18n="opt256">256색 (고화질)</option>
               </select>
             </div>
           </div>
@@ -284,61 +290,61 @@
       </aside>
     </section>
 
-    <section class="guide-section" aria-label="움직이는 GIF 메이커 사용 안내 및 자주 묻는 질문">
+    <section class="guide-section" aria-label="Guide and FAQ">
       <div class="guide-head">
-        <h2>움직이는 GIF · 스티커 모션 메이커 안내</h2>
-        <p>회원가입·워터마크·서버 업로드 없이 브라우저 안에서 사진과 동영상을 고화질 GIF로 무료 변환합니다</p>
+        <h2 data-i18n="guideTitle">움직이는 GIF · 스티커 모션 메이커 안내</h2>
+        <p data-i18n="guideDesc">회원가입·워터마크·서버 업로드 없이 브라우저 안에서 사진과 동영상을 고화질 GIF로 무료 변환합니다</p>
       </div>
 
       <div class="guide-cards">
         <article class="guide-card">
           <div class="guide-card-top">
             <span class="guide-icon">✨</span>
-            <h3>1장 스티커 모션</h3>
+            <h3 data-i18n="g1Title">1장 스티커 모션</h3>
           </div>
-          <p>누끼 PNG·로고·일반 사진에 12종 심리스 루프 모션(바운스·네온·글리치·별빛 등)과 원형/하트 크롭, 흰색 스티커 테두리, 자막 연동을 입혀 투명 GIF 스티커로 저장합니다.</p>
+          <p data-i18n="g1Desc">누끼 PNG·로고·일반 사진에 12종 심리스 루프 모션(바운스·네온·글리치·별빛 등)과 원형/하트 크롭, 흰색 스티커 테두리, 자막 연동을 입혀 투명 GIF 스티커로 저장합니다.</p>
         </article>
         <article class="guide-card">
           <div class="guide-card-top">
             <span class="guide-icon">🎞</span>
-            <h3>여러 장 사진 → GIF 움짤</h3>
+            <h3 data-i18n="g2Title">여러 장 사진 → GIF 움짤</h3>
           </div>
-          <p>사진 2~20장을 한 번에 끌어다 올려 순서를 바꾸고 장당 노출 시간(0.1~2.0초)과 꽉 채우기/전체 보이기 옵션을 맞춰 초고속 움짤 GIF로 완성합니다.</p>
+          <p data-i18n="g2Desc">사진 2~20장을 한 번에 끌어다 올려 순서를 바꾸고 장당 노출 시간(0.1~2.0초)과 꽉 채우기/전체 보이기 옵션을 맞춰 초고속 움짤 GIF로 완성합니다.</p>
         </article>
         <article class="guide-card">
           <div class="guide-card-top">
             <span class="guide-icon">🎬</span>
-            <h3>동영상 → GIF 변환</h3>
+            <h3 data-i18n="g3Title">동영상 → GIF 변환</h3>
           </div>
-          <p>MP4·WebM·MOV 동영상을 길이 제한 없이 바로 열어 원하는 시작 지점부터 최대 10초 구간을 원본 화면비 그대로 64·128·256색 경량 GIF로 변환합니다.</p>
+          <p data-i18n="g3Desc">MP4·WebM·MOV 동영상을 길이 제한 없이 바로 열어 원하는 시작 지점부터 최대 10초 구간을 원본 화면비 그대로 64·128·256색 경량 GIF로 변환합니다.</p>
         </article>
       </div>
 
       <div class="faq-list">
         <details class="faq-item" open>
-          <summary>올린 사진이나 동영상이 서버에 저장되나요?</summary>
-          <p>아니요. 모든 이미지·동영상 프레임 추출과 GIF 인코딩(gifenc)은 방문자 기기의 브라우저 메모리 안에서만 100% 로컬 처리되며, 파일이 외부 서버로 전송되거나 저장되지 않습니다.</p>
+          <summary data-i18n="q1">올린 사진이나 동영상이 서버에 저장되나요?</summary>
+          <p data-i18n="a1">아니요. 모든 이미지·동영상 프레임 추출과 GIF 인코딩(gifenc)은 방문자 기기의 브라우저 메모리 안에서만 100% 로컬 처리되며, 파일이 외부 서버로 전송되거나 저장되지 않습니다.</p>
         </details>
         <details class="faq-item">
-          <summary>동영상은 최대 몇 분짜리까지 올릴 수 있나요?</summary>
-          <p>원본 동영상 길이(분)나 용량 제한은 없습니다. 30분·1시간짜리 MP4도 대기 없이 즉시 열리며, 원하는 시작 시점을 고른 뒤 GIF로 잘라낼 구간을 최대 10초까지 지정해 변환할 수 있습니다.</p>
+          <summary data-i18n="q2">동영상은 최대 몇 분짜리까지 올릴 수 있나요?</summary>
+          <p data-i18n="a2">원본 동영상 길이(분)나 용량 제한은 없습니다. 30분·1시간짜리 MP4도 대기 없이 즉시 열리며, 원하는 시작 시점을 고른 뒤 GIF로 잘라낼 구간을 최대 10초까지 지정해 변환할 수 있습니다.</p>
         </details>
         <details class="faq-item">
-          <summary>배경이 있는 일반 사진도 스티커처럼 만들 수 있나요?</summary>
-          <p>네. 1장 스티커 모션 모드에서 <strong>● 원형 · ▢ 둥근 사각 · ♥ 하트</strong> 모양 크롭과 흰색 스티커 테두리를 켜면 일반 사진도 바로 이모티콘 스티커가 됩니다. 인물·사물만 정밀하게 따고 싶다면 상단 <strong>← 스튜디오</strong>의 무료 배경 제거(누끼) 후 <strong>GIF 스티커</strong> 버튼으로 바로 넘겨보세요.</p>
+          <summary data-i18n="q3">배경이 있는 일반 사진도 스티커처럼 만들 수 있나요?</summary>
+          <p data-i18n="a3">네. 1장 스티커 모션 모드에서 원형·둥근 사각·하트 모양 크롭과 흰색 스티커 테두리를 켜면 일반 사진도 바로 이모티콘 스티커가 됩니다. 인물·사물만 정밀하게 따고 싶다면 스튜디오의 무료 배경 제거 후 GIF 스티커 버튼으로 바로 넘겨보세요.</p>
         </details>
         <details class="faq-item">
-          <summary>카톡·디스코드·블로그 업로드 용량을 줄이려면 어떻게 하나요?</summary>
-          <p>우측 하단 출력 옵션에서 해상도를 <strong>320px</strong>, FPS를 <strong>15fps</strong>, 색상을 <strong>64색 (초경량)</strong>으로 선택하면 화질 저하를 최소화하면서 GIF 파일 용량을 40~60% 이상 크게 줄일 수 있습니다.</p>
+          <summary data-i18n="q4">카톡·디스코드·블로그 업로드 용량을 줄이려면 어떻게 하나요?</summary>
+          <p data-i18n="a4">우측 하단 출력 옵션에서 해상도를 320px, FPS를 15fps, 색상을 64색(초경량)으로 선택하면 화질 저하를 최소화하면서 GIF 파일 용량을 40~60% 이상 크게 줄일 수 있습니다.</p>
         </details>
       </div>
 
       <footer class="mini-footer">
-        <span>Zero Work Studio · 무료 무제한 브라우저 GIF · 스티커 모션 메이커</span>
+        <span data-i18n="footerCopy">Zero Work Studio · 무료 무제한 브라우저 GIF · 스티커 모션 메이커</span>
         <div class="mini-footer-links">
-          <a href="/">AI 사진 업스케일 · 누끼</a>
-          <a href="/privacy">개인정보처리방침</a>
-          <a href="/licenses">오픈소스 라이선스</a>
+          <a href="/" data-i18n="footerHome">AI 사진 업스케일 · 누끼</a>
+          <a href="/privacy" data-i18n="footerPrivacy">개인정보처리방침</a>
+          <a href="/licenses" data-i18n="footerLicenses">오픈소스 라이선스</a>
         </div>
       </footer>
     </section>

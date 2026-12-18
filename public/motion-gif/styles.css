@@ -113,8 +113,27 @@ html, body {
 }
 [data-theme="light"] .hero-badge { color: #365314; background: rgba(190, 242, 100, 0.45); }
 .hero h1 { margin: 0 0 8px; font-size: clamp(24px, 3.6vw, 36px); letter-spacing: -0.03em; }
-.hero h1 span { color: var(--lime); }
-[data-theme="light"] .hero h1 span { color: #3f6212; }
+.hero h1 .accent { color: var(--lime); }
+[data-theme="light"] .hero h1 .accent { color: #3f6212; }
+.lang-pills {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.lang-pill {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.lang-pill.is-active { background: var(--lime); color: var(--lime-ink); }
 .hero p { margin: 0; color: var(--muted); font-size: 14.5px; }
 
 .studio-grid {
