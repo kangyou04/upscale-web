@@ -177,6 +177,8 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
       a4: "지울 영역 주변만 정밀하게 복원한 뒤 마스크 안쪽만 원본 위에 합성합니다. 브러시로 칠하지 않은 나머지 영역은 1픽셀도 건드리지 않아 원본 화질이 그대로 유지됩니다.",
       q5: "메타데이터 뷰어에서 어떤 정보를 볼 수 있고, 삭제하면 안전해지나요?",
       a5: "촬영 기기·렌즈·노출값·GPS 위도/경도(지도 위치 포함)와 Stable Diffusion(A1111)·ComfyUI·NovelAI의 숨겨진 AI 프롬프트를 확인할 수 있습니다. '메타데이터 완전 삭제'를 누르면 모든 EXIF·GPS·XMP·AI 프롬프트 청크가 0건으로 제거된 깨끗한 파일이 생성되며, 모든 과정은 내 브라우저 안에서만 처리됩니다.",
+      q6: "프로그램 설치가 필요한가요? 처음 실행할 때 용량은 얼마나 쓰나요?",
+      a6: "별도 프로그램 설치(.exe, 확장프로그램, 회원가입)는 전혀 필요 없습니다. 사이트 첫 접속 시에는 AI 모델을 미리 받지 않으며(0MB), 사용자가 실행 버튼을 누를 때만 선택한 모델을 브라우저 내부 캐시(Cache API)로 최초 1회 자동 로드합니다. 기본 실사 업스케일은 4.6MB로 즉시 실행되며, 선택 기능인 애니·일러스트 6B(17.1MB), ORMBG 정밀 누끼(84MB), 인물 얼굴 복원 GFPGAN(약 336MB)은 직접 켰을 때만 1회 캐시되고 다음부터는 0MB로 바로 작동합니다.",
     },
     en: {
       heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI Eraser · Metadata`,
@@ -198,6 +200,8 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
       a4: "No. It restores only the region around your brush mask locally via WebGPU and blends only the masked pixels back onto your full-resolution original. Unmasked areas remain pixel-identical.",
       q5: "What metadata can I inspect and remove?",
       a5: "You can inspect camera make/model, lens, exposure settings, GPS coordinates (with map link), and embedded AI generation prompts from Stable Diffusion (A1111), ComfyUI, and NovelAI. Clicking 'Strip All Metadata' produces a clean file verified to have 0 metadata tags, entirely inside your browser.",
+      q6: "Do I need to install anything? How much data is downloaded on first run?",
+      a6: "No installation, extension, or signup is required. Opening the page downloads 0 MB of AI models. Only when you run a tool is its ONNX model cached once inside your browser (Cache API): Photo Standard is 4.6 MB, Anime 6B is 17.1 MB, ORMBG Precise cutout is 84 MB, and optional GFPGAN Face Restore is ~336 MB. Subsequent runs load from local cache instantly with 0 MB transfer.",
     },
   };
   const ex = extraCopy[lang] || extraCopy.en;
@@ -214,6 +218,7 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
       [t.guideQ3, t.guideA3],
       [ex.q4, ex.a4],
       [ex.q5, ex.a5],
+      [ex.q6, ex.a6],
     ],
     canonicalPath,
     env,
@@ -647,7 +652,7 @@ ${head}
               <div class="batch-head">
                 <div class="batch-title-wrap">
                   <span class="batch-title">📦 ${lang === "ko" ? "일괄 처리 큐" : "Batch Queue"}</span>
-                  <span class="batch-count num" id="batch-count">0 / 10</span>
+                  <span class="batch-count num" id="batch-count">0 / 20</span>
                   <span class="batch-mode-chip" id="batch-mode-chip"></span>
                 </div>
                 <div class="batch-actions">
@@ -826,6 +831,10 @@ ${head}
             <summary>${escapeHtml(ex.q5)}</summary>
             <p>${escapeHtml(ex.a5)}</p>
           </details>
+          <details class="faq-item">
+            <summary>${escapeHtml(ex.q6)}</summary>
+            <p>${escapeHtml(ex.a6)}</p>
+          </details>
         </div>
       </div>
     </section>
@@ -983,8 +992,12 @@ export function renderLegalPage({ kind, origin, env }) {
           <p>사용자가 직접 AI 2.0 모드를 선택해 실행하는 경우에만 이미지가 원격 GPU 추론 서버로 전송됩니다. 생성된 결과 파일은 임시 캐시 만료 정책(최대 1시간 주기 정리)에 따라 자동 삭제되며 별도 학습에 사용되지 않습니다.</p>
         </article>
         <article class="legal-card">
-          <h3>3. 로컬 저장소(localStorage)</h3>
-          <p>선택한 인터페이스 언어 설정만 브라우저 localStorage에 저장하며, 개인을 식별하는 쿠키나 추적 정보를 수집하지 않습니다.</p>
+          <h3>3. 브라우저 로컬 캐시(Cache API) 및 저장소(localStorage)</h3>
+          <p>언어·테마 설정은 브라우저 localStorage에 저장되며, 브라우저에서 실행하는 AI 모델 파일(Real-ESRGAN, GFPGAN, BEN2, ORMBG 등)은 별도 설치 없이 최초 1회 실행 시에만 브라우저 내부 Cache API에 저장됩니다. 사용자는 브라우저의 사이트 데이터 삭제로 언제든 캐시를 비울 수 있으며, 개인을 식별하는 광고 쿠키는 사용하지 않습니다.</p>
+        </article>
+        <article class="legal-card">
+          <h3>4. 쿠키 없는 익명 접속 통계</h3>
+          <p>서비스 품질 개선을 위해 쿠키를 사용하지 않는 개인정보 보호형 통계 도구(Cloudflare Web Analytics, Umami)로 페이지 방문 수와 기능 사용 횟수만 익명 집계합니다.</p>
         </article>
       </div>`
     : `
@@ -993,27 +1006,15 @@ export function renderLegalPage({ kind, origin, env }) {
       <div class="legal-rows">
         <article class="legal-card">
           <h3>Real-ESRGAN (realesr-general-x4v3) — BSD-3-Clause</h3>
-          <p>Copyright (c) 2021, Xintao Wang. 공식 Real-ESRGAN v0.2.5.0 가중치의 ONNX 변환본(CoderViking/realesr-general-x4v3-onnx)을 브라우저 내 업스케일 추론에 사용합니다.</p>
+          <p>Copyright (c) 2021, Xintao Wang. 본 서버에 포함된 공식 Real-ESRGAN ONNX 가중치(realesr-general-x4v3)를 브라우저 내 업스케일 추론에 사용합니다.</p>
         </article>
         <article class="legal-card">
           <h3>ONNX Runtime Web — MIT License</h3>
-          <p>Copyright (c) Microsoft Corporation. 브라우저 WebGPU 및 WebAssembly 추론 런타임으로 사용합니다.</p>
+          <p>Copyright (c) Microsoft Corporation. 본 서버에 포함된 브라우저 WebGPU 및 WebAssembly 추론 런타임으로 사용합니다.</p>
         </article>
         <article class="legal-card">
-          <h3>BEN2 — MIT License</h3>
-          <p>Copyright (c) 2024 PramaLLC. 브라우저 무료 배경 제거(BEN2 FP16 ONNX) 추론에 사용합니다.</p>
-        </article>
-        <article class="legal-card">
-          <h3>Supertonic 3 (Supertone) — MIT / Open RAIL-M</h3>
-          <p>Copyright (c) Supertone Inc. 브라우저 무료 AI 성우 음성 합성에 사용합니다 (코드 MIT, 가중치 Open RAIL-M).</p>
-        </article>
-        <article class="legal-card">
-          <h3>Whisper Large-v3-Turbo &amp; Transformers.js — MIT / Apache 2.0</h3>
-          <p>Copyright (c) OpenAI / Hugging Face. 브라우저 무료 자막 추출(ONNX WebGPU)에 사용합니다.</p>
-        </article>
-        <article class="legal-card">
-          <h3>Three.js, Xbot.glb &amp; opentype.js — MIT License</h3>
-          <p>Copyright (c) Three.js Authors / Frederik De Bleser. 브라우저 무료 3D 텍스트·로고 스튜디오 및 3D 카메라 프롬프트 스튜디오(Xbot.glb 리깅 마네킹 포함) 렌더링에 사용합니다.</p>
+          <h3>Three.js &amp; opentype.js — MIT License</h3>
+          <p>Copyright (c) Three.js Authors / Frederik De Bleser. 브라우저 3D 텍스트·카메라·입체 영상 렌더링에 사용합니다.</p>
         </article>
       </div>`;
 
