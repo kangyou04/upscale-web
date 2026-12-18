@@ -2391,7 +2391,7 @@ el.sendToMotionGifBtn?.addEventListener("click", async (event) => {
   } catch {
     // Fall back to direct navigation if storage quota is exceeded.
   }
-  window.location.href = "/motion-gif/";
+  window.location.href = `/motion-gif/?lang=${encodeURIComponent(CONFIG.lang)}`;
 });
 
 el.clearBtn.addEventListener("click", resetAll);
