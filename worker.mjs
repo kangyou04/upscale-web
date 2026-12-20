@@ -3,8 +3,58 @@ import { renderAdvertisePage, renderFeedbackAdminPage, renderHomePage, renderLeg
 
 const AI20_DAILY_LIMIT = 0; // 0 = unlimited (override via env.AI20_DAILY_LIMIT)
 const FEEDBACK_DAILY_LIMIT = 5;
+const ADMIN_AUTH_MAX_FAILS = 10;
+const MAX_FEEDBACK_BYTES = 16 * 1024;
+const MAX_GPU_UPLOAD_BYTES = 25 * 1024 * 1024;
 const memoryQuotaFallback = new Map();
 const memoryFeedbackFallback = new Map();
+const adminFailFallback = new Map();
+
+function isAllowedApiOrigin(request, siteOrigin) {
+  const reqOrigin = (request.headers.get("origin") || "").trim();
+  if (!reqOrigin) return true;
+  if (reqOrigin === siteOrigin) return true;
+  try {
+    const parsed = new URL(reqOrigin);
+    if (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") return true;
+    if (parsed.protocol === "https:" && (parsed.hostname === "upscale-8yz.pages.dev" || parsed.hostname.endsWith(".upscale-8yz.pages.dev"))) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+async function readBoundedBody(request, maxBytes) {
+  const declared = Number(request.headers.get("content-length") || "0");
+  if (declared > maxBytes) return null;
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.byteLength;
+  }
+  return merged;
+}
 
 const SECURITY_HEADERS = {
   "strict-transport-security": "max-age=31536000; includeSubDomains",
@@ -201,9 +251,13 @@ export default {
       if (request.method !== "POST") {
         return Response.json({ error: "Method Not Allowed" }, { status: 405 });
       }
+      const rawFb = await readBoundedBody(request, MAX_FEEDBACK_BYTES);
+      if (rawFb === null) {
+        return Response.json({ error: "Payload too large" }, { status: 413 });
+      }
       let body;
       try {
-        body = await request.json();
+        body = JSON.parse(new TextDecoder().decode(rawFb) || "{}");
       } catch {
         return Response.json({ error: "Invalid JSON" }, { status: 400 });
       }
@@ -222,7 +276,7 @@ export default {
       const allowedCats = new Set(["bug", "idea", "other"]);
       const category = allowedCats.has(body?.category) ? body.category : "other";
       const contact = String(body?.contact || "").trim().slice(0, 120);
-      const allowedApps = new Set(["upscale", "lyric", "voice", "3d", "camera"]);
+      const allowedApps = new Set(["upscale", "lyric", "voice", "3d", "camera", "ideogram"]);
       const app = allowedApps.has(body?.app) ? body.app : "upscale";
       const lang = ["ko", "en", "ja", "zh"].includes(body?.lang) ? body.lang : "ko";
       const now = Date.now();
@@ -248,10 +302,22 @@ export default {
     }
 
     if (pathname === "/api/admin/feedback") {
+      const ipKey = `admin-fail:${getKstDateKey()}:${getClientIp(request)}`;
+      const prevFails = adminFailFallback.get(ipKey) || 0;
+      if (prevFails >= ADMIN_AUTH_MAX_FAILS) {
+        return Response.json(
+          { error: "Too many failed authentication attempts" },
+          { status: 429, headers: { "cache-control": "no-store" } },
+        );
+      }
       const auth = verifyFeedbackAdmin(request, env);
       if (!auth.ok) {
+        if (auth.status === 401) {
+          adminFailFallback.set(ipKey, prevFails + 1);
+        }
         return Response.json({ error: auth.error }, { status: auth.status, headers: { "cache-control": "no-store" } });
       }
+      adminFailFallback.delete(ipKey);
       if (request.method === "GET") {
         let items = [];
         if (env?.FEEDBACK_KV) {
@@ -325,8 +391,15 @@ export default {
       if ((env?.KANDINSKY_BACKEND || "cloudrun") !== "cloudrun" || !cloudrunBase || !activeApiKey) {
         return Response.json({ error: "Dedicated AI 2.0 GPU backend is not configured." }, { status: 503 });
       }
-      const contentLength = Number(request.headers.get("content-length") || "0");
-      if (contentLength > 25 * 1024 * 1024) {
+      if (!isAllowedApiOrigin(request, origin)) {
+        return Response.json({ error: "Forbidden origin" }, { status: 403 });
+      }
+      const contentType = (request.headers.get("content-type") || "").toLowerCase();
+      if (!contentType.startsWith("multipart/form-data") && !contentType.startsWith("image/")) {
+        return Response.json({ error: "Unsupported Media Type" }, { status: 415 });
+      }
+      const bodyBytes = await readBoundedBody(request, MAX_GPU_UPLOAD_BYTES);
+      if (bodyBytes === null) {
         return Response.json({ error: "Payload too large" }, { status: 413 });
       }
 
@@ -353,8 +426,8 @@ export default {
       }
 
       const upstreamHeaders = new Headers();
-      const contentType = request.headers.get("content-type");
-      if (contentType) upstreamHeaders.set("content-type", contentType);
+      const rawContentType = request.headers.get("content-type");
+      if (rawContentType) upstreamHeaders.set("content-type", rawContentType);
       if (activeApiKey) {
         upstreamHeaders.set("authorization", `Bearer ${activeApiKey}`);
       }
@@ -362,7 +435,7 @@ export default {
       const upstreamRes = await fetch(`${cloudrunBase}${targetEndpoint}`, {
         method: "POST",
         headers: upstreamHeaders,
-        body: request.body,
+        body: bodyBytes,
       });
 
       let remaining = quota.remaining;
