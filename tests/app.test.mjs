@@ -256,3 +256,64 @@ test("private feedback API stores messages privately and enforces admin auth", a
   assert.equal(adminPage.status, 200);
   assert.equal(adminPage.headers.get("x-robots-tag"), "noindex, nofollow");
 });
+
+test("security hardening: GPU origin/type checks, feedback size cap, and admin auth rate limit", async () => {
+  const secEnv = {
+    ...ENV,
+    KANDINSKY_BACKEND: "cloudrun",
+    KANDINSKY_CLOUDRUN_URL: "https://gpu.example.com",
+    KANDINSKY_API_KEY: "test-secret-key",
+    FEEDBACK_ADMIN_KEY: "admin-key-xyz",
+  };
+
+  // Cross-origin GPU request is rejected with 403
+  const badOrigin = await worker.fetch(
+    new Request("https://upscale.example.com/api/kandinsky/enhance", {
+      method: "POST",
+      headers: { origin: "https://evil.attacker.test", "content-type": "image/png" },
+      body: new Uint8Array([1, 2, 3]),
+    }),
+    secEnv,
+  );
+  assert.equal(badOrigin.status, 403);
+
+  // Non-image content-type to GPU endpoint is rejected with 415
+  const badType = await worker.fetch(
+    new Request("https://upscale.example.com/api/remove-bg", {
+      method: "POST",
+      headers: { origin: "https://upscale.example.com", "content-type": "application/json" },
+      body: "{}",
+    }),
+    secEnv,
+  );
+  assert.equal(badType.status, 415);
+
+  // Oversized feedback payload (>16KB) is rejected with 413
+  const bigFb = await worker.fetch(
+    new Request("https://upscale.example.com/api/feedback", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ message: "a".repeat(20_000) }),
+    }),
+    secEnv,
+  );
+  assert.equal(bigFb.status, 413);
+
+  // Admin brute-force attempts trigger 429 after 10 failures
+  for (let i = 0; i < 10; i += 1) {
+    const r = await worker.fetch(
+      new Request("https://upscale.example.com/api/admin/feedback", {
+        headers: { "cf-connecting-ip": "198.51.100.77", authorization: "Bearer wrong" },
+      }),
+      secEnv,
+    );
+    assert.equal(r.status, 401);
+  }
+  const locked = await worker.fetch(
+    new Request("https://upscale.example.com/api/admin/feedback", {
+      headers: { "cf-connecting-ip": "198.51.100.77", authorization: "Bearer wrong" },
+    }),
+    secEnv,
+  );
+  assert.equal(locked.status, 429);
+});
