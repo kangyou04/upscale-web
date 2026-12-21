@@ -844,6 +844,15 @@ async function exportGif() {
     dl.download = filename;
     $("result-card").hidden = false;
     dl.click();
+    try {
+      window.umami?.track?.("motion_gif_export", {
+        mode: state.mode,
+        preset: state.mode === "single" ? state.presetId : state.mode,
+        size: W,
+        colors: state.maxColors,
+        frames: frameCount,
+      });
+    } catch {}
     showToast(`GIF 저장 완료 (${kb} KB)`);
   } catch (err) {
     console.error("[motion-gif-export]", err);
@@ -903,6 +912,13 @@ async function exportWebm() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   btn.disabled = false;
+  try {
+    window.umami?.track?.("motion_webm_export", {
+      mode: state.mode,
+      preset: state.mode === "single" ? state.presetId : state.mode,
+      size: state.size,
+    });
+  } catch {}
   showToast(`WebM 영상 저장 완료 (${(blob.size / 1024).toFixed(0)} KB)`);
 }
 
