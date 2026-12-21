@@ -894,6 +894,99 @@
       trackEvent("depth3d_upload", { type: file.type });
     });
 
+    // Photo-guided Joint Bilateral Filter: smooths flat depth areas while keeping silhouette edges razor-sharp
+    function jointBilateralRefineDepth(depthCanvas, photoImg, opts = {}) {
+      const maxSide = opts.maxSide || 640;
+      const radius = opts.radius || 3;
+      const sigmaS = opts.sigmaS || 2.0;
+      const sigmaC = opts.sigmaC || 22.0;
+      const sigmaD = opts.sigmaD || 32.0;
+
+      const srcW = Math.max(1, depthCanvas.width || 1);
+      const srcH = Math.max(1, depthCanvas.height || 1);
+      const scale = Math.min(1, maxSide / Math.max(srcW, srcH));
+      const w = Math.max(1, Math.round(srcW * scale));
+      const h = Math.max(1, Math.round(srcH * scale));
+
+      const dCan = document.createElement("canvas");
+      dCan.width = w;
+      dCan.height = h;
+      const dCtx = dCan.getContext("2d", { willReadFrequently: true });
+      dCtx.drawImage(depthCanvas, 0, 0, w, h);
+      const dData = dCtx.getImageData(0, 0, w, h).data;
+
+      const gCan = document.createElement("canvas");
+      gCan.width = w;
+      gCan.height = h;
+      const gCtx = gCan.getContext("2d", { willReadFrequently: true });
+      gCtx.drawImage(photoImg, 0, 0, w, h);
+      const gData = gCtx.getImageData(0, 0, w, h).data;
+
+      const outC = document.createElement("canvas");
+      outC.width = w;
+      outC.height = h;
+      const oCtx = outC.getContext("2d");
+      const outImg = oCtx.createImageData(w, h);
+      const oData = outImg.data;
+
+      const inv2S2 = -0.5 / (sigmaS * sigmaS);
+      const inv2C2 = -0.5 / (sigmaC * sigmaC);
+      const inv2D2 = -0.5 / (sigmaD * sigmaD);
+
+      const spatialW = new Float32Array((radius * 2 + 1) * (radius * 2 + 1));
+      let kIdx = 0;
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          spatialW[kIdx++] = Math.exp((dx * dx + dy * dy) * inv2S2);
+        }
+      }
+
+      for (let y = 0; y < h; y++) {
+        const yMin = Math.max(0, y - radius);
+        const yMax = Math.min(h - 1, y + radius);
+        for (let x = 0; x < w; x++) {
+          const xMin = Math.max(0, x - radius);
+          const xMax = Math.min(w - 1, x + radius);
+          const idx = (y * w + x) * 4;
+          const gr = gData[idx];
+          const gg = gData[idx + 1];
+          const gb = gData[idx + 2];
+          const cd = dData[idx];
+
+          let wSum = 0;
+          let dSum = 0;
+          for (let ny = yMin; ny <= yMax; ny++) {
+            const rowOff = ny * w;
+            const syOff = (ny - y + radius) * (radius * 2 + 1);
+            for (let nx = xMin; nx <= xMax; nx++) {
+              const nIdx = (rowOff + nx) * 4;
+              const dr = gData[nIdx] - gr;
+              const dg = gData[nIdx + 1] - gg;
+              const db = gData[nIdx + 2] - gb;
+              const colorDist2 = (dr * dr + dg * dg + db * db) / 3;
+              const nd = dData[nIdx];
+              const dd = nd - cd;
+              const weight =
+                spatialW[syOff + (nx - x + radius)] *
+                Math.exp(colorDist2 * inv2C2) *
+                Math.exp((dd * dd) * inv2D2);
+              wSum += weight;
+              dSum += nd * weight;
+            }
+          }
+
+          const refined = wSum > 0 ? Math.max(0, Math.min(255, Math.round(dSum / wSum))) : cd;
+          oData[idx] = refined;
+          oData[idx + 1] = refined;
+          oData[idx + 2] = refined;
+          oData[idx + 3] = 255;
+        }
+      }
+
+      oCtx.putImageData(outImg, 0, 0);
+      return outC;
+    }
+
     // Optional AI Neural Depth (Depth Anything V2 Small via Transformers.js)
     $("btn-ai-depth").addEventListener("click", async () => {
       const btn = $("btn-ai-depth");
@@ -918,13 +1011,8 @@
         const dataUrl = tmpC.toDataURL("image/jpeg", 0.9);
         const result = await state.aiDepthPipe(dataUrl);
         const depthCanvas = result.depth.toCanvas();
-        const blurC = document.createElement("canvas");
-        blurC.width = depthCanvas.width;
-        blurC.height = depthCanvas.height;
-        const bctx = blurC.getContext("2d");
-        bctx.filter = "blur(2px)";
-        bctx.drawImage(depthCanvas, 0, 0);
-        applyImageAndDepth(state.currentImageEl, blurC, "AI 정밀 깊이맵 (Depth Anything V2) 적용 완료");
+        const refinedC = jointBilateralRefineDepth(depthCanvas, state.currentImageEl);
+        applyImageAndDepth(state.currentImageEl, refinedC, "AI 정밀 깊이맵 (Depth Anything V2 · 경계 보존 필터) 적용 완료");
         trackEvent("depth3d_ai_depth", { ok: true });
       } catch (err) {
         statusEl.textContent = `AI 깊이맵 실패 (기본 깊이맵 유지): ${err?.message || err}`;
