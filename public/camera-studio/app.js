@@ -1272,7 +1272,8 @@
   const imgCompareRange = $("img-guide-compare-range");
   if (imgCompareStage && imgCompareRange) {
     const setCompareSplit = (pct) => {
-      const clamped = Math.max(0, Math.min(100, Number(pct) || 50));
+      const num = Number(pct);
+      const clamped = Math.max(0, Math.min(100, Number.isFinite(num) ? num : 50));
       imgCompareStage.style.setProperty("--split", `${clamped}%`);
       imgCompareRange.value = String(clamped);
     };

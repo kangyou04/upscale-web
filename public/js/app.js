@@ -810,11 +810,12 @@ async function runUpscale() {
       syncServerAi20Quota();
     }
 
-    const sec = (outcome.elapsedMs / 1000).toFixed(1);
+    const sec = ((Number(outcome.elapsedMs) || 0) / 1000).toFixed(1);
+    const providerLabel = String(outcome.provider || "local").toUpperCase();
     trackEvent("upscale_complete", {
       mode: state.mode,
       engine: state.engine,
-      provider: outcome.provider,
+      provider: outcome.provider || "local",
       scale: state.scale,
       sec: Number(sec),
     });
@@ -825,8 +826,10 @@ async function runUpscale() {
       ? (state.bgModel === "birefnet" ? "ORMBG, " : "BEN2, ")
       : (!isErase && !isMeta && state.engine === "webgpu" && state.upscaleModel === "anime" ? "Anime 6B, " : "");
     el.stageSpecs.textContent = isBg
-      ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${modelNote}${outcome.provider.toUpperCase()}, ${sec}s)`
-      : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${modelNote}${outcome.provider.toUpperCase()}, ${sec}s${faceNote})`;
+      ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${modelNote}${providerLabel}, ${sec}s)`
+      : (isMeta || isErase)
+        ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (${providerLabel}, ${sec}s)`
+        : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${modelNote}${providerLabel}, ${sec}s${faceNote})`;
   } catch (err) {
     if (err?.name === "AbortError") {
       trackEvent("upscale_abort", { mode: state.mode, engine: state.engine });
@@ -1210,8 +1213,8 @@ function openShareModal() {
   };
   if (shareTitleEl) {
     const custom = CONFIG.lang === "ko" ? tabShareMeta[activeAppTab] : null;
-    shareTitleEl.textContent = custom ? custom[0] : (T.shareModalTitle || title);
-    if (shareDescEl) shareDescEl.textContent = custom ? custom[1] : (T.shareModalDesc || text);
+    shareTitleEl.textContent = custom ? custom[0] : (T.shareTitle || title);
+    if (shareDescEl) shareDescEl.textContent = custom ? custom[1] : (T.shareDesc || text);
   }
   const encUrl = encodeURIComponent(url);
   const encText = encodeURIComponent(text);

@@ -266,6 +266,7 @@ export async function eraseInBrowser({
   signal,
   onProgress,
 }) {
+  const startedAt = performance.now();
   const W = imageBitmap.width;
   const H = imageBitmap.height;
 
@@ -408,5 +409,11 @@ export async function eraseInBrowser({
   ]);
 
   onProgress?.({ stage: "done", percent: 100, provider });
-  return { referenceBlob, resultBlob, provider, regionCount: components.length };
+  return {
+    referenceBlob,
+    resultBlob,
+    provider,
+    regionCount: components.length,
+    elapsedMs: Math.round(performance.now() - startedAt),
+  };
 }

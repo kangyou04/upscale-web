@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import worker from "../worker.mjs";
-import { detectPreferredLang, resolveLangFromPath } from "../src/i18n.mjs";
+import { COPY, detectPreferredLang, resolveLangFromPath } from "../src/i18n.mjs";
+import { inspectImageMetadata } from "../public/js/metadata-inspector.js";
 
 const ENV = {
   SITE_ORIGIN: "https://upscale.example.com",
@@ -316,4 +317,158 @@ test("security hardening: GPU origin/type checks, feedback size cap, and admin a
     secEnv,
   );
   assert.equal(locked.status, 429);
+});
+
+test("security & config regressions: feedback origin/type/honeypot/limit, admin 503/400, GPU 502/nosniff, Umami dedup, CLOUDRUN_API_KEY", async () => {
+  const secEnv = {
+    ...ENV,
+    UMAMI_WEBSITE_ID: "test-umami-id",
+    KANDINSKY_BACKEND: "cloudrun",
+    CLOUDRUN_API_KEY: "sg-cloudrun-only-key",
+    FEEDBACK_ADMIN_KEY: "admin-key-check",
+  };
+
+  // Umami script tag appears only once even when UMAMI_WEBSITE_ID is set
+  const homeRes = await worker.fetch(new Request("https://upscale.example.com/"), secEnv);
+  const homeHtml = await homeRes.text();
+  assert.equal((homeHtml.match(/data-website-id=/g) || []).length, 1);
+
+  // CLOUDRUN_API_KEY alone resolves backend to cloudrun in /api/health
+  const healthRes = await worker.fetch(new Request("https://upscale.example.com/api/health"), secEnv);
+  const healthJson = await healthRes.json();
+  assert.equal(healthJson.kandinskyBackend, "cloudrun");
+
+  // Cross-origin /api/feedback blocked (403)
+  const badOriginFb = await worker.fetch(
+    new Request("https://upscale.example.com/api/feedback", {
+      method: "POST",
+      headers: { origin: "https://evil.attacker.test", "content-type": "application/json" },
+      body: JSON.stringify({ message: "cross origin spam" }),
+    }),
+    secEnv,
+  );
+  assert.equal(badOriginFb.status, 403);
+
+  // Non-JSON /api/feedback blocked (415)
+  const badTypeFb = await worker.fetch(
+    new Request("https://upscale.example.com/api/feedback", {
+      method: "POST",
+      headers: { origin: "https://upscale.example.com", "content-type": "text/plain" },
+      body: JSON.stringify({ message: "plain text spam" }),
+    }),
+    secEnv,
+  );
+  assert.equal(badTypeFb.status, 415);
+
+  // Honeypot silently returns 200 without storing
+  const hpRes = await worker.fetch(
+    new Request("https://upscale.example.com/api/feedback", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.88" },
+      body: JSON.stringify({ website: "https://spam.bot", message: "bot message here" }),
+    }),
+    secEnv,
+  );
+  assert.equal(hpRes.status, 200);
+
+  // Daily feedback rate limit (5/day -> 6th returns 429)
+  for (let i = 0; i < 5; i += 1) {
+    const r = await worker.fetch(
+      new Request("https://upscale.example.com/api/feedback", {
+        method: "POST",
+        headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.91" },
+        body: JSON.stringify({ message: `valid feedback #${i + 1}` }),
+      }),
+      secEnv,
+    );
+    assert.equal(r.status, 201);
+  }
+  const rateLimited = await worker.fetch(
+    new Request("https://upscale.example.com/api/feedback", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.91" },
+      body: JSON.stringify({ message: "sixth feedback today" }),
+    }),
+    secEnv,
+  );
+  assert.equal(rateLimited.status, 429);
+
+  // Admin returns 503 when FEEDBACK_ADMIN_KEY is missing
+  const noKeyAdmin = await worker.fetch(
+    new Request("https://upscale.example.com/api/admin/feedback"),
+    { ...ENV },
+  );
+  assert.equal(noKeyAdmin.status, 503);
+
+  // Admin DELETE rejects keys without fb: prefix
+  const badDelKey = await worker.fetch(
+    new Request("https://upscale.example.com/api/admin/feedback?key=other:123", {
+      method: "DELETE",
+      headers: { authorization: "Bearer admin-key-check" },
+    }),
+    secEnv,
+  );
+  assert.equal(badDelKey.status, 400);
+
+  // GPU proxy returns 502 JSON on upstream fetch failure and sanitizes text/html with nosniff
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => {
+      throw new Error("network down");
+    };
+    const proxyFail = await worker.fetch(
+      new Request("https://upscale.example.com/api/kandinsky/enhance", {
+        method: "POST",
+        headers: { origin: "https://upscale.example.com", "content-type": "image/png" },
+        body: new Uint8Array([1, 2, 3]),
+      }),
+      secEnv,
+    );
+    assert.equal(proxyFail.status, 502);
+
+    globalThis.fetch = async () =>
+      new Response("<html>bad gateway</html>", {
+        status: 502,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    const proxyHtml = await worker.fetch(
+      new Request("https://upscale.example.com/api/kandinsky/enhance", {
+        method: "POST",
+        headers: { origin: "https://upscale.example.com", "content-type": "image/png" },
+        body: new Uint8Array([1, 2, 3]),
+      }),
+      secEnv,
+    );
+    assert.equal(proxyHtml.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(proxyHtml.headers.get("content-type"), "application/octet-stream");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("inspectImageMetadata parses PNG tEXt AI prompt chunks and COPY has matching i18n keys", async () => {
+  const koKeys = Object.keys(COPY.ko).sort();
+  for (const lang of ["en", "ja", "zh"]) {
+    assert.deepEqual(Object.keys(COPY[lang]).sort(), koKeys, `i18n key mismatch for ${lang}`);
+  }
+
+  // Minimal PNG with tEXt chunk: keyword "parameters" + NUL + prompt text
+  const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const enc = new TextEncoder();
+  const payload = enc.encode("parameters\0masterpiece, studio portrait");
+  const type = enc.encode("tEXt");
+  const len = new Uint8Array(4);
+  new DataView(len.buffer).setUint32(0, payload.length, false);
+  const crc = new Uint8Array(4);
+  const iend = new Uint8Array([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+  const pngBytes = new Uint8Array(sig.length + 4 + 4 + payload.length + 4 + iend.length);
+  let off = 0;
+  for (const part of [sig, len, type, payload, crc, iend]) {
+    pngBytes.set(part, off);
+    off += part.length;
+  }
+  const report = await inspectImageMetadata(new Blob([pngBytes], { type: "image/png" }));
+  assert.equal(report.format, "PNG");
+  assert.ok(report.aiPrompts.length >= 1);
+  assert.ok(report.aiPrompts[0].text.includes("masterpiece"));
 });

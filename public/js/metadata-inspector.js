@@ -427,6 +427,7 @@ export async function inspectImageMetadata(file) {
 }
 
 export async function stripImageMetadata(imageBitmap, outputFormat = "png") {
+  const startedAt = performance.now();
   const W = imageBitmap.width;
   const H = imageBitmap.height;
   const canvas = document.createElement("canvas");
@@ -455,5 +456,7 @@ export async function stripImageMetadata(imageBitmap, outputFormat = "png") {
     referenceBlob: cleanBlob,
     resultBlob: cleanBlob,
     verified,
+    provider: "local",
+    elapsedMs: Math.round(performance.now() - startedAt),
   };
 }
