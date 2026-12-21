@@ -238,7 +238,7 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
     kandinskyBackend:
       (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" &&
       (env?.KANDINSKY_CLOUDRUN_URL || "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run") &&
-      env?.KANDINSKY_API_KEY
+      (env?.KANDINSKY_API_KEY || env?.CLOUDRUN_API_KEY)
         ? "cloudrun"
         : "hf",
     kandinskySpaceUrl: (env?.KANDINSKY_SPACE_URL || "https://kangyou04-ai-photo-upscale.hf.space").replace(/\/+$/, ""),
@@ -963,7 +963,6 @@ ${head}
   </div>
 
   <script id="boot-config" type="application/json">${bootConfig}</script>
-  ${env?.UMAMI_WEBSITE_ID ? `<script defer src="${escapeHtml(env?.UMAMI_SRC || "https://cloud.umami.is/script.js")}" data-website-id="${escapeHtml(env.UMAMI_WEBSITE_ID)}"></script>` : ""}
   <script type="module" src="/js/app.js"></script>
   <script type="module" src="/js/sponsors.js"></script>
 </body>

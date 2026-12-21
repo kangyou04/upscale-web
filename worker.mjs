@@ -251,6 +251,13 @@ export default {
       if (request.method !== "POST") {
         return Response.json({ error: "Method Not Allowed" }, { status: 405 });
       }
+      if (!isAllowedApiOrigin(request, origin)) {
+        return Response.json({ error: "Forbidden origin" }, { status: 403 });
+      }
+      const fbContentType = (request.headers.get("content-type") || "").toLowerCase();
+      if (!fbContentType.startsWith("application/json")) {
+        return Response.json({ error: "Unsupported Media Type" }, { status: 415 });
+      }
       const rawFb = await readBoundedBody(request, MAX_FEEDBACK_BYTES);
       if (rawFb === null) {
         return Response.json({ error: "Payload too large" }, { status: 413 });
@@ -350,7 +357,11 @@ export default {
       const defaultGpuUrl = "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run";
       const gpuUrl = (env?.KANDINSKY_CLOUDRUN_URL || defaultGpuUrl).trim().replace(/\/+$/, "");
       const kandinskyBackend =
-        (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" && gpuUrl && env?.KANDINSKY_API_KEY ? "cloudrun" : "hf";
+        (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" &&
+        gpuUrl &&
+        (env?.KANDINSKY_API_KEY || env?.CLOUDRUN_API_KEY)
+          ? "cloudrun"
+          : "hf";
       return Response.json({
         ok: true,
         engines: ["webgpu", "kandinsky"],
@@ -432,11 +443,16 @@ export default {
         upstreamHeaders.set("authorization", `Bearer ${activeApiKey}`);
       }
       const targetEndpoint = pathname === "/api/remove-bg" ? "/v1/remove-bg" : "/v1/enhance";
-      const upstreamRes = await fetch(`${cloudrunBase}${targetEndpoint}`, {
-        method: "POST",
-        headers: upstreamHeaders,
-        body: bodyBytes,
-      });
+      let upstreamRes;
+      try {
+        upstreamRes = await fetch(`${cloudrunBase}${targetEndpoint}`, {
+          method: "POST",
+          headers: upstreamHeaders,
+          body: bodyBytes,
+        });
+      } catch {
+        return Response.json({ error: "Upstream GPU backend unavailable" }, { status: 502, headers: { "cache-control": "no-store" } });
+      }
 
       let remaining = quota.remaining;
       if (upstreamRes.ok && quota.limit > 0) {
@@ -445,8 +461,13 @@ export default {
         remaining = Math.max(0, quota.limit - nextUsed);
       }
 
+      const rawUpstreamType = upstreamRes.headers.get("content-type") || "application/octet-stream";
+      const safeContentType = rawUpstreamType.toLowerCase().startsWith("text/html")
+        ? "application/octet-stream"
+        : rawUpstreamType;
       const responseHeaders = new Headers();
-      responseHeaders.set("content-type", upstreamRes.headers.get("content-type") || "application/octet-stream");
+      responseHeaders.set("content-type", safeContentType);
+      responseHeaders.set("x-content-type-options", "nosniff");
       responseHeaders.set("cache-control", "no-store");
       if (quota.limit > 0) {
         responseHeaders.set("x-ai20-limit", String(quota.limit));
