@@ -141,6 +141,18 @@ const APP_OG_META = {
     ja: { title: "Ideogram 4.6 Local Studio（無料ローカルGPU 4K生成・精密編集）| Zero Work Studio", desc: "ローカルPCのComfyUI上で複雑なノード接続なしにIdeogram 4.6 Dev 4K画像生成と最大3枚参照の精密編集を無料実行" },
     zh: { title: "Ideogram 4.6 Local Studio（免费本地 GPU 4K 生成与精细编辑）| Zero Work Studio", desc: "在本地 ComfyUI 上无需复杂节点连接，免费无限运行 Ideogram 4.6 Dev 4K 图像生成与最多 3 图参考精细编辑" },
   },
+  "depth-3d": {
+    ko: { title: "3D 입체 사진 · 패럴랙스 영상 메이커 | Zero Work Studio", desc: "사진 1장을 브라우저 로컬 AI 깊이맵으로 3D 입체 패럴랙스 영상과 인터랙티브 씬으로 즉시 변환하세요" },
+    en: { title: "3D Depth Photo & Parallax Video Maker | Zero Work Studio", desc: "Turn a single photo into a 3D depth parallax video directly in your browser with local AI depth estimation" },
+    ja: { title: "3D立体写真・パララックス動画メーカー | Zero Work Studio", desc: "1枚の写真をブラウザ内ローカルAI深度推定で3Dパララックス動画へ即変換" },
+    zh: { title: "3D 立体照片与视差视频制作 | Zero Work Studio", desc: "在浏览器中使用本地 AI 深度估计，一键将单张照片转为 3D 视差视频" },
+  },
+  "motion-gif": {
+    ko: { title: "무료 움직이는 GIF · 스티커 모션 메이커 | Zero Work Studio", desc: "사진 1장 스티커 모션(12종 루프·모양 크롭·테두리), 여러 장 사진 움짤, 동영상 GIF 변환까지 브라우저에서 무료 무제한 제작" },
+    en: { title: "Free Motion GIF & Sticker Maker | Zero Work Studio", desc: "Create looping sticker animations (12 FX, shape crop, outlines), photo-to-GIF slideshows, and video-to-GIF clips locally in your browser" },
+    ja: { title: "無料動くGIF・ステッカーモーションメーカー | Zero Work Studio", desc: "1枚画像の12種ループモーション・切り抜き枠・複数画像GIF・動画GIF変換をブラウザで無料無制限に作成" },
+    zh: { title: "免费动态 GIF 与贴纸动效制作 | Zero Work Studio", desc: "在浏览器内免费无限制作单图 12 种循环贴纸动效、多图合成 GIF 与视频转 GIF" },
+  },
 };
 
 const APP_OG_IMAGES = {
@@ -149,6 +161,8 @@ const APP_OG_IMAGES = {
   "3d": "/assets/og-3d.jpg",
   camera: "/assets/og-camera.jpg",
   ideogram: "/assets/og-ideogram.jpg",
+  "depth-3d": "/assets/og-depth3d.jpg",
+  "motion-gif": "/assets/og-motion-gif.jpg",
 };
 
 export function renderHomePage({ lang, origin, env, appParam = "" }) {
