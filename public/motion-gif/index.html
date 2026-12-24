@@ -206,32 +206,9 @@
               <span class="ctrl-sub" data-i18n="secMultiSub">여러 장 사진 → GIF</span>
             </div>
 
-            <div class="speed-curve-group">
-              <span class="sub-label" data-i18n="lblSpeedCurve">속도 패턴 (프리셋)</span>
-              <div class="bg-pills speed-curve-pills" id="speed-curve-pills" role="radiogroup" aria-label="속도 패턴">
-                <button type="button" class="pill is-active" data-speed-curve="uniform" data-i18n="curveUniform">균일 속도</button>
-                <button type="button" class="pill" data-speed-curve="accelerate" data-i18n="curveAccel">⏩ 점점 빠르게</button>
-                <button type="button" class="pill" data-speed-curve="decelerate" data-i18n="curveDecel">⏪ 점점 느리게</button>
-                <button type="button" class="pill" data-speed-curve="custom" data-i18n="curveCustom">🎛 개별 직접 조절</button>
-              </div>
-            </div>
-
-            <div id="uniform-delay-wrap">
-              <div class="slider-row">
-                <label><span data-i18n="lblFrameDelay">전체 기본 노출 시간</span> <strong id="val-frame-delay" class="mono">0.40s</strong></label>
-                <input id="inp-frame-delay" type="range" min="0.05" max="3.0" step="0.05" value="0.4" />
-              </div>
-            </div>
-
-            <div id="ramp-delay-wrap" hidden>
-              <div class="slider-row">
-                <label><span data-i18n="lblRampStart">첫 사진 시간 (시작)</span> <strong id="val-ramp-start" class="mono">1.00s</strong></label>
-                <input id="inp-ramp-start" type="range" min="0.05" max="3.0" step="0.05" value="1.0" />
-              </div>
-              <div class="slider-row">
-                <label><span data-i18n="lblRampEnd">마지막 사진 시간 (끝)</span> <strong id="val-ramp-end" class="mono">0.10s</strong></label>
-                <input id="inp-ramp-end" type="range" min="0.05" max="3.0" step="0.05" value="0.1" />
-              </div>
+            <div class="slider-row">
+              <label><span data-i18n="lblFrameDelay">전체 기본 노출 시간</span> <strong id="val-frame-delay" class="mono">0.40s</strong></label>
+              <input id="inp-frame-delay" type="range" min="0.05" max="3.0" step="0.05" value="0.4" />
             </div>
 
             <div class="multi-summary-box">

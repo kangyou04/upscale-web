@@ -9,34 +9,6 @@ export function clampDelaySec(value, fallback = 0.4) {
   return Math.round(clamped * 20) / 20;
 }
 
-export function computeRampDelays(count, curve = "uniform", options = {}) {
-  const n = Math.max(0, Math.floor(Number(count) || 0));
-  if (n === 0) return [];
-
-  const uniformSec = clampDelaySec(options.uniformSec ?? 0.4, 0.4);
-  const startSec = clampDelaySec(options.startSec ?? (curve === "decelerate" ? 0.1 : 1.0), 1.0);
-  const endSec = clampDelaySec(options.endSec ?? (curve === "decelerate" ? 1.0 : 0.1), 0.1);
-
-  if (curve === "uniform") {
-    return Array.from({ length: n }, () => uniformSec);
-  }
-
-  if (n === 1) {
-    return [startSec];
-  }
-
-  if (curve === "accelerate" || curve === "decelerate") {
-    const ratio = endSec / startSec;
-    return Array.from({ length: n }, (_, i) => {
-      const t = i / (n - 1);
-      const val = ratio > 0 ? startSec * Math.pow(ratio, t) : startSec + (endSec - startSec) * t;
-      return clampDelaySec(val, uniformSec);
-    });
-  }
-
-  return Array.from({ length: n }, () => uniformSec);
-}
-
 export function summarizeMultiTiming(delays) {
   const list = Array.isArray(delays) && delays.length > 0
     ? delays.map((d) => clampDelaySec(d, 0.4))

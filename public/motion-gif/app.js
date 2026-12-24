@@ -5,7 +5,6 @@ import {
   MAX_FRAME_DELAY_SEC,
   DELAY_STEP_SEC,
   clampDelaySec,
-  computeRampDelays,
   summarizeMultiTiming,
 } from "./timing.js";
 
@@ -56,9 +55,6 @@ const state = {
   // Multi-frame slideshow state
   multiFrames: [], // [{ id, canvas, thumbUrl, delaySec }]
   frameDelay: 0.4, // default uniform seconds per frame
-  speedCurve: "uniform", // "uniform" | "accelerate" | "decelerate" | "custom"
-  rampStart: 1.0, // first photo seconds (for accelerate/decelerate)
-  rampEnd: 0.1, // last photo seconds (for accelerate/decelerate)
   multiFit: "cover", // "cover" | "contain"
   activeMultiIdx: 0,
   // Video-to-GIF state
@@ -533,53 +529,12 @@ function getMultiSummaryText() {
   });
 }
 
-function syncSpeedCurveUi() {
-  const isRamp = state.speedCurve === "accelerate" || state.speedCurve === "decelerate";
-  $("speed-curve-pills")?.querySelectorAll("[data-speed-curve]").forEach((btn) => {
-    const active = btn.dataset.speedCurve === state.speedCurve;
-    btn.classList.toggle("is-active", active);
-    btn.setAttribute("aria-pressed", String(active));
-  });
-  if ($("uniform-delay-wrap")) $("uniform-delay-wrap").hidden = isRamp;
-  if ($("ramp-delay-wrap")) $("ramp-delay-wrap").hidden = !isRamp;
-
+function syncMultiTimingUi() {
   if ($("inp-frame-delay")) $("inp-frame-delay").value = state.frameDelay.toFixed(2);
   if ($("val-frame-delay")) $("val-frame-delay").textContent = `${state.frameDelay.toFixed(2)}s`;
-  if ($("inp-ramp-start")) $("inp-ramp-start").value = state.rampStart.toFixed(2);
-  if ($("val-ramp-start")) $("val-ramp-start").textContent = `${state.rampStart.toFixed(2)}s`;
-  if ($("inp-ramp-end")) $("inp-ramp-end").value = state.rampEnd.toFixed(2);
-  if ($("val-ramp-end")) $("val-ramp-end").textContent = `${state.rampEnd.toFixed(2)}s`;
-
   if ($("multi-timing-summary")) {
     $("multi-timing-summary").textContent = getMultiSummaryText();
   }
-}
-
-function applySpeedCurve(curve, { preserveManual = false } = {}) {
-  state.speedCurve = curve;
-  if (curve === "accelerate" && state.rampStart <= state.rampEnd) {
-    state.rampStart = 1.0;
-    state.rampEnd = 0.1;
-  } else if (curve === "decelerate" && state.rampStart >= state.rampEnd) {
-    state.rampStart = 0.1;
-    state.rampEnd = 1.0;
-  }
-
-  if (!preserveManual && curve !== "custom" && state.multiFrames.length > 0) {
-    const delays = computeRampDelays(state.multiFrames.length, curve, {
-      uniformSec: state.frameDelay,
-      startSec: state.rampStart,
-      endSec: state.rampEnd,
-    });
-    state.multiFrames.forEach((f, i) => {
-      f.delaySec = delays[i];
-    });
-  }
-
-  syncSpeedCurveUi();
-  renderFilmstrip();
-  syncMeta();
-  lastMultiSwitch = performance.now();
 }
 
 function updateFilmstripBarsAndSummary() {
@@ -593,7 +548,7 @@ function updateFilmstripBarsAndSummary() {
     const badge = chip.querySelector(".frame-sec-badge");
     if (badge) badge.textContent = `${d.toFixed(2)}s`;
   });
-  syncSpeedCurveUi();
+  syncMultiTimingUi();
   syncMeta();
 }
 
@@ -691,7 +646,7 @@ function applyLanguage(lang) {
   });
 
   renderPresetGrid();
-  syncSpeedCurveUi();
+  syncMultiTimingUi();
   renderFilmstrip();
   syncMeta();
 }
@@ -746,7 +701,6 @@ function renderFilmstrip() {
         const delta = Number(b.dataset.fdelayStep);
         const nextVal = clampDelaySec(getFrameDelaySec(idx) + delta, state.frameDelay);
         state.multiFrames[idx].delaySec = nextVal;
-        state.speedCurve = "custom";
         if (delayInput) delayInput.value = nextVal.toFixed(2);
         updateFilmstripBarsAndSummary();
       });
@@ -756,14 +710,12 @@ function renderFilmstrip() {
       const parsed = Number(e.target.value);
       if (!Number.isFinite(parsed) || parsed <= 0) return;
       state.multiFrames[idx].delaySec = clampDelaySec(parsed, state.frameDelay);
-      state.speedCurve = "custom";
       updateFilmstripBarsAndSummary();
     });
 
     delayInput?.addEventListener("change", (e) => {
       const nextVal = clampDelaySec(e.target.value, getFrameDelaySec(idx));
       state.multiFrames[idx].delaySec = nextVal;
-      state.speedCurve = "custom";
       e.target.value = nextVal.toFixed(2);
       updateFilmstripBarsAndSummary();
     });
@@ -775,13 +727,9 @@ function renderFilmstrip() {
         if (target < 0 || target >= state.multiFrames.length) return;
         const arr = state.multiFrames;
         [arr[idx], arr[target]] = [arr[target], arr[idx]];
-        if (state.speedCurve === "accelerate" || state.speedCurve === "decelerate") {
-          applySpeedCurve(state.speedCurve);
-        } else {
-          renderFilmstrip();
-          syncSpeedCurveUi();
-          syncMeta();
-        }
+        renderFilmstrip();
+        syncMultiTimingUi();
+        syncMeta();
       });
     });
 
@@ -789,32 +737,23 @@ function renderFilmstrip() {
       const [removed] = state.multiFrames.splice(idx, 1);
       if (removed?.thumbUrl?.startsWith("blob:")) URL.revokeObjectURL(removed.thumbUrl);
       if (state.activeMultiIdx >= state.multiFrames.length) state.activeMultiIdx = 0;
-      if (state.speedCurve === "accelerate" || state.speedCurve === "decelerate") {
-        applySpeedCurve(state.speedCurve);
-      } else {
-        renderFilmstrip();
-        syncSpeedCurveUi();
-        syncMeta();
-      }
+      renderFilmstrip();
+      syncMultiTimingUi();
+      syncMeta();
     });
   });
 }
 
 function loadMultiSamples() {
   state.multiFrames.forEach((f) => { if (f.thumbUrl?.startsWith("blob:")) URL.revokeObjectURL(f.thumbUrl); });
-  const curve = state.speedCurve === "custom" ? "uniform" : state.speedCurve;
-  const delays = computeRampDelays(3, curve, {
-    uniformSec: state.frameDelay,
-    startSec: state.rampStart,
-    endSec: state.rampEnd,
-  });
+  const baseDelay = clampDelaySec(state.frameDelay, 0.4);
   state.multiFrames = [0, 1, 2].map((i) => {
     const c = createSampleSticker(i);
-    return { id: `sample-${i}`, canvas: c, thumbUrl: c.toDataURL("image/png"), delaySec: delays[i] };
+    return { id: `sample-${i}`, canvas: c, thumbUrl: c.toDataURL("image/png"), delaySec: baseDelay };
   });
   state.activeMultiIdx = 0;
   lastMultiSwitch = performance.now();
-  syncSpeedCurveUi();
+  syncMultiTimingUi();
   renderFilmstrip();
   syncMeta();
 }
@@ -837,13 +776,9 @@ function addMultiFiles(files) {
       });
       loaded += 1;
       if (loaded === toLoad.length) {
-        if (state.speedCurve === "accelerate" || state.speedCurve === "decelerate") {
-          applySpeedCurve(state.speedCurve);
-        } else {
-          syncSpeedCurveUi();
-          renderFilmstrip();
-          syncMeta();
-        }
+        syncMultiTimingUi();
+        renderFilmstrip();
+        syncMeta();
         showToast(`${toLoad.length}장 프레임 추가 완료`);
       }
     };
@@ -1194,7 +1129,7 @@ $("btn-multi-sample").addEventListener("click", loadMultiSamples);
 $("btn-multi-clear").addEventListener("click", () => {
   state.multiFrames.forEach((f) => { if (f.thumbUrl?.startsWith("blob:")) URL.revokeObjectURL(f.thumbUrl); });
   state.multiFrames = [];
-  syncSpeedCurveUi();
+  syncMultiTimingUi();
   renderFilmstrip();
   syncMeta();
 });
@@ -1269,53 +1204,10 @@ $("inp-outline-size").addEventListener("input", (e) => {
   rebuildSpriteCaches();
 });
 
-$("speed-curve-pills")?.querySelectorAll("[data-speed-curve]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const curve = btn.dataset.speedCurve;
-    if (curve === "custom") {
-      applySpeedCurve("custom", { preserveManual: true });
-    } else {
-      applySpeedCurve(curve);
-    }
-  });
-});
-
 $("inp-frame-delay").addEventListener("input", (e) => {
   state.frameDelay = clampDelaySec(e.target.value, 0.4);
-  applySpeedCurve("uniform");
-});
-
-$("inp-ramp-start")?.addEventListener("input", (e) => {
-  state.rampStart = clampDelaySec(e.target.value, 1.0);
-  const nextCurve = state.rampStart >= state.rampEnd ? "accelerate" : "decelerate";
-  state.speedCurve = nextCurve;
-  if (state.multiFrames.length > 0) {
-    const delays = computeRampDelays(state.multiFrames.length, nextCurve, {
-      uniformSec: state.frameDelay,
-      startSec: state.rampStart,
-      endSec: state.rampEnd,
-    });
-    state.multiFrames.forEach((f, i) => { f.delaySec = delays[i]; });
-  }
-  syncSpeedCurveUi();
-  renderFilmstrip();
-  syncMeta();
-  lastMultiSwitch = performance.now();
-});
-
-$("inp-ramp-end")?.addEventListener("input", (e) => {
-  state.rampEnd = clampDelaySec(e.target.value, 0.1);
-  const nextCurve = state.rampStart >= state.rampEnd ? "accelerate" : "decelerate";
-  state.speedCurve = nextCurve;
-  if (state.multiFrames.length > 0) {
-    const delays = computeRampDelays(state.multiFrames.length, nextCurve, {
-      uniformSec: state.frameDelay,
-      startSec: state.rampStart,
-      endSec: state.rampEnd,
-    });
-    state.multiFrames.forEach((f, i) => { f.delaySec = delays[i]; });
-  }
-  syncSpeedCurveUi();
+  state.multiFrames.forEach((f) => { f.delaySec = state.frameDelay; });
+  syncMultiTimingUi();
   renderFilmstrip();
   syncMeta();
   lastMultiSwitch = performance.now();
