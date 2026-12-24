@@ -1,5 +1,13 @@
 import { GIFEncoder, quantize, applyPalette } from "https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js";
 import { I18N, SUPPORTED_LANGS, detectLang } from "./i18n.js";
+import {
+  MIN_FRAME_DELAY_SEC,
+  MAX_FRAME_DELAY_SEC,
+  DELAY_STEP_SEC,
+  clampDelaySec,
+  computeRampDelays,
+  summarizeMultiTiming,
+} from "./timing.js";
 
 const $ = (id) => document.getElementById(id);
 let activeLang = detectLang();
@@ -7,6 +15,8 @@ const t = (key) => {
   const dict = I18N[activeLang] || I18N.ko;
   return dict[key] !== undefined ? dict[key] : (I18N.ko[key] !== undefined ? I18N.ko[key] : key);
 };
+const formatTpl = (key, vars = {}) =>
+  String(t(key)).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ""));
 
 const PRESETS = [
   { id: "bounce", name: "바운스 (통통 탄성)", short: "바운스", icon: "🏀" },
@@ -44,8 +54,11 @@ const state = {
   fps: 20,
   maxColors: 128,
   // Multi-frame slideshow state
-  multiFrames: [], // [{ id, canvas, thumbUrl }]
-  frameDelay: 0.4, // seconds per frame
+  multiFrames: [], // [{ id, canvas, thumbUrl, delaySec }]
+  frameDelay: 0.4, // default uniform seconds per frame
+  speedCurve: "uniform", // "uniform" | "accelerate" | "decelerate" | "custom"
+  rampStart: 1.0, // first photo seconds (for accelerate/decelerate)
+  rampEnd: 0.1, // last photo seconds (for accelerate/decelerate)
   multiFit: "cover", // "cover" | "contain"
   activeMultiIdx: 0,
   // Video-to-GIF state
@@ -494,6 +507,96 @@ function drawCaption(g, W, H, motion) {
   g.restore();
 }
 
+function getFrameDelaySec(idx) {
+  const f = state.multiFrames[idx];
+  return clampDelaySec(f?.delaySec ?? state.frameDelay, state.frameDelay);
+}
+
+function getMultiSummaryText() {
+  const delays = state.multiFrames.map((_, i) => getFrameDelaySec(i));
+  const sum = summarizeMultiTiming(delays);
+  if (sum.count === 0) {
+    return formatTpl("multiCountTpl", { n: 0, max: MAX_MULTI_FRAMES });
+  }
+  if (sum.isUniform) {
+    return formatTpl("multiSummaryUniform", {
+      n: sum.count,
+      total: sum.totalSec.toFixed(2),
+      each: sum.firstSec.toFixed(2),
+    });
+  }
+  return formatTpl("multiSummaryRamp", {
+    n: sum.count,
+    total: sum.totalSec.toFixed(2),
+    first: sum.firstSec.toFixed(2),
+    last: sum.lastSec.toFixed(2),
+  });
+}
+
+function syncSpeedCurveUi() {
+  const isRamp = state.speedCurve === "accelerate" || state.speedCurve === "decelerate";
+  $("speed-curve-pills")?.querySelectorAll("[data-speed-curve]").forEach((btn) => {
+    const active = btn.dataset.speedCurve === state.speedCurve;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  if ($("uniform-delay-wrap")) $("uniform-delay-wrap").hidden = isRamp;
+  if ($("ramp-delay-wrap")) $("ramp-delay-wrap").hidden = !isRamp;
+
+  if ($("inp-frame-delay")) $("inp-frame-delay").value = state.frameDelay.toFixed(2);
+  if ($("val-frame-delay")) $("val-frame-delay").textContent = `${state.frameDelay.toFixed(2)}s`;
+  if ($("inp-ramp-start")) $("inp-ramp-start").value = state.rampStart.toFixed(2);
+  if ($("val-ramp-start")) $("val-ramp-start").textContent = `${state.rampStart.toFixed(2)}s`;
+  if ($("inp-ramp-end")) $("inp-ramp-end").value = state.rampEnd.toFixed(2);
+  if ($("val-ramp-end")) $("val-ramp-end").textContent = `${state.rampEnd.toFixed(2)}s`;
+
+  if ($("multi-timing-summary")) {
+    $("multi-timing-summary").textContent = getMultiSummaryText();
+  }
+}
+
+function applySpeedCurve(curve, { preserveManual = false } = {}) {
+  state.speedCurve = curve;
+  if (curve === "accelerate" && state.rampStart <= state.rampEnd) {
+    state.rampStart = 1.0;
+    state.rampEnd = 0.1;
+  } else if (curve === "decelerate" && state.rampStart >= state.rampEnd) {
+    state.rampStart = 0.1;
+    state.rampEnd = 1.0;
+  }
+
+  if (!preserveManual && curve !== "custom" && state.multiFrames.length > 0) {
+    const delays = computeRampDelays(state.multiFrames.length, curve, {
+      uniformSec: state.frameDelay,
+      startSec: state.rampStart,
+      endSec: state.rampEnd,
+    });
+    state.multiFrames.forEach((f, i) => {
+      f.delaySec = delays[i];
+    });
+  }
+
+  syncSpeedCurveUi();
+  renderFilmstrip();
+  syncMeta();
+  lastMultiSwitch = performance.now();
+}
+
+function updateFilmstripBarsAndSummary() {
+  const delays = state.multiFrames.map((_, i) => getFrameDelaySec(i));
+  const maxD = Math.max(MIN_FRAME_DELAY_SEC, ...delays);
+  document.querySelectorAll("#filmstrip-list .frame-chip").forEach((chip, i) => {
+    const d = delays[i] ?? state.frameDelay;
+    const pct = Math.max(8, Math.round((d / maxD) * 100));
+    const fill = chip.querySelector(".frame-delay-bar-fill");
+    if (fill) fill.style.width = `${pct}%`;
+    const badge = chip.querySelector(".frame-sec-badge");
+    if (badge) badge.textContent = `${d.toFixed(2)}s`;
+  });
+  syncSpeedCurveUi();
+  syncMeta();
+}
+
 function syncMeta() {
   const bgTag = state.bgMode === "transparent" ? "투명 GIF" : "배경 포함";
   if (state.mode === "video") {
@@ -504,11 +607,11 @@ function syncMeta() {
       ? Math.max(16, Math.round(state.size * (state.videoHeight / state.videoWidth)))
       : state.size;
     $("stage-meta").textContent = state.videoReady
-      ? `${state.size}×${outH} · ${state.vDur.toFixed(1)}초 · ${state.fps}fps · ${state.maxColors}색`
-      : `MP4 · WebM · MOV 업로드 대기`;
+      ? `${state.size}×${outH} · ${state.vDur.toFixed(1)}s · ${state.fps}fps · ${state.maxColors}c`
+      : t("videoWaiting");
   } else if (state.mode === "multi") {
-    $("active-preset-name").textContent = `여러 장 사진 움짤 (${state.multiFrames.length}장)`;
-    $("stage-meta").textContent = `${state.size}×${state.size} · 장당 ${state.frameDelay.toFixed(2)}초 · ${state.maxColors}색 · ${bgTag}`;
+    $("active-preset-name").textContent = formatTpl("multiPresetTitle", { n: state.multiFrames.length });
+    $("stage-meta").textContent = `${state.size}×${state.size} · ${getMultiSummaryText()} · ${state.maxColors}c`;
   } else {
     const pr = PRESETS.find((p) => p.id === state.presetId) || PRESETS[0];
     const dict = (I18N[activeLang] || I18N.ko).presets || I18N.ko.presets;
@@ -588,26 +691,83 @@ function applyLanguage(lang) {
   });
 
   renderPresetGrid();
+  syncSpeedCurveUi();
+  renderFilmstrip();
   syncMeta();
 }
 
 function renderFilmstrip() {
   const list = $("filmstrip-list");
-  $("filmstrip-count").textContent = `프레임 ${state.multiFrames.length}장 (최대 ${MAX_MULTI_FRAMES}장)`;
-  list.innerHTML = state.multiFrames.map((f, idx) => `
+  if (!list) return;
+  $("filmstrip-count").textContent = formatTpl("multiCountTpl", {
+    n: state.multiFrames.length,
+    max: MAX_MULTI_FRAMES,
+  });
+
+  const delays = state.multiFrames.map((_, i) => getFrameDelaySec(i));
+  const maxD = Math.max(MIN_FRAME_DELAY_SEC, ...delays);
+
+  list.innerHTML = state.multiFrames.map((f, idx) => {
+    const d = delays[idx];
+    const pct = Math.max(8, Math.round((d / maxD) * 100));
+    return `
     <div class="frame-chip ${idx === state.activeMultiIdx ? "is-current" : ""}" data-fidx="${idx}">
       <span class="frame-num">${idx + 1}</span>
+      <span class="frame-sec-badge mono">${d.toFixed(2)}s</span>
       <img src="${f.thumbUrl}" alt="Frame ${idx + 1}" />
+      <div class="frame-delay-bar"><div class="frame-delay-bar-fill" style="width:${pct}%"></div></div>
+      <div class="frame-delay-row">
+        <button type="button" data-fdelay-step="${-DELAY_STEP_SEC}" title="-0.05s" aria-label="Frame ${idx + 1} faster">−</button>
+        <input type="number" class="frame-delay-input mono" data-fdelay-input="${idx}" min="${MIN_FRAME_DELAY_SEC}" max="${MAX_FRAME_DELAY_SEC}" step="${DELAY_STEP_SEC}" value="${d.toFixed(2)}" aria-label="Frame ${idx + 1} delay seconds" />
+        <button type="button" data-fdelay-step="${DELAY_STEP_SEC}" title="+0.05s" aria-label="Frame ${idx + 1} slower">+</button>
+      </div>
       <div class="frame-chip-bar">
-        <button type="button" data-fmove="-1" title="앞으로">◀</button>
-        <button type="button" data-fmove="1" title="뒤로">▶</button>
-        <button type="button" data-fdel="1" title="삭제">×</button>
+        <button type="button" data-fmove="-1" title="◀">◀</button>
+        <button type="button" data-fmove="1" title="▶">▶</button>
+        <button type="button" data-fdel="1" title="×">×</button>
       </div>
     </div>
-  `).join("");
+  `;
+  }).join("");
 
   list.querySelectorAll(".frame-chip").forEach((chip) => {
     const idx = Number(chip.dataset.fidx);
+    const delayInput = chip.querySelector("[data-fdelay-input]");
+
+    chip.querySelector("img")?.addEventListener("click", () => {
+      state.activeMultiIdx = idx;
+      lastMultiSwitch = performance.now();
+      list.querySelectorAll(".frame-chip").forEach((c, i) => c.classList.toggle("is-current", i === idx));
+      renderMultiFrame(ctx, canvas.width, canvas.height, idx);
+    });
+
+    chip.querySelectorAll("[data-fdelay-step]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const delta = Number(b.dataset.fdelayStep);
+        const nextVal = clampDelaySec(getFrameDelaySec(idx) + delta, state.frameDelay);
+        state.multiFrames[idx].delaySec = nextVal;
+        state.speedCurve = "custom";
+        if (delayInput) delayInput.value = nextVal.toFixed(2);
+        updateFilmstripBarsAndSummary();
+      });
+    });
+
+    delayInput?.addEventListener("input", (e) => {
+      const parsed = Number(e.target.value);
+      if (!Number.isFinite(parsed) || parsed <= 0) return;
+      state.multiFrames[idx].delaySec = clampDelaySec(parsed, state.frameDelay);
+      state.speedCurve = "custom";
+      updateFilmstripBarsAndSummary();
+    });
+
+    delayInput?.addEventListener("change", (e) => {
+      const nextVal = clampDelaySec(e.target.value, getFrameDelaySec(idx));
+      state.multiFrames[idx].delaySec = nextVal;
+      state.speedCurve = "custom";
+      e.target.value = nextVal.toFixed(2);
+      updateFilmstripBarsAndSummary();
+    });
+
     chip.querySelectorAll("[data-fmove]").forEach((b) => {
       b.addEventListener("click", () => {
         const dir = Number(b.dataset.fmove);
@@ -615,26 +775,46 @@ function renderFilmstrip() {
         if (target < 0 || target >= state.multiFrames.length) return;
         const arr = state.multiFrames;
         [arr[idx], arr[target]] = [arr[target], arr[idx]];
-        renderFilmstrip();
+        if (state.speedCurve === "accelerate" || state.speedCurve === "decelerate") {
+          applySpeedCurve(state.speedCurve);
+        } else {
+          renderFilmstrip();
+          syncSpeedCurveUi();
+          syncMeta();
+        }
       });
     });
+
     chip.querySelector("[data-fdel]")?.addEventListener("click", () => {
       const [removed] = state.multiFrames.splice(idx, 1);
       if (removed?.thumbUrl?.startsWith("blob:")) URL.revokeObjectURL(removed.thumbUrl);
       if (state.activeMultiIdx >= state.multiFrames.length) state.activeMultiIdx = 0;
-      renderFilmstrip();
-      syncMeta();
+      if (state.speedCurve === "accelerate" || state.speedCurve === "decelerate") {
+        applySpeedCurve(state.speedCurve);
+      } else {
+        renderFilmstrip();
+        syncSpeedCurveUi();
+        syncMeta();
+      }
     });
   });
 }
 
 function loadMultiSamples() {
   state.multiFrames.forEach((f) => { if (f.thumbUrl?.startsWith("blob:")) URL.revokeObjectURL(f.thumbUrl); });
+  const curve = state.speedCurve === "custom" ? "uniform" : state.speedCurve;
+  const delays = computeRampDelays(3, curve, {
+    uniformSec: state.frameDelay,
+    startSec: state.rampStart,
+    endSec: state.rampEnd,
+  });
   state.multiFrames = [0, 1, 2].map((i) => {
     const c = createSampleSticker(i);
-    return { id: `sample-${i}`, canvas: c, thumbUrl: c.toDataURL("image/png") };
+    return { id: `sample-${i}`, canvas: c, thumbUrl: c.toDataURL("image/png"), delaySec: delays[i] };
   });
   state.activeMultiIdx = 0;
+  lastMultiSwitch = performance.now();
+  syncSpeedCurveUi();
   renderFilmstrip();
   syncMeta();
 }
@@ -653,11 +833,17 @@ function addMultiFiles(files) {
         id: `f-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         canvas: imgToCanvas(img, 720),
         thumbUrl: url,
+        delaySec: clampDelaySec(state.frameDelay, 0.4),
       });
       loaded += 1;
       if (loaded === toLoad.length) {
-        renderFilmstrip();
-        syncMeta();
+        if (state.speedCurve === "accelerate" || state.speedCurve === "decelerate") {
+          applySpeedCurve(state.speedCurve);
+        } else {
+          syncSpeedCurveUi();
+          renderFilmstrip();
+          syncMeta();
+        }
         showToast(`${toLoad.length}장 프레임 추가 완료`);
       }
     };
@@ -761,7 +947,7 @@ async function exportGif() {
       : isMulti
       ? state.multiFrames.length
       : Math.max(8, Math.round(state.duration * state.fps));
-    const delayMs = isMulti ? Math.round(state.frameDelay * 1000) : Math.round(1000 / state.fps);
+    const defaultDelayMs = Math.round(1000 / state.fps);
     const isTransparent = !isVideo && state.bgMode === "transparent";
     const paletteMax = isTransparent ? Math.min(255, state.maxColors) : state.maxColors;
 
@@ -777,6 +963,10 @@ async function exportGif() {
     }
 
     for (let i = 0; i < frameCount; i++) {
+      const frameDelayMs = isMulti
+        ? Math.max(50, Math.round(getFrameDelaySec(i) * 1000))
+        : defaultDelayMs;
+
       if (isVideo) {
         const tSec = state.vStart + (i / frameCount) * state.vDur;
         await seekVideoTo(state.videoEl, tSec);
@@ -802,7 +992,7 @@ async function exportGif() {
         }
         gif.writeFrame(index, W, H, {
           palette,
-          delay: delayMs,
+          delay: frameDelayMs,
           transparent: true,
           transparentIndex,
           dispose: 2,
@@ -811,7 +1001,7 @@ async function exportGif() {
       } else {
         const palette = quantize(rgba, paletteMax);
         const index = applyPalette(rgba, palette);
-        gif.writeFrame(index, W, H, { palette, delay: delayMs, repeat: 0 });
+        gif.writeFrame(index, W, H, { palette, delay: frameDelayMs, repeat: 0 });
       }
 
       const pct = Math.round(((i + 1) / frameCount) * 100);
@@ -838,7 +1028,8 @@ async function exportGif() {
       ? `zerowork-slideshow-${frameCount}f-${W}px.gif`
       : `zerowork-${state.presetId}-${W}px.gif`;
     $("result-gif-img").src = state.resultUrl;
-    $("result-meta").textContent = `${W}×${H}px · ${frameCount}프레임 · ${state.maxColors}색 · ${kb} KB · ${isTransparent ? "투명 배경" : "동영상/배경"}`;
+    const multiNote = isMulti ? ` · ${getMultiSummaryText()}` : "";
+    $("result-meta").textContent = `${W}×${H}px · ${frameCount}프레임${multiNote} · ${state.maxColors}색 · ${kb} KB · ${isTransparent ? "투명 배경" : "동영상/배경"}`;
     const dl = $("result-download-link");
     dl.href = state.resultUrl;
     dl.download = filename;
@@ -885,8 +1076,8 @@ async function exportWebm() {
   if (state.bgMode === "transparent") state.bgMode = "#0e1117";
 
   if (state.mode === "multi" && state.multiFrames.length >= 2) {
-    const stepsPerFrame = Math.max(3, Math.round(state.frameDelay * 30));
     for (let f = 0; f < state.multiFrames.length; f++) {
+      const stepsPerFrame = Math.max(2, Math.round(getFrameDelaySec(f) * 30));
       for (let s = 0; s < stepsPerFrame; s++) {
         renderMultiFrame(og, off.width, off.height, f);
         await new Promise((r) => setTimeout(r, 1000 / 30));
@@ -1003,6 +1194,7 @@ $("btn-multi-sample").addEventListener("click", loadMultiSamples);
 $("btn-multi-clear").addEventListener("click", () => {
   state.multiFrames.forEach((f) => { if (f.thumbUrl?.startsWith("blob:")) URL.revokeObjectURL(f.thumbUrl); });
   state.multiFrames = [];
+  syncSpeedCurveUi();
   renderFilmstrip();
   syncMeta();
 });
@@ -1077,10 +1269,56 @@ $("inp-outline-size").addEventListener("input", (e) => {
   rebuildSpriteCaches();
 });
 
+$("speed-curve-pills")?.querySelectorAll("[data-speed-curve]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const curve = btn.dataset.speedCurve;
+    if (curve === "custom") {
+      applySpeedCurve("custom", { preserveManual: true });
+    } else {
+      applySpeedCurve(curve);
+    }
+  });
+});
+
 $("inp-frame-delay").addEventListener("input", (e) => {
-  state.frameDelay = Number(e.target.value);
-  $("val-frame-delay").textContent = `${state.frameDelay.toFixed(2)}초`;
+  state.frameDelay = clampDelaySec(e.target.value, 0.4);
+  applySpeedCurve("uniform");
+});
+
+$("inp-ramp-start")?.addEventListener("input", (e) => {
+  state.rampStart = clampDelaySec(e.target.value, 1.0);
+  const nextCurve = state.rampStart >= state.rampEnd ? "accelerate" : "decelerate";
+  state.speedCurve = nextCurve;
+  if (state.multiFrames.length > 0) {
+    const delays = computeRampDelays(state.multiFrames.length, nextCurve, {
+      uniformSec: state.frameDelay,
+      startSec: state.rampStart,
+      endSec: state.rampEnd,
+    });
+    state.multiFrames.forEach((f, i) => { f.delaySec = delays[i]; });
+  }
+  syncSpeedCurveUi();
+  renderFilmstrip();
   syncMeta();
+  lastMultiSwitch = performance.now();
+});
+
+$("inp-ramp-end")?.addEventListener("input", (e) => {
+  state.rampEnd = clampDelaySec(e.target.value, 0.1);
+  const nextCurve = state.rampStart >= state.rampEnd ? "accelerate" : "decelerate";
+  state.speedCurve = nextCurve;
+  if (state.multiFrames.length > 0) {
+    const delays = computeRampDelays(state.multiFrames.length, nextCurve, {
+      uniformSec: state.frameDelay,
+      startSec: state.rampStart,
+      endSec: state.rampEnd,
+    });
+    state.multiFrames.forEach((f, i) => { f.delaySec = delays[i]; });
+  }
+  syncSpeedCurveUi();
+  renderFilmstrip();
+  syncMeta();
+  lastMultiSwitch = performance.now();
 });
 $("fit-pills").querySelectorAll("[data-fit]").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -1137,14 +1375,13 @@ $("theme-toggle-btn").addEventListener("click", () => {
 });
 
 // Boot
+let startTs = performance.now();
+let lastMultiSwitch = performance.now();
 if (!checkSessionHandoff()) {
   state.rawCanvas = createSampleSticker(0);
   rebuildSpriteCaches();
 }
 applyLanguage(activeLang);
-
-let startTs = performance.now();
-let lastMultiSwitch = performance.now();
 function tick(now) {
   if (state.playing) {
     if (state.mode === "video") {
@@ -1170,7 +1407,9 @@ function tick(now) {
       }
     } else if (state.mode === "multi") {
       if (state.multiFrames.length > 0) {
-        if (now - lastMultiSwitch >= state.frameDelay * 1000) {
+        if (state.activeMultiIdx >= state.multiFrames.length) state.activeMultiIdx = 0;
+        const curDelayMs = Math.max(50, Math.round(getFrameDelaySec(state.activeMultiIdx) * 1000));
+        if (now - lastMultiSwitch >= curDelayMs) {
           lastMultiSwitch = now;
           state.activeMultiIdx = (state.activeMultiIdx + 1) % state.multiFrames.length;
           document.querySelectorAll(".frame-chip").forEach((c, idx) => {

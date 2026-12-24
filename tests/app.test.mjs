@@ -4,6 +4,8 @@ import test from "node:test";
 import worker from "../worker.mjs";
 import { COPY, detectPreferredLang, resolveLangFromPath } from "../src/i18n.mjs";
 import { inspectImageMetadata } from "../public/js/metadata-inspector.js";
+import { clampDelaySec, computeRampDelays, summarizeMultiTiming } from "../public/motion-gif/timing.js";
+import { I18N as MOTION_GIF_I18N } from "../public/motion-gif/i18n.js";
 
 const ENV = {
   SITE_ORIGIN: "https://upscale.example.com",
@@ -471,4 +473,43 @@ test("inspectImageMetadata parses PNG tEXt AI prompt chunks and COPY has matchin
   assert.equal(report.format, "PNG");
   assert.ok(report.aiPrompts.length >= 1);
   assert.ok(report.aiPrompts[0].text.includes("masterpiece"));
+});
+
+test("motion-gif timing helpers compute slow-to-fast ramps, clamp delays, and keep 4-lang i18n keys aligned", () => {
+  // Clamping & 0.05s quantization
+  assert.equal(clampDelaySec(0.01), 0.05);
+  assert.equal(clampDelaySec(5.5), 3.0);
+  assert.equal(clampDelaySec("bad", 0.4), 0.4);
+  assert.equal(clampDelaySec(0.42), 0.4);
+
+  // Slow -> Fast (accelerate) exponential ramp for 5 frames (1.00s -> 0.10s)
+  const accel5 = computeRampDelays(5, "accelerate", { startSec: 1.0, endSec: 0.1 });
+  assert.deepEqual(accel5, [1.0, 0.55, 0.3, 0.2, 0.1]);
+
+  // Fast -> Slow (decelerate) for 4 frames (0.10s -> 1.00s)
+  const decel4 = computeRampDelays(4, "decelerate", { startSec: 0.1, endSec: 1.0 });
+  assert.deepEqual(decel4, [0.1, 0.2, 0.45, 1.0]);
+
+  // Uniform & boundary cases
+  assert.deepEqual(computeRampDelays(3, "uniform", { uniformSec: 0.35 }), [0.35, 0.35, 0.35]);
+  assert.deepEqual(computeRampDelays(1, "accelerate", { startSec: 1.2, endSec: 0.1 }), [1.2]);
+  assert.deepEqual(computeRampDelays(0, "accelerate"), []);
+
+  // Summary calculation
+  const sum = summarizeMultiTiming(accel5);
+  assert.equal(sum.count, 5);
+  assert.equal(sum.totalSec, 2.15);
+  assert.equal(sum.firstSec, 1.0);
+  assert.equal(sum.lastSec, 0.1);
+  assert.equal(sum.isUniform, false);
+
+  const sumUniform = summarizeMultiTiming([0.4, 0.4, 0.4]);
+  assert.equal(sumUniform.isUniform, true);
+  assert.equal(sumUniform.totalSec, 1.2);
+
+  // Motion GIF 4-language i18n key parity
+  const koKeys = Object.keys(MOTION_GIF_I18N.ko).sort();
+  for (const lang of ["en", "ja", "zh"]) {
+    assert.deepEqual(Object.keys(MOTION_GIF_I18N[lang]).sort(), koKeys, `motion-gif i18n mismatch for ${lang}`);
+  }
 });
