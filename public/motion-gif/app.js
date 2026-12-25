@@ -7,6 +7,7 @@ import {
   clampDelaySec,
   summarizeMultiTiming,
 } from "./timing.js";
+import { decodeAnimatedGifToCanvases } from "./gif-decoder.js";
 
 const $ = (id) => document.getElementById(id);
 let activeLang = detectLang();
@@ -66,6 +67,15 @@ const state = {
   videoHeight: 0,
   vStart: 0,
   vDur: 3.0,
+  // GIF-to-Video state
+  gif2vidFrames: [], // [{ canvas, delayMs }]
+  gif2vidWidth: 0,
+  gif2vidHeight: 0,
+  gif2vidIdx: 0,
+  gif2vidFormat: "mp4", // "mp4" | "webm"
+  gif2vidLoops: 2,
+  gif2vidSpeed: 1.0,
+  gif2vidName: "",
   playing: true,
   sampleIdx: 0,
   rawCanvas: null,
@@ -552,9 +562,110 @@ function updateFilmstripBarsAndSummary() {
   syncMeta();
 }
 
+function getGif2VidTotalMs() {
+  if (!state.gif2vidFrames.length) return 0;
+  let sum = 0;
+  for (const f of state.gif2vidFrames) {
+    sum += Math.max(20, Math.round((f.delayMs || 100) / state.gif2vidSpeed));
+  }
+  return sum;
+}
+
+function selectGif2VidMime(preferred) {
+  if (typeof MediaRecorder === "undefined") return null;
+  const mp4Candidates = ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4"];
+  const webmCandidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  if (preferred === "mp4") {
+    for (const m of mp4Candidates) {
+      if (MediaRecorder.isTypeSupported(m)) return { mime: m, ext: "mp4", fellBack: false };
+    }
+    for (const m of webmCandidates) {
+      if (MediaRecorder.isTypeSupported(m)) return { mime: m, ext: "webm", fellBack: true };
+    }
+    return { mime: "", ext: "webm", fellBack: true };
+  }
+  for (const m of webmCandidates) {
+    if (MediaRecorder.isTypeSupported(m)) return { mime: m, ext: "webm", fellBack: false };
+  }
+  for (const m of mp4Candidates) {
+    if (MediaRecorder.isTypeSupported(m)) return { mime: m, ext: "mp4", fellBack: true };
+  }
+  return { mime: "", ext: "webm", fellBack: false };
+}
+
+function getGif2VidOutputSize() {
+  const sw = state.gif2vidWidth || state.size;
+  const sh = state.gif2vidHeight || state.size;
+  const maxDim = Math.max(sw, sh);
+  const scale = state.size / maxDim;
+  const w = Math.max(16, Math.round((sw * scale) / 2) * 2);
+  const h = Math.max(16, Math.round((sh * scale) / 2) * 2);
+  return { w, h };
+}
+
+function renderGif2VidFrame(targetCtx, W, H, idx) {
+  targetCtx.clearRect(0, 0, W, H);
+  targetCtx.fillStyle = state.bgMode === "transparent" ? "#0e1117" : state.bgMode;
+  targetCtx.fillRect(0, 0, W, H);
+  const item = state.gif2vidFrames[idx];
+  if (!item) return;
+  const img = item.canvas;
+  const scale = Math.min(W / img.width, H / img.height);
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  targetCtx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  drawCaption(targetCtx, W, H, null);
+}
+
+function syncGif2VidUi() {
+  $("gif2vid-format-pills")?.querySelectorAll("[data-vformat]").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.vformat === state.gif2vidFormat);
+  });
+  $("gif2vid-loop-pills")?.querySelectorAll("[data-vloop]").forEach((b) => {
+    b.classList.toggle("is-active", Number(b.dataset.vloop) === state.gif2vidLoops);
+  });
+  if ($("val-gif2vid-speed")) $("val-gif2vid-speed").textContent = `${state.gif2vidSpeed.toFixed(1)}×`;
+  if ($("inp-gif2vid-speed")) $("inp-gif2vid-speed").value = state.gif2vidSpeed.toFixed(1);
+
+  if (!state.gif2vidFrames.length) {
+    if ($("gif2vid-info-badge")) $("gif2vid-info-badge").textContent = t("gif2vidWaiting");
+    if ($("gif2vid-summary")) $("gif2vid-summary").textContent = t("gif2vidWaiting");
+    return;
+  }
+  const onceSec = getGif2VidTotalMs() / 1000;
+  const totalSec = onceSec * state.gif2vidLoops;
+  const picked = selectGif2VidMime(state.gif2vidFormat);
+  const fmtLabel = (picked?.ext || state.gif2vidFormat).toUpperCase();
+  if ($("gif2vid-info-badge")) {
+    $("gif2vid-info-badge").textContent = `${state.gif2vidWidth}×${state.gif2vidHeight} · ${state.gif2vidFrames.length}f`;
+  }
+  if ($("gif2vid-summary")) {
+    $("gif2vid-summary").textContent = formatTpl("gif2vidSummaryTpl", {
+      n: state.gif2vidFrames.length,
+      once: onceSec.toFixed(2),
+      loops: state.gif2vidLoops,
+      total: totalSec.toFixed(2),
+      fmt: fmtLabel,
+    });
+  }
+}
+
 function syncMeta() {
   const bgTag = state.bgMode === "transparent" ? "투명 GIF" : "배경 포함";
-  if (state.mode === "video") {
+  if (state.mode === "gif2vid") {
+    $("active-preset-name").textContent = state.gif2vidFrames.length
+      ? `${t("gif2vidTitle")} (${state.gif2vidWidth}×${state.gif2vidHeight})`
+      : t("gif2vidTitle");
+    if (state.gif2vidFrames.length) {
+      const { w, h } = getGif2VidOutputSize();
+      const totalSec = (getGif2VidTotalMs() / 1000) * state.gif2vidLoops;
+      const picked = selectGif2VidMime(state.gif2vidFormat);
+      const fmtLabel = (picked?.ext || state.gif2vidFormat).toUpperCase();
+      $("stage-meta").textContent = `${w}×${h} · ${state.gif2vidFrames.length}f · ${totalSec.toFixed(1)}s · ${fmtLabel}`;
+    } else {
+      $("stage-meta").textContent = t("gif2vidWaiting");
+    }
+  } else if (state.mode === "video") {
     $("active-preset-name").textContent = state.videoReady
       ? `동영상 → GIF (${state.videoWidth}×${state.videoHeight})`
       : "동영상 → GIF 변환";
@@ -573,11 +684,17 @@ function syncMeta() {
     $("active-preset-name").textContent = dict[pr.id]?.[0] || pr.name;
     $("stage-meta").textContent = `${state.size}×${state.size} · ${state.fps}fps · ${state.maxColors}c`;
   }
-  $("canvas-stage").classList.toggle("is-checker", state.mode !== "video" && state.bgMode === "transparent");
+  $("canvas-stage").classList.toggle("is-checker", state.mode !== "video" && state.mode !== "gif2vid" && state.bgMode === "transparent");
 }
 
 function setMode(nextMode) {
-  state.mode = nextMode === "multi" ? "multi" : nextMode === "video" ? "video" : "single";
+  state.mode = nextMode === "multi"
+    ? "multi"
+    : nextMode === "video"
+    ? "video"
+    : nextMode === "gif2vid"
+    ? "gif2vid"
+    : "single";
   document.querySelectorAll("[data-gif-mode]").forEach((btn) => {
     const active = btn.dataset.gifMode === state.mode;
     btn.classList.toggle("is-active", active);
@@ -586,20 +703,31 @@ function setMode(nextMode) {
   $("single-controls").hidden = state.mode !== "single";
   $("multi-controls").hidden = state.mode !== "multi";
   $("video-controls").hidden = state.mode !== "video";
+  if ($("gif2vid-controls")) $("gif2vid-controls").hidden = state.mode !== "gif2vid";
   $("filmstrip-box").hidden = state.mode !== "multi";
-  $("opt-fps-wrap").hidden = state.mode === "multi";
+  $("opt-fps-wrap").hidden = state.mode === "multi" || state.mode === "gif2vid";
+  const colorsWrap = $("sel-colors")?.closest(".opt-item");
+  if (colorsWrap) colorsWrap.hidden = state.mode === "gif2vid";
   $("btn-sample-swap").hidden = state.mode !== "single";
-  $("btn-upload").hidden = state.mode === "video";
+  $("btn-upload").hidden = state.mode === "video" || state.mode === "gif2vid";
   $("btn-upload-video").hidden = state.mode !== "video";
-  $("btn-export-webm").hidden = state.mode === "video";
+  if ($("btn-upload-gif")) $("btn-upload-gif").hidden = state.mode !== "gif2vid";
+  if ($("btn-gif2vid-sample")) $("btn-gif2vid-sample").hidden = state.mode !== "gif2vid";
+  $("btn-export-gif").hidden = state.mode === "gif2vid";
+  $("btn-export-webm").hidden = state.mode === "video" || state.mode === "gif2vid";
+  if ($("btn-export-gif2vid")) $("btn-export-gif2vid").hidden = state.mode !== "gif2vid";
   if (state.mode === "multi" && state.multiFrames.length === 0) {
     loadMultiSamples();
+  }
+  if (state.mode === "gif2vid" && state.gif2vidFrames.length === 0) {
+    loadGif2VidSample();
   }
   if (state.mode === "video" && state.videoEl && state.videoReady && state.playing) {
     state.videoEl.play().catch(() => {});
   } else if (state.videoEl && !state.videoEl.paused) {
     state.videoEl.pause();
   }
+  syncGif2VidUi();
   renderFilmstrip();
   syncMeta();
 }
@@ -647,6 +775,7 @@ function applyLanguage(lang) {
 
   renderPresetGrid();
   syncMultiTimingUi();
+  syncGif2VidUi();
   renderFilmstrip();
   syncMeta();
 }
@@ -848,6 +977,175 @@ function loadVideoFile(file) {
   v.load();
 }
 
+async function loadGifBuffer(arrayBuffer, name = "animated") {
+  try {
+    const decoded = await decodeAnimatedGifToCanvases(arrayBuffer, { maxFrames: 400, maxDim: 960 });
+    state.gif2vidFrames = decoded.frames;
+    state.gif2vidWidth = decoded.width;
+    state.gif2vidHeight = decoded.height;
+    state.gif2vidIdx = 0;
+    state.gif2vidName = name.replace(/\.gif$/i, "") || "animated";
+    lastGif2VidSwitch = performance.now();
+    if (state.mode !== "gif2vid") setMode("gif2vid");
+    syncGif2VidUi();
+    syncMeta();
+    const truncNote = decoded.truncated ? " (최대 400프레임까지 로드)" : "";
+    showToast(`GIF 로드 완료 (${decoded.frames.length}프레임 · ${decoded.width}×${decoded.height})${truncNote}`);
+  } catch (err) {
+    console.error("[gif2vid-decode]", err);
+    showToast("GIF 파일을 읽지 못했습니다. 올바른 .gif 파일인지 확인해 주세요");
+  }
+}
+
+async function loadGifFile(file) {
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  await loadGifBuffer(buf, file.name || "animated.gif");
+}
+
+async function loadGif2VidSample() {
+  // Build a real 6-frame animated GIF in memory and decode it through the same pipeline
+  const W = 320;
+  const H = 320;
+  const off = document.createElement("canvas");
+  off.width = W;
+  off.height = H;
+  const og = off.getContext("2d", { willReadFrequently: true });
+  const samples = [0, 1, 2].map((i) => createSampleSticker(i));
+  const gif = GIFEncoder();
+  const sampleDelays = [500, 350, 250, 200, 150, 150];
+  for (let i = 0; i < sampleDelays.length; i++) {
+    og.fillStyle = "#111622";
+    og.fillRect(0, 0, W, H);
+    const img = samples[i % samples.length];
+    const scale = (W * (0.68 + (i % 2) * 0.08)) / Math.max(img.width, img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    og.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const rgba = og.getImageData(0, 0, W, H).data;
+    const palette = quantize(rgba, 128);
+    const index = applyPalette(rgba, palette);
+    gif.writeFrame(index, W, H, { palette, delay: sampleDelays[i], repeat: 0 });
+  }
+  gif.finish();
+  await loadGifBuffer(gif.bytes().buffer, "sample-gif");
+}
+
+async function exportGifToVideo() {
+  if (!state.gif2vidFrames.length) {
+    showToast("먼저 변환할 움직이는 GIF 파일을 올려주세요");
+    return;
+  }
+  const picked = selectGif2VidMime(state.gif2vidFormat);
+  if (!picked) {
+    showToast("이 브라우저는 동영상 변환(MediaRecorder)을 지원하지 않습니다");
+    return;
+  }
+
+  const btn = $("btn-export-gif2vid");
+  const prog = $("progress-wrap");
+  const fill = $("progress-fill");
+  const lbl = $("progress-label");
+  const pctEl = $("progress-pct");
+
+  btn.disabled = true;
+  prog.hidden = false;
+  lbl.textContent = `${picked.ext.toUpperCase()} 동영상 변환 중...`;
+  fill.style.width = "3%";
+  pctEl.textContent = "3%";
+
+  try {
+    const { w: W, h: H } = getGif2VidOutputSize();
+    const off = document.createElement("canvas");
+    off.width = W;
+    off.height = H;
+    const og = off.getContext("2d");
+
+    const stream = off.captureStream(30);
+    const recOpts = { videoBitsPerSecond: 5_000_000 };
+    if (picked.mime) recOpts.mimeType = picked.mime;
+    const rec = new MediaRecorder(stream, recOpts);
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+    const stopped = new Promise((resolve) => { rec.onstop = resolve; });
+
+    renderGif2VidFrame(og, W, H, 0);
+    rec.start(100);
+
+    const loops = Math.max(1, state.gif2vidLoops);
+    const totalFrames = state.gif2vidFrames.length * loops;
+    let doneCount = 0;
+
+    for (let l = 0; l < loops; l++) {
+      for (let i = 0; i < state.gif2vidFrames.length; i++) {
+        const f = state.gif2vidFrames[i];
+        const targetMs = Math.max(20, Math.round((f.delayMs || 100) / state.gif2vidSpeed));
+        const frameStart = performance.now();
+        renderGif2VidFrame(og, W, H, i);
+        while (true) {
+          const remaining = targetMs - (performance.now() - frameStart);
+          if (remaining <= 0) break;
+          await new Promise((r) => setTimeout(r, Math.min(25, remaining)));
+          renderGif2VidFrame(og, W, H, i);
+        }
+        doneCount += 1;
+        const pct = Math.min(99, Math.round((doneCount / totalFrames) * 100));
+        fill.style.width = `${pct}%`;
+        pctEl.textContent = `${pct}%`;
+      }
+    }
+
+    rec.stop();
+    await stopped;
+    stream.getTracks().forEach((tr) => tr.stop());
+
+    const blobType = picked.mime || (picked.ext === "mp4" ? "video/mp4" : "video/webm");
+    const blob = new Blob(chunks, { type: blobType });
+    if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+    state.resultUrl = URL.createObjectURL(blob);
+
+    const kb = (blob.size / 1024).toFixed(1);
+    const totalSec = ((getGif2VidTotalMs() / 1000) * loops).toFixed(2);
+    const filename = `zerowork-${state.gif2vidName || "gif"}-${W}x${H}.${picked.ext}`;
+
+    $("result-title").dataset.i18n = "resultVideoTitle";
+    $("result-title").textContent = t("resultVideoTitle");
+    $("result-gif-img").hidden = true;
+    const vidEl = $("result-video-el");
+    if (vidEl) {
+      vidEl.hidden = false;
+      vidEl.src = state.resultUrl;
+      vidEl.play().catch(() => {});
+    }
+    $("result-meta").textContent = `${W}×${H}px · ${picked.ext.toUpperCase()} · ${totalSec}s (${loops}×) · ${kb} KB`;
+    const dl = $("result-download-link");
+    dl.href = state.resultUrl;
+    dl.download = filename;
+    $("result-card").hidden = false;
+    fill.style.width = "100%";
+    pctEl.textContent = "100%";
+    dl.click();
+
+    try {
+      window.umami?.track?.("gif_to_video_export", {
+        format: picked.ext,
+        loops,
+        frames: state.gif2vidFrames.length,
+        size: W,
+      });
+    } catch {}
+
+    const fbNote = picked.fellBack ? " (MP4 미지원 브라우저라 WebM으로 저장됨)" : "";
+    showToast(`${picked.ext.toUpperCase()} 동영상 저장 완료 (${kb} KB)${fbNote}`);
+  } catch (err) {
+    console.error("[gif2vid-export]", err);
+    showToast("동영상 변환 중 오류가 발생했습니다");
+  } finally {
+    btn.disabled = false;
+    prog.hidden = true;
+  }
+}
+
 // Export animated GIF via gifenc (Single Motion, Multi-Photo, and Video-to-GIF!)
 async function exportGif() {
   if (state.mode === "multi" && state.multiFrames.length < 2) {
@@ -962,6 +1260,15 @@ async function exportGif() {
       : isMulti
       ? `zerowork-slideshow-${frameCount}f-${W}px.gif`
       : `zerowork-${state.presetId}-${W}px.gif`;
+    $("result-title").dataset.i18n = "resultTitle";
+    $("result-title").textContent = t("resultTitle");
+    const vidEl = $("result-video-el");
+    if (vidEl) {
+      vidEl.pause();
+      vidEl.removeAttribute("src");
+      vidEl.hidden = true;
+    }
+    $("result-gif-img").hidden = false;
     $("result-gif-img").src = state.resultUrl;
     const multiNote = isMulti ? ` · ${getMultiSummaryText()}` : "";
     $("result-meta").textContent = `${W}×${H}px · ${frameCount}프레임${multiNote} · ${state.maxColors}색 · ${kb} KB · ${isTransparent ? "투명 배경" : "동영상/배경"}`;
@@ -1055,6 +1362,11 @@ function handleIncomingFiles(fileList) {
     loadVideoFile(videoFile);
     return;
   }
+  const gifFile = all.find((f) => f.type === "image/gif" || /\.gif$/i.test(f.name || ""));
+  if (gifFile && (all.length === 1 || state.mode === "gif2vid")) {
+    loadGifFile(gifFile);
+    return;
+  }
   const files = all.filter((f) => f.type && f.type.startsWith("image/"));
   if (!files.length) return;
   if (files.length >= 2 || state.mode === "multi") {
@@ -1103,6 +1415,32 @@ document.querySelectorAll("[data-gif-mode]").forEach((btn) => {
 
 $("btn-upload").addEventListener("click", () => $("file-input").click());
 $("btn-upload-video").addEventListener("click", () => $("video-file-input").click());
+$("btn-upload-gif")?.addEventListener("click", () => $("gif-file-input")?.click());
+$("btn-gif2vid-sample")?.addEventListener("click", () => loadGif2VidSample());
+$("gif-file-input")?.addEventListener("change", (e) => {
+  const f = e.target.files?.[0];
+  if (f) loadGifFile(f);
+  e.target.value = "";
+});
+$("gif2vid-format-pills")?.querySelectorAll("[data-vformat]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.gif2vidFormat = btn.dataset.vformat;
+    syncGif2VidUi();
+    syncMeta();
+  });
+});
+$("gif2vid-loop-pills")?.querySelectorAll("[data-vloop]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.gif2vidLoops = Number(btn.dataset.vloop) || 2;
+    syncGif2VidUi();
+    syncMeta();
+  });
+});
+$("inp-gif2vid-speed")?.addEventListener("input", (e) => {
+  state.gif2vidSpeed = Math.max(0.5, Math.min(2.0, Number(e.target.value) || 1.0));
+  syncGif2VidUi();
+  syncMeta();
+});
 $("video-file-input").addEventListener("change", (e) => {
   loadVideoFile(e.target.files?.[0]);
   e.target.value = "";
@@ -1254,6 +1592,7 @@ $("sel-colors").addEventListener("change", (e) => { state.maxColors = Number(e.t
 
 $("btn-export-gif").addEventListener("click", exportGif);
 $("btn-export-webm").addEventListener("click", exportWebm);
+$("btn-export-gif2vid")?.addEventListener("click", exportGifToVideo);
 $("result-close-btn").addEventListener("click", () => { $("result-card").hidden = true; });
 
 $("lang-pills")?.querySelectorAll("[data-lang]").forEach((btn) => {
@@ -1269,6 +1608,7 @@ $("theme-toggle-btn").addEventListener("click", () => {
 // Boot
 let startTs = performance.now();
 let lastMultiSwitch = performance.now();
+let lastGif2VidSwitch = performance.now();
 if (!checkSessionHandoff()) {
   state.rawCanvas = createSampleSticker(0);
   rebuildSpriteCaches();
@@ -1276,7 +1616,20 @@ if (!checkSessionHandoff()) {
 applyLanguage(activeLang);
 function tick(now) {
   if (state.playing) {
-    if (state.mode === "video") {
+    if (state.mode === "gif2vid") {
+      if (state.gif2vidFrames.length > 0) {
+        if (state.gif2vidIdx >= state.gif2vidFrames.length) state.gif2vidIdx = 0;
+        const cur = state.gif2vidFrames[state.gif2vidIdx];
+        const curDelayMs = Math.max(20, Math.round((cur?.delayMs || 100) / state.gif2vidSpeed));
+        if (now - lastGif2VidSwitch >= curDelayMs) {
+          lastGif2VidSwitch = now;
+          state.gif2vidIdx = (state.gif2vidIdx + 1) % state.gif2vidFrames.length;
+        }
+        renderGif2VidFrame(ctx, canvas.width, canvas.height, state.gif2vidIdx);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    } else if (state.mode === "video") {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#0e1117";
       ctx.fillRect(0, 0, canvas.width, canvas.height);

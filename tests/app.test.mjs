@@ -5,6 +5,7 @@ import worker from "../worker.mjs";
 import { COPY, detectPreferredLang, resolveLangFromPath } from "../src/i18n.mjs";
 import { inspectImageMetadata } from "../public/js/metadata-inspector.js";
 import { clampDelaySec, summarizeMultiTiming } from "../public/motion-gif/timing.js";
+import { decodeGifBytesFallback } from "../public/motion-gif/gif-decoder.js";
 import { I18N as MOTION_GIF_I18N } from "../public/motion-gif/i18n.js";
 
 const ENV = {
@@ -499,4 +500,56 @@ test("motion-gif timing helpers clamp delays, summarize per-frame durations, and
   for (const lang of ["en", "ja", "zh"]) {
     assert.deepEqual(Object.keys(MOTION_GIF_I18N[lang]).sort(), koKeys, `motion-gif i18n mismatch for ${lang}`);
   }
+});
+
+test("gif-decoder fallback decodes a multi-frame animated GIF89a with exact colors and frame delays", () => {
+  // Hand-built valid 2x2 2-frame GIF89a:
+  // Global palette: index 0 = red (255,0,0), index 1 = blue (0,0,255)
+  // Frame 1: delay 50cs (500ms), all red pixels (0,0,0,0) -> LZW minCodeSize=2, codes: clear(4),0,0,0,0,eoi(5)
+  // Frame 2: delay 20cs (200ms), all blue pixels (1,1,1,1) -> LZW minCodeSize=2, codes: clear(4),1,1,1,1,eoi(5)
+  // Bitstream for 3-bit codes [4,0,0,0,0,5]:
+  //   4(100) + 0(000) + 0(000) + 0(000) + 0(000) + 5(101) = 18 bits:
+  //   byte0 = 0b00000100 = 0x04, byte1 = 0b10000000 = 0x80 (wait: bits 0..2=100, 3..5=000, 6..8=000 -> byte0=0x04, bit8=0; bits 9..11=000, 12..14=000, 15..17=101 -> byte1=0x80, byte2=0x02)
+  //   Let's pack programmatically so there is zero bit-math error!
+  function packLzw(codes, initBits = 3) {
+    let bits = 0, n = 0;
+    const out = [];
+    for (const c of codes) {
+      bits |= (c << n);
+      n += initBits;
+      while (n >= 8) {
+        out.push(bits & 0xff);
+        bits >>= 8;
+        n -= 8;
+      }
+    }
+    if (n > 0) out.push(bits & 0xff);
+    return out;
+  }
+  const f1Data = packLzw([4, 0, 0, 0, 0, 5], 3);
+  const f2Data = packLzw([4, 1, 1, 1, 1, 5], 3);
+  const bytes = new Uint8Array([
+    0x47, 0x49, 0x46, 0x38, 0x39, 0x61, // GIF89a
+    2, 0, 2, 0, 0x80, 0, 0,             // 2x2, GCT size 2
+    255, 0, 0,  0, 0, 255,              // GCT: red, blue
+    // Frame 1 GCE (delay = 50cs = 500ms)
+    0x21, 0xf9, 4, 0x04, 50, 0, 0, 0,
+    0x2c, 0, 0, 0, 0, 2, 0, 2, 0, 0,
+    2, f1Data.length, ...f1Data, 0,
+    // Frame 2 GCE (delay = 20cs = 200ms)
+    0x21, 0xf9, 4, 0x04, 20, 0, 0, 0,
+    0x2c, 0, 0, 0, 0, 2, 0, 2, 0, 0,
+    2, f2Data.length, ...f2Data, 0,
+    0x3b, // Trailer
+  ]);
+
+  const decoded = decodeGifBytesFallback(bytes);
+  assert.equal(decoded.width, 2);
+  assert.equal(decoded.height, 2);
+  assert.equal(decoded.frames.length, 2);
+  assert.equal(decoded.frames[0].delayMs, 500);
+  assert.equal(decoded.frames[1].delayMs, 200);
+  // Pixel (0,0) of frame 0 is red, frame 1 is blue
+  assert.deepEqual(Array.from(decoded.frames[0].rgba.slice(0, 4)), [255, 0, 0, 255]);
+  assert.deepEqual(Array.from(decoded.frames[1].rgba.slice(0, 4)), [0, 0, 255, 255]);
 });

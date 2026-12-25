@@ -73,6 +73,10 @@
         <span data-i18n="tabVideo">🎬 동영상 → GIF 변환</span>
         <small data-i18n="tabVideoSub">MP4·WebM·MOV 구간 자르기 · 무설치</small>
       </button>
+      <button type="button" class="mode-tab" data-gif-mode="gif2vid" role="tab" aria-selected="false">
+        <span data-i18n="tabGif2Vid">🔄 GIF → 동영상 변환</span>
+        <small data-i18n="tabGif2VidSub">움짤을 MP4·WebM으로 · 반복·배속</small>
+      </button>
     </div>
 
     <section class="studio-grid">
@@ -95,11 +99,14 @@
         </div>
 
         <div class="upload-bar">
-          <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" multiple hidden />
+          <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
           <input type="file" id="video-file-input" accept="video/mp4,video/webm,video/quicktime,video/*" hidden />
+          <input type="file" id="gif-file-input" accept="image/gif,.gif" hidden />
           <button type="button" id="btn-upload" class="btn btn--secondary" data-i18n="btnUploadImg">📁 이미지 / 투명 PNG 올리기</button>
           <button type="button" id="btn-upload-video" class="btn btn--secondary" hidden data-i18n="btnUploadVid">🎥 동영상 올리기 (MP4 · WebM · MOV)</button>
-          <span class="upload-hint" id="upload-hint" data-i18n="uploadHint">드래그 &amp; 드롭 또는 Ctrl+V · 여러 장·동영상 자동 인식</span>
+          <button type="button" id="btn-upload-gif" class="btn btn--secondary" hidden data-i18n="btnUploadGif">🎞 움직이는 GIF 올리기 (.gif)</button>
+          <button type="button" id="btn-gif2vid-sample" class="mini-btn" hidden data-i18n="btnGifSample">✨ 샘플 GIF 넣기</button>
+          <span class="upload-hint" id="upload-hint" data-i18n="uploadHint">드래그 &amp; 드롭 또는 Ctrl+V · 여러 장·동영상·GIF 자동 인식</span>
         </div>
 
         <!-- Multi-photo filmstrip (visible only in multi mode) -->
@@ -122,6 +129,9 @@
           <button type="button" id="btn-export-webm" class="btn btn--secondary">
             <span id="export-webm-label" data-i18n="btnExportWebm">🎬 WebM 영상 저장</span>
           </button>
+          <button type="button" id="btn-export-gif2vid" class="btn btn--primary btn--full" hidden>
+            <span id="export-gif2vid-label" data-i18n="btnExportGif2Vid">🎬 동영상(MP4/WebM)으로 저장</span>
+          </button>
         </div>
 
         <div class="progress-wrap" id="progress-wrap" hidden>
@@ -135,6 +145,7 @@
         <div class="result-card" id="result-card" hidden>
           <div class="result-thumb-wrap is-checker">
             <img id="result-gif-img" alt="생성된 움직이는 GIF 미리보기" />
+            <video id="result-video-el" autoplay loop muted playsinline hidden></video>
           </div>
           <div class="result-info">
             <strong id="result-title" data-i18n="resultTitle">GIF 생성 완료!</strong>
@@ -242,6 +253,44 @@
           </div>
         </div>
 
+        <!-- GIF-TO-VIDEO MODE CONTROLS -->
+        <div id="gif2vid-controls" hidden>
+          <div class="ctrl-block">
+            <div class="ctrl-head">
+              <h3 data-i18n="secGif2Vid">1. GIF → 동영상 변환 설정</h3>
+              <span class="ctrl-sub" id="gif2vid-info-badge" data-i18n="gif2vidWaiting">GIF 파일을 올려주세요</span>
+            </div>
+
+            <div class="opt-inline-group">
+              <span class="sub-label" data-i18n="lblVidFormat">출력 동영상 형식</span>
+              <div class="bg-pills" id="gif2vid-format-pills" role="radiogroup" aria-label="동영상 형식">
+                <button type="button" class="pill is-active" data-vformat="mp4" data-i18n="fmtMp4">MP4 (인스타·쇼츠 추천)</button>
+                <button type="button" class="pill" data-vformat="webm" data-i18n="fmtWebm">WebM (고화질)</button>
+              </div>
+            </div>
+
+            <div class="opt-inline-group">
+              <span class="sub-label" data-i18n="lblLoopCount">반복 횟수 (쇼츠·릴스 3초+ 맞추기)</span>
+              <div class="bg-pills" id="gif2vid-loop-pills" role="radiogroup" aria-label="반복 횟수">
+                <button type="button" class="pill" data-vloop="1">1×</button>
+                <button type="button" class="pill is-active" data-vloop="2">2×</button>
+                <button type="button" class="pill" data-vloop="3">3×</button>
+                <button type="button" class="pill" data-vloop="5">5×</button>
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <label><span data-i18n="lblGifSpeed">재생 배속</span> <strong id="val-gif2vid-speed" class="mono">1.0×</strong></label>
+              <input id="inp-gif2vid-speed" type="range" min="0.5" max="2.0" step="0.1" value="1.0" />
+            </div>
+
+            <div class="multi-summary-box">
+              <span id="gif2vid-summary" class="mono multi-summary-text" data-i18n="gif2vidWaiting">GIF 파일을 올려주세요</span>
+              <small data-i18n="gif2vidTip">인스타·쇼츠·편집기용 MP4/WebM으로 변환합니다. 투명 GIF는 아래 배경색을 골라 깔끔하게 채울 수 있습니다</small>
+            </div>
+          </div>
+        </div>
+
         <!-- SHARED: BACKGROUND & CAPTION -->
         <div class="ctrl-block">
           <div class="ctrl-head">
@@ -340,6 +389,13 @@
           </div>
           <p data-i18n="g3Desc">MP4·WebM·MOV 동영상을 길이 제한 없이 바로 열어 원하는 시작 지점부터 최대 10초 구간을 원본 화면비 그대로 64·128·256색 경량 GIF로 변환합니다.</p>
         </article>
+        <article class="guide-card">
+          <div class="guide-card-top">
+            <span class="guide-icon">🔄</span>
+            <h3 data-i18n="g4Title">GIF → 동영상(MP4) 변환</h3>
+          </div>
+          <p data-i18n="g4Desc">움직이는 GIF 움짤의 프레임별 원래 속도를 그대로 살려 인스타그램·유튜브 쇼츠·영상 편집기용 MP4 또는 WebM 동영상으로 무료 변환합니다. 반복 횟수와 배속 조절도 지원합니다.</p>
+        </article>
       </div>
 
       <div class="faq-list">
@@ -358,6 +414,10 @@
         <details class="faq-item">
           <summary data-i18n="q4">카톡·디스코드·블로그 업로드 용량을 줄이려면 어떻게 하나요?</summary>
           <p data-i18n="a4">우측 하단 출력 옵션에서 해상도를 320px, FPS를 15fps, 색상을 64색(초경량)으로 선택하면 화질 저하를 최소화하면서 GIF 파일 용량을 40~60% 이상 크게 줄일 수 있습니다.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="q5">GIF를 MP4 동영상으로 바꾸면 인스타그램·쇼츠에 바로 올릴 수 있나요?</summary>
+          <p data-i18n="a5">네. GIF → 동영상 변환 탭에서 MP4 형식과 반복 횟수(2~5회, 총 3초 이상)를 선택해 저장하면 원본 프레임 속도를 유지한 짝수 해상도 MP4 영상이 생성되어 인스타 릴스·유튜브 쇼츠·편집기에서 바로 사용할 수 있습니다.</p>
         </details>
       </div>
 
