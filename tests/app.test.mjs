@@ -7,6 +7,14 @@ import { fileURLToPath } from "node:url";
 import worker from "../worker.mjs";
 import { COPY, detectPreferredLang, resolveLangFromPath } from "../src/i18n.mjs";
 import { inspectImageMetadata, stripPngChunksLossless } from "../public/js/metadata-inspector.js";
+import {
+  CUTOUT_ASPECTS,
+  CUTOUT_BACKGROUNDS,
+  computeCutoutPlacement,
+  findAlphaBoundingBox,
+  isCutoutPassthrough,
+  normalizeHexColor,
+} from "../public/js/cutout-studio.js";
 import { buildConstantFpsTicks, computeQualityBitrate, toEvenDim } from "../public/js/fast-mp4.js";
 import { clampDelaySec, summarizeMultiTiming } from "../public/motion-gif/timing.js";
 import { decodeGifBytesFallback } from "../public/motion-gif/gif-decoder.js";
@@ -1104,5 +1112,100 @@ test("step 5 4-language (KO/EN/JA/ZH) polish, zero '화면서' typos, localized 
   const camI18n = fs.readFileSync(path.join(pubDir, "camera-studio", "i18n.js"), "utf8");
   for (const key of ["cmodeCamera", "cmodeMove", "cmodeRotate", "userPresetLbl", "longtakeLbl", "btnExportPrevis", "footerLinks"]) {
     assert.ok(camI18n.includes(`${key}:`), `camera-studio/i18n.js missing 4-lang key ${key}`);
+  }
+});
+
+test("step 6 cutout studio: passthrough fidelity, alpha bbox portrait vs product framing, native pixel preservation, and 4-lang SSR UI", async () => {
+  // 1. Default transparent + no shadow + original aspect is 100% lossless passthrough
+  assert.equal(isCutoutPassthrough({ bgId: "transparent", shadow: false, aspectId: "original" }), true);
+  assert.equal(isCutoutPassthrough({ bgId: "white", shadow: false, aspectId: "original" }), false);
+  assert.equal(isCutoutPassthrough({ bgId: "transparent", shadow: true, aspectId: "original" }), false);
+  assert.equal(isCutoutPassthrough({ bgId: "transparent", shadow: false, aspectId: "1:1" }), false);
+  assert.equal(normalizeHexColor("#FFF"), "#ffffff");
+  assert.equal(normalizeHexColor("#1a2B3c"), "#1a2b3c");
+  assert.equal(normalizeHexColor("javascript:alert(1)", "#dbeafe"), "#dbeafe");
+  assert.ok(Object.keys(CUTOUT_BACKGROUNDS).length >= 8);
+  assert.deepEqual(Object.keys(CUTOUT_ASPECTS), ["original", "1:1", "3:4", "4:5", "9:16"]);
+
+  // 2. Freestanding product bbox (not touching bottom) centers inside 1:1 >= 1200x1200 & preserves 1:1 native pixels on high-res subject
+  const W = 200;
+  const H = 120;
+  const prodRgba = new Uint8ClampedArray(W * H * 4);
+  for (let y = 25; y <= 84; y += 1) {
+    for (let x = 110; x <= 159; x += 1) {
+      const idx = (y * W + x) * 4;
+      prodRgba[idx] = 240;
+      prodRgba[idx + 1] = 80;
+      prodRgba[idx + 2] = 40;
+      prodRgba[idx + 3] = 255;
+    }
+  }
+  const prodBox = findAlphaBoundingBox(prodRgba, W, H, 16);
+  assert.equal(prodBox.empty, false);
+  assert.equal(prodBox.minX, 110);
+  assert.equal(prodBox.maxX, 159);
+  assert.equal(prodBox.width, 50);
+  assert.equal(prodBox.height, 60);
+  assert.equal(prodBox.touchesBottom, false);
+
+  const sqSmall = computeCutoutPlacement({ srcW: W, srcH: H, bbox: prodBox, aspectId: "1:1", shadow: true });
+  assert.equal(sqSmall.outW, 1200);
+  assert.equal(sqSmall.outH, 1200);
+  assert.ok(Math.abs(sqSmall.subjectCenterX - 600) <= 2, "Off-center product must be auto-centered horizontally in 1:1 e-commerce frame");
+  assert.ok(sqSmall.subjectBottomY < 1180, "Freestanding product with shadow must leave floor margin below subject");
+
+  // High-res 1300x1100 product must NOT be downscaled below 1.0x scale (100% native pixels preserved)
+  const hiBox = { minX: 150, minY: 80, maxX: 1249, maxY: 1179, width: 1100, height: 1100, touchesBottom: false };
+  const sqHi = computeCutoutPlacement({ srcW: 1600, srcH: 1300, bbox: hiBox, aspectId: "1:1", shadow: false });
+  assert.equal(sqHi.scale, 1, "High-res subject must preserve exact 1:1 scale without downscaling");
+  assert.equal(sqHi.outW, sqHi.outH);
+  assert.ok(sqHi.outW >= 1340);
+
+  // 3. Half-body portrait touching bottom edge anchors flush to bottom of 3:4 ID photo (zero amputated floating gap!)
+  const portRgba = new Uint8ClampedArray(100 * 120 * 4);
+  for (let y = 20; y < 120; y += 1) {
+    for (let x = 25; x < 75; x += 1) {
+      portRgba[(y * 100 + x) * 4 + 3] = 255;
+    }
+  }
+  const portBox = findAlphaBoundingBox(portRgba, 100, 120, 16);
+  assert.equal(portBox.touchesBottom, true);
+  const idPlacement = computeCutoutPlacement({ srcW: 100, srcH: 120, bbox: portBox, aspectId: "3:4", shadow: true });
+  assert.equal(idPlacement.outW, 900);
+  assert.equal(idPlacement.outH, 1200);
+  assert.ok(Math.abs(idPlacement.subjectBottomY - 1200) <= 1, `Half-body ID portrait must anchor flush to bottom 1200 (got ${idPlacement.subjectBottomY})`);
+
+  // 3b. Cinema close-up touching BOTH top and bottom edges (like 16:9 tight portrait) covers full vertical height so top-cropped head never floats
+  const closeBox = {
+    minX: 280,
+    minY: 0,
+    maxX: 1120,
+    maxY: 767,
+    width: 841,
+    height: 768,
+    empty: false,
+    touchesTop: true,
+    touchesBottom: true,
+    touchesLeft: false,
+    touchesRight: false,
+  };
+  const close34 = computeCutoutPlacement({ srcW: 1376, srcH: 768, bbox: closeBox, aspectId: "3:4", shadow: true });
+  assert.equal(close34.outW, 900);
+  assert.equal(close34.outH, 1200);
+  assert.equal(close34.fullDy, 0, "Top-and-bottom cropped close-up must span y=0..outH with zero floating top cut");
+  assert.equal(close34.fullDh, 1200);
+
+  // 4. All 4 SSR languages render #cutout-studio-controls with localized background, shadow, and aspect presets
+  for (const [route, expectedText] of [
+    ["/remove-bg", "배경 채우기"],
+    ["/en/remove-bg", "Soft Shadow"],
+    ["/ja/remove-bg", "1:1 EC商品"],
+    ["/zh/remove-bg", "3:4 证件/头像"],
+  ]) {
+    const res = await worker.fetch(new Request(`https://upscale.example.com${route}`), ENV);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes('id="cutout-studio-controls"'), `${route} missing #cutout-studio-controls`);
+    assert.ok(html.includes(expectedText), `${route} missing localized Step 6 label '${expectedText}'`);
   }
 });

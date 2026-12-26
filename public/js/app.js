@@ -1,4 +1,5 @@
 import { removeBackgroundInBrowser, removeBackgroundOnServer } from "./bg-remover.js";
+import { composeCutoutStudio, isCutoutPassthrough, normalizeHexColor } from "./cutout-studio.js";
 import { restoreFacesOnBlob } from "./face-restorer.js";
 import { buildAutoCornerMaskCanvas, eraseInBrowser } from "./lama-eraser.js";
 import { inspectImageMetadata, stripImageMetadata } from "./metadata-inspector.js";
@@ -35,6 +36,17 @@ const APP_RT_I18N = {
     styleAnime: "애니·일러스트, ",
     bgPrecise: "머리카락 정밀, ",
     bgStd: "고화질 표준, ",
+    cutoutShadowTag: "자연그림자",
+    cutoutBgTags: {
+      transparent: "투명",
+      white: "순백",
+      "studio-gray": "스튜디오",
+      "id-blue": "증명블루",
+      "warm-cream": "웜크림",
+      "peach-glow": "피치",
+      "noir-dark": "다크",
+      custom: "커스텀색",
+    },
     metaStrippedSafe: "✓ EXIF · GPS · AI 메타데이터 완전 삭제됨 (0건 · 안전) — 저장 버튼으로 다운로드하세요",
     metaGpsWarn: "⚠ GPS 위치정보(위도·경도) 포함됨! SNS 업로드 전 삭제를 권장합니다",
     metaFound: (n) => `ℹ 메타데이터 ${n}개 항목 감지됨 (기기·촬영정보 또는 AI 프롬프트)`,
@@ -90,6 +102,17 @@ const APP_RT_I18N = {
     styleAnime: "Anime & Art, ",
     bgPrecise: "Hair & Edge, ",
     bgStd: "HD Standard, ",
+    cutoutShadowTag: "Shadow",
+    cutoutBgTags: {
+      transparent: "Transparent",
+      white: "White",
+      "studio-gray": "Studio",
+      "id-blue": "ID Blue",
+      "warm-cream": "Cream",
+      "peach-glow": "Peach",
+      "noir-dark": "Dark",
+      custom: "Custom",
+    },
     metaStrippedSafe: "✓ All EXIF, GPS & AI metadata stripped (0 tags) — ready to download",
     metaGpsWarn: "⚠ GPS coordinates detected! Strip metadata before sharing online",
     metaFound: (n) => `ℹ ${n} metadata tag(s) found (device info or AI prompt)`,
@@ -145,6 +168,17 @@ const APP_RT_I18N = {
     styleAnime: "アニメ・イラスト, ",
     bgPrecise: "毛先精密, ",
     bgStd: "高画質標準, ",
+    cutoutShadowTag: "影あり",
+    cutoutBgTags: {
+      transparent: "透過",
+      white: "純白",
+      "studio-gray": "スタジオ灰",
+      "id-blue": "証明ブルー",
+      "warm-cream": "クリーム",
+      "peach-glow": "ピーチ",
+      "noir-dark": "ダーク",
+      custom: "カスタム色",
+    },
     metaStrippedSafe: "✓ EXIF・GPS・AIメタデータを完全削除しました（0件・安全）— 保存ボタンでダウンロードできます",
     metaGpsWarn: "⚠ GPS位置情報が含まれています！SNS投稿前の削除を推奨します",
     metaFound: (n) => `ℹ メタデータ ${n}件を検出（端末・撮影情報またはAIプロンプト）`,
@@ -200,6 +234,17 @@ const APP_RT_I18N = {
     styleAnime: "动漫·插画, ",
     bgPrecise: "发丝精细, ",
     bgStd: "高清标准, ",
+    cutoutShadowTag: "自然阴影",
+    cutoutBgTags: {
+      transparent: "透明",
+      white: "纯白",
+      "studio-gray": "影棚灰",
+      "id-blue": "证件蓝",
+      "warm-cream": "暖奶油",
+      "peach-glow": "蜜桃渐变",
+      "noir-dark": "暗黑",
+      custom: "自定义色",
+    },
     metaStrippedSafe: "✓ 已彻底清除全部 EXIF · GPS · AI 元数据（0 条 · 安全）— 请点击保存下载",
     metaGpsWarn: "⚠ 检测到 GPS 经纬度定位信息！建议在分享前清除元数据",
     metaFound: (n) => `ℹ 检测到 ${n} 项元数据（设备拍摄信息或 AI 提示词）`,
@@ -340,6 +385,11 @@ const el = {
   faceRestoreBtn: document.getElementById("face-restore-btn"),
   bgModelGroup: document.getElementById("bg-model-group"),
   bgModelButtons: [...document.querySelectorAll("[data-bg-model]")],
+  cutoutStudioControls: document.getElementById("cutout-studio-controls"),
+  cutoutBgButtons: [...document.querySelectorAll("[data-cutout-bg]")],
+  cutoutCustomColor: document.getElementById("cutout-custom-color"),
+  cutoutShadowBtn: document.getElementById("cutout-shadow-btn"),
+  cutoutAspectButtons: [...document.querySelectorAll("[data-cutout-aspect]")],
   creativityGroup: document.getElementById("creativity-group"),
   creativityInput: document.getElementById("creativity-input"),
   creativityOutput: document.getElementById("creativity-output"),
@@ -429,6 +479,15 @@ const state = {
   upscaleModel: "photo",
   faceRestore: false,
   bgModel: "ben2",
+  cutoutBg: "transparent",
+  cutoutCustomColor: "#dbeafe",
+  cutoutShadow: false,
+  cutoutAspect: "original",
+  rawCutoutBlob: null,
+  rawCutoutRefBlob: null,
+  rawCutoutMeta: null,
+  rawCutoutSec: "0.0",
+  rawCutoutProvider: "LOCAL",
   creativity: 4,
   isDemoShowcase: true,
   sourceFile: null,
@@ -457,6 +516,8 @@ const state = {
     centerY: 0,
     cropSize: 192,
     needsReset: true,
+    focusNormX: 0.5,
+    focusNormY: 0.5,
   },
 };
 
@@ -561,6 +622,10 @@ function showDemoShowcase() {
 }
 
 function updateExpectedSpecs() {
+  // Preserve completed result specs on stage until user switches mode or loads a new image
+  if (state.resultBlob && !el.compareStage.hidden && state.lastResultMode === state.mode) {
+    return;
+  }
   if (!state.sourceBitmap) {
     if (state.isDemoShowcase) {
       const isSeoToolDemo = Boolean(CONFIG.seoMeta) && state.mode === INITIAL_MODE && state.mode !== "upscale";
@@ -689,6 +754,23 @@ function syncEngineControls() {
     btn.classList.toggle("is-selected", active);
     btn.setAttribute("aria-checked", String(active));
   });
+  if (el.cutoutStudioControls) {
+    el.cutoutStudioControls.hidden = !isBg;
+  }
+  el.cutoutBgButtons.forEach((btn) => {
+    const active = btn.dataset.cutoutBg === state.cutoutBg;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
+  if (el.cutoutShadowBtn) {
+    el.cutoutShadowBtn.classList.toggle("is-active", state.cutoutShadow);
+    el.cutoutShadowBtn.setAttribute("aria-pressed", String(state.cutoutShadow));
+  }
+  el.cutoutAspectButtons.forEach((btn) => {
+    const active = btn.dataset.cutoutAspect === state.cutoutAspect;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
 
   if (isErase && state.sourceBitmap && !el.stageSingle.hidden) {
     syncEraserOverlay();
@@ -734,6 +816,11 @@ function clearResultOnly() {
   revokeUrl("referenceUrl");
   revokeUrl("resultUrl");
   state.resultBlob = null;
+  state.rawCutoutBlob = null;
+  state.rawCutoutRefBlob = null;
+  state.rawCutoutMeta = null;
+  state.loupe.focusNormX = 0.5;
+  state.loupe.focusNormY = 0.5;
   el.stageFrame.classList.remove("is-cutout");
   el.loupePanel.hidden = true;
   el.loupeToggleBtn.classList.remove("is-active");
@@ -992,11 +1079,40 @@ async function runUpscale() {
     clearResultOnly();
     state.isDemoShowcase = false;
     state.lastResultMode = state.mode;
-    state.referenceUrl = URL.createObjectURL(outcome.referenceBlob);
-    state.resultUrl = URL.createObjectURL(outcome.resultBlob);
-    state.resultBlob = outcome.resultBlob;
+    const rawSec = ((Number(outcome.elapsedMs) || 0) / 1000).toFixed(1);
+    const rawProvider = String(outcome.provider || "local").toUpperCase();
 
-    el.stageFrame.classList.toggle("is-cutout", isBg);
+    let finalReferenceBlob = outcome.referenceBlob;
+    let finalResultBlob = outcome.resultBlob;
+
+    if (isBg) {
+      state.rawCutoutBlob = outcome.resultBlob;
+      state.rawCutoutRefBlob = outcome.referenceBlob;
+      state.rawCutoutMeta = null;
+      state.rawCutoutSec = rawSec;
+      state.rawCutoutProvider = rawProvider;
+      if (!isCutoutPassthrough({ bgId: state.cutoutBg, shadow: state.cutoutShadow, aspectId: state.cutoutAspect })) {
+        const styled = await composeCutoutStudio({
+          rawCutoutBlob: state.rawCutoutBlob,
+          rawReferenceBlob: state.rawCutoutRefBlob,
+          bgId: state.cutoutBg,
+          customColor: state.cutoutCustomColor,
+          shadow: state.cutoutShadow,
+          aspectId: state.cutoutAspect,
+        });
+        state.rawCutoutMeta = styled.cachedMeta;
+        state.loupe.focusNormX = styled.focusNormX ?? 0.5;
+        state.loupe.focusNormY = styled.focusNormY ?? 0.5;
+        finalResultBlob = styled.resultBlob;
+        finalReferenceBlob = styled.referenceBlob || outcome.referenceBlob;
+      }
+    }
+
+    state.referenceUrl = URL.createObjectURL(finalReferenceBlob);
+    state.resultUrl = URL.createObjectURL(finalResultBlob);
+    state.resultBlob = finalResultBlob;
+
+    el.stageFrame.classList.toggle("is-cutout", isBg && state.cutoutBg === "transparent");
     el.compareBefore.classList.remove("compare-img--demo-blur");
     el.compareBefore.src = state.referenceUrl;
     el.compareAfter.src = state.resultUrl;
@@ -1027,7 +1143,7 @@ async function runUpscale() {
     if (el.sendToCameraBtn) el.sendToCameraBtn.disabled = false;
     el.clearBtn.disabled = false;
 
-    const outBmp = await createImageBitmap(outcome.resultBlob);
+    const outBmp = await createImageBitmap(finalResultBlob);
     const outW = outBmp.width;
     const outH = outBmp.height;
     outBmp.close?.();
@@ -1040,8 +1156,8 @@ async function runUpscale() {
       syncServerAi20Quota();
     }
 
-    const sec = ((Number(outcome.elapsedMs) || 0) / 1000).toFixed(1);
-    const providerLabel = String(outcome.provider || "local").toUpperCase();
+    const sec = rawSec;
+    const providerLabel = rawProvider;
     trackEvent("upscale_complete", {
       mode: state.mode,
       engine: state.engine,
@@ -1055,8 +1171,9 @@ async function runUpscale() {
     const modelNote = isBg
       ? (state.bgModel === "birefnet" ? RT.bgPrecise : RT.bgStd)
       : (!isErase && !isMeta && state.engine === "webgpu" && state.upscaleModel === "anime" ? RT.styleAnime : "");
+    const cutoutStyleNote = isBg ? formatCutoutStyleNote() : "";
     el.stageSpecs.textContent = isBg
-      ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${modelNote}${providerLabel}, ${sec}s)`
+      ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${modelNote}${cutoutStyleNote}${providerLabel}, ${sec}s)`
       : (isMeta || isErase)
         ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (${providerLabel}, ${sec}s)`
         : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${modelNote}${providerLabel}, ${sec}s${faceNote})`;
@@ -1110,8 +1227,8 @@ function renderLoupe() {
   const maxSize = Math.min(width, height);
 
   if (state.loupe.needsReset) {
-    state.loupe.centerX = width / 2;
-    state.loupe.centerY = height / 2;
+    state.loupe.centerX = width * (state.loupe.focusNormX ?? 0.5);
+    state.loupe.centerY = height * (state.loupe.focusNormY ?? 0.5);
     state.loupe.cropSize = clamp(Math.round(Math.min(width, height) / 3), minSize, maxSize);
     state.loupe.needsReset = false;
   }
@@ -2133,11 +2250,85 @@ const batchState = {
   running: false,
 };
 
+function formatCutoutStyleNote() {
+  const parts = [];
+  if (state.cutoutBg !== "transparent") {
+    parts.push(RT.cutoutBgTags?.[state.cutoutBg] || state.cutoutBg);
+  }
+  if (state.cutoutAspect !== "original") {
+    parts.push(state.cutoutAspect);
+  }
+  if (state.cutoutShadow) {
+    parts.push(RT.cutoutShadowTag || "Shadow");
+  }
+  return parts.length ? `${parts.join(" · ")}, ` : "";
+}
+
+function buildCutoutFilenameSuffix() {
+  if (isCutoutPassthrough({ bgId: state.cutoutBg, shadow: state.cutoutShadow, aspectId: state.cutoutAspect })) {
+    return "nobg";
+  }
+  const parts = ["nobg"];
+  if (state.cutoutBg !== "transparent") parts.push(state.cutoutBg);
+  if (state.cutoutAspect !== "original") parts.push(state.cutoutAspect.replace(":", "x"));
+  if (state.cutoutShadow) parts.push("shadow");
+  return parts.join("-");
+}
+
+let cutoutComposeSeq = 0;
+
+async function applyCutoutStudioLive() {
+  syncEngineControls();
+  if (state.lastResultMode !== "remove-bg" || !state.rawCutoutBlob || state.busy) return;
+  const seq = ++cutoutComposeSeq;
+  try {
+    const styled = await composeCutoutStudio({
+      rawCutoutBlob: state.rawCutoutBlob,
+      rawReferenceBlob: state.rawCutoutRefBlob,
+      cachedMeta: state.rawCutoutMeta,
+      bgId: state.cutoutBg,
+      customColor: state.cutoutCustomColor,
+      shadow: state.cutoutShadow,
+      aspectId: state.cutoutAspect,
+    });
+    if (seq !== cutoutComposeSeq) return;
+    state.rawCutoutMeta = styled.cachedMeta;
+
+    revokeUrl("referenceUrl");
+    revokeUrl("resultUrl");
+    state.referenceUrl = URL.createObjectURL(styled.referenceBlob || state.rawCutoutRefBlob || styled.resultBlob);
+    state.resultUrl = URL.createObjectURL(styled.resultBlob);
+    state.resultBlob = styled.resultBlob;
+
+    el.stageFrame.classList.toggle("is-cutout", state.cutoutBg === "transparent");
+    el.compareBefore.src = state.referenceUrl;
+    el.compareAfter.src = state.resultUrl;
+    el.loupeImages[0].src = state.referenceUrl;
+    el.loupeImages[1].src = state.resultUrl;
+    state.loupe.focusNormX = styled.focusNormX ?? 0.5;
+    state.loupe.focusNormY = styled.focusNormY ?? 0.5;
+    state.loupe.needsReset = true;
+
+    const srcW = state.sourceBitmap?.width || styled.width;
+    const srcH = state.sourceBitmap?.height || styled.height;
+    const modelNote = state.bgModel === "birefnet" ? RT.bgPrecise : RT.bgStd;
+    el.stageSpecs.textContent = `${srcW}×${srcH} → ${styled.width}×${styled.height} px (PNG, ${modelNote}${formatCutoutStyleNote()}${state.rawCutoutProvider}, ${state.rawCutoutSec}s)`;
+    trackEvent("cutout_studio_style", {
+      bg: state.cutoutBg,
+      aspect: state.cutoutAspect,
+      shadow: state.cutoutShadow,
+    });
+  } catch (err) {
+    console.error("[cutout-studio-error]", err);
+  }
+}
+
 function updateBatchModeChip() {
   if (!el.batchModeChip) return;
+  const bgExtra = formatCutoutStyleNote().replace(/,\s*$/, "");
   const labels = {
     upscale: RT.batchUp(state.scale, state.upscaleModel === "anime", state.faceRestore),
-    "remove-bg": RT.batchBg(state.bgModel === "birefnet"),
+    "remove-bg": `${RT.batchBg(state.bgModel === "birefnet")}${bgExtra ? ` · ${bgExtra}` : ""}`,
     erase: RT.batchErase,
     metadata: RT.batchMeta,
   };
@@ -2290,12 +2481,22 @@ async function runBatchQueue() {
         }
 
         let finalBlob = outcome.resultBlob;
+        if (mode === "remove-bg" && !isCutoutPassthrough({ bgId: state.cutoutBg, shadow: state.cutoutShadow, aspectId: state.cutoutAspect })) {
+          const styled = await composeCutoutStudio({
+            rawCutoutBlob: finalBlob,
+            bgId: state.cutoutBg,
+            customColor: state.cutoutCustomColor,
+            shadow: state.cutoutShadow,
+            aspectId: state.cutoutAspect,
+          });
+          finalBlob = styled.resultBlob;
+        }
         if (fmt !== "png" && mode !== "metadata") {
           const conv = await convertBlobFormat(finalBlob, fmt);
           finalBlob = conv.blob;
         }
         const baseName = item.name.replace(/\.[^.]+$/, "");
-        const suffix = mode === "metadata" ? "clean" : mode === "erase" ? "erased" : mode === "remove-bg" ? "nobg" : `upscale-x${state.scale === 1 ? 2 : state.scale}`;
+        const suffix = mode === "metadata" ? "clean" : mode === "erase" ? "erased" : mode === "remove-bg" ? buildCutoutFilenameSuffix() : `upscale-x${state.scale === 1 ? 2 : state.scale}`;
         item.resultBlob = finalBlob;
         item.outName = `${baseName}-${suffix}.${ext}`;
         item.status = "done";
@@ -2513,7 +2714,7 @@ el.downloadBtn.addEventListener("click", async () => {
     ? "clean"
     : state.lastResultMode === "erase"
       ? "erased"
-      : (state.lastResultMode === "remove-bg" ? "nobg" : `upscale-x${state.scale}`);
+      : (state.lastResultMode === "remove-bg" ? buildCutoutFilenameSuffix() : `upscale-x${state.scale}`);
   const targetMime = fmt === "jpg" ? "image/jpeg" : fmt === "webp" ? "image/webp" : "image/png";
   if (state.resultBlob.type === targetMime) {
     const link = document.createElement("a");
@@ -2664,6 +2865,36 @@ el.bgModelButtons.forEach((btn) => {
     if (state.busy) return;
     state.bgModel = btn.dataset.bgModel === "birefnet" ? "birefnet" : "ben2";
     syncEngineControls();
+  });
+});
+
+el.cutoutBgButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (state.busy) return;
+    state.cutoutBg = btn.dataset.cutoutBg || "transparent";
+    applyCutoutStudioLive();
+  });
+});
+
+el.cutoutCustomColor?.addEventListener("input", (event) => {
+  state.cutoutCustomColor = normalizeHexColor(event.target.value, state.cutoutCustomColor);
+  if (state.cutoutBg !== "custom") {
+    state.cutoutBg = "custom";
+  }
+  applyCutoutStudioLive();
+});
+
+el.cutoutShadowBtn?.addEventListener("click", () => {
+  if (state.busy) return;
+  state.cutoutShadow = !state.cutoutShadow;
+  applyCutoutStudioLive();
+});
+
+el.cutoutAspectButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (state.busy) return;
+    state.cutoutAspect = btn.dataset.cutoutAspect || "original";
+    applyCutoutStudioLive();
   });
 });
 
