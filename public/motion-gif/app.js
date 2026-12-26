@@ -576,7 +576,12 @@ function getGif2VidTotalMs() {
 }
 
 function selectGif2VidMime(preferred) {
-  if (typeof MediaRecorder === "undefined") return null;
+  const hasWebCodecs = typeof VideoEncoder !== "undefined" && typeof VideoFrame !== "undefined";
+  const hasMediaRecorder = typeof MediaRecorder !== "undefined";
+  if (preferred === "mp4" && hasWebCodecs) {
+    return { mime: "video/mp4", ext: "mp4", fellBack: false, useWebCodecs: true };
+  }
+  if (!hasMediaRecorder) return null;
   const mp4Candidates = ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4"];
   const webmCandidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
   if (preferred === "mp4") {
@@ -614,6 +619,8 @@ function renderGif2VidFrame(targetCtx, W, H, idx) {
   const item = state.gif2vidFrames[idx];
   if (!item) return;
   const img = item.canvas;
+  targetCtx.imageSmoothingEnabled = true;
+  targetCtx.imageSmoothingQuality = "high";
   const scale = Math.min(W / img.width, H / img.height);
   const dw = img.width * scale;
   const dh = img.height * scale;
@@ -1094,53 +1101,117 @@ async function exportGifToVideo() {
     off.width = W;
     off.height = H;
     const og = off.getContext("2d");
-
-    const stream = off.captureStream(30);
-    const recOpts = { videoBitsPerSecond: 5_000_000 };
-    if (picked.mime) recOpts.mimeType = picked.mime;
-    const rec = new MediaRecorder(stream, recOpts);
-    const chunks = [];
-    rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-    const stopped = new Promise((resolve) => { rec.onstop = resolve; });
-
-    renderGif2VidFrame(og, W, H, 0);
-    rec.start(100);
-
     const loops = Math.max(1, state.gif2vidLoops);
-    const totalFrames = state.gif2vidFrames.length * loops;
-    let doneCount = 0;
 
-    for (let l = 0; l < loops; l++) {
-      for (let i = 0; i < state.gif2vidFrames.length; i++) {
-        const f = state.gif2vidFrames[i];
-        const targetMs = Math.max(20, Math.round((f.delayMs || 100) / state.gif2vidSpeed));
-        const frameStart = performance.now();
-        renderGif2VidFrame(og, W, H, i);
-        while (true) {
-          const remaining = targetMs - (performance.now() - frameStart);
-          if (remaining <= 0) break;
-          await new Promise((r) => setTimeout(r, Math.min(25, remaining)));
-          renderGif2VidFrame(og, W, H, i);
+    let blob = null;
+    let finalExt = picked.ext;
+    let fellBack = Boolean(picked.fellBack);
+
+    if (picked.ext === "mp4") {
+      try {
+        const { encodeTimedFramesToMp4 } = await import("/js/fast-mp4.js");
+        const schedule = [];
+        for (let l = 0; l < loops; l += 1) {
+          for (let i = 0; i < state.gif2vidFrames.length; i += 1) {
+            const f = state.gif2vidFrames[i];
+            schedule.push({
+              stepIndex: i,
+              durationMs: Math.max(20, Math.round((f.delayMs || 100) / state.gif2vidSpeed)),
+            });
+          }
         }
-        doneCount += 1;
-        const pct = Math.min(99, Math.round((doneCount / totalFrames) * 100));
-        fill.style.width = `${pct}%`;
-        pctEl.textContent = `${pct}%`;
-      }
+        const fast = await encodeTimedFramesToMp4({
+          width: W,
+          height: H,
+          fps: 30,
+          bitrate: 6_000_000,
+          bgColor: state.bgMode === "transparent" ? "#0e1117" : state.bgMode,
+          schedule,
+          renderStep: (stepIdx) => {
+            renderGif2VidFrame(og, W, H, stepIdx);
+            return off;
+          },
+          onProgress: (pct) => {
+            fill.style.width = `${pct}%`;
+            pctEl.textContent = `${pct}%`;
+          },
+        });
+        if (fast?.blob) {
+          blob = fast.blob;
+          finalExt = "mp4";
+          fellBack = false;
+        }
+      } catch {}
     }
 
-    rec.stop();
-    await stopped;
-    stream.getTracks().forEach((tr) => tr.stop());
+    if (!blob) {
+      if (typeof MediaRecorder === "undefined" || typeof off.captureStream !== "function") {
+        showToast(t("toastNoMediaRec"));
+        return;
+      }
+      const fallbackPicked = picked.useWebCodecs
+        ? (() => {
+            const mp4Mimes = ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4"];
+            for (const m of mp4Mimes) {
+              if (MediaRecorder.isTypeSupported(m)) return { mime: m, ext: "mp4", fellBack: false };
+            }
+            const webmMimes = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+            for (const m of webmMimes) {
+              if (MediaRecorder.isTypeSupported(m)) return { mime: m, ext: "webm", fellBack: true };
+            }
+            return { mime: "", ext: "webm", fellBack: true };
+          })()
+        : picked;
 
-    const blobType = picked.mime || (picked.ext === "mp4" ? "video/mp4" : "video/webm");
-    const blob = new Blob(chunks, { type: blobType });
+      finalExt = fallbackPicked.ext;
+      fellBack = Boolean(fallbackPicked.fellBack);
+      const stream = off.captureStream(30);
+      const recOpts = { videoBitsPerSecond: 5_000_000 };
+      if (fallbackPicked.mime) recOpts.mimeType = fallbackPicked.mime;
+      const rec = new MediaRecorder(stream, recOpts);
+      const chunks = [];
+      rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      const stopped = new Promise((resolve) => { rec.onstop = resolve; });
+
+      renderGif2VidFrame(og, W, H, 0);
+      rec.start(100);
+
+      const totalFrames = state.gif2vidFrames.length * loops;
+      let doneCount = 0;
+
+      for (let l = 0; l < loops; l++) {
+        for (let i = 0; i < state.gif2vidFrames.length; i++) {
+          const f = state.gif2vidFrames[i];
+          const targetMs = Math.max(20, Math.round((f.delayMs || 100) / state.gif2vidSpeed));
+          const frameStart = performance.now();
+          renderGif2VidFrame(og, W, H, i);
+          while (true) {
+            const remaining = targetMs - (performance.now() - frameStart);
+            if (remaining <= 0) break;
+            await new Promise((r) => setTimeout(r, Math.min(25, remaining)));
+            renderGif2VidFrame(og, W, H, i);
+          }
+          doneCount += 1;
+          const pct = Math.min(99, Math.round((doneCount / totalFrames) * 100));
+          fill.style.width = `${pct}%`;
+          pctEl.textContent = `${pct}%`;
+        }
+      }
+
+      rec.stop();
+      await stopped;
+      stream.getTracks().forEach((tr) => tr.stop());
+
+      const blobType = fallbackPicked.mime || (finalExt === "mp4" ? "video/mp4" : "video/webm");
+      blob = new Blob(chunks, { type: blobType });
+    }
+
     if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
     state.resultUrl = URL.createObjectURL(blob);
 
     const kb = (blob.size / 1024).toFixed(1);
     const totalSec = ((getGif2VidTotalMs() / 1000) * loops).toFixed(2);
-    const filename = `zerowork-${state.gif2vidName || "gif"}-${W}x${H}.${picked.ext}`;
+    const filename = `zerowork-${state.gif2vidName || "gif"}-${W}x${H}.${finalExt}`;
 
     $("result-title").dataset.i18n = "resultVideoTitle";
     $("result-title").textContent = t("resultVideoTitle");
@@ -1151,7 +1222,7 @@ async function exportGifToVideo() {
       vidEl.src = state.resultUrl;
       vidEl.play().catch(() => {});
     }
-    $("result-meta").textContent = `${W}×${H}px · ${picked.ext.toUpperCase()} · ${totalSec}s (${loops}×) · ${kb} KB`;
+    $("result-meta").textContent = `${W}×${H}px · ${finalExt.toUpperCase()} · ${totalSec}s (${loops}×) · ${kb} KB`;
     const dl = $("result-download-link");
     dl.href = state.resultUrl;
     dl.download = filename;
@@ -1162,15 +1233,15 @@ async function exportGifToVideo() {
 
     try {
       window.umami?.track?.("gif_to_video_export", {
-        format: picked.ext,
+        format: finalExt,
         loops,
         frames: state.gif2vidFrames.length,
         size: W,
       });
     } catch {}
 
-    const fbNote = picked.fellBack ? t("toastVideoFallback") : "";
-    showToast(formatTpl("toastVideoSaved", { fmt: picked.ext.toUpperCase(), kb }) + fbNote);
+    const fbNote = fellBack ? t("toastVideoFallback") : "";
+    showToast(formatTpl("toastVideoSaved", { fmt: finalExt.toUpperCase(), kb }) + fbNote);
   } catch (err) {
     console.error("[gif2vid-export]", err);
     showToast(t("toastVideoError"));

@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import worker from "../worker.mjs";
 import { COPY, detectPreferredLang, resolveLangFromPath } from "../src/i18n.mjs";
-import { inspectImageMetadata } from "../public/js/metadata-inspector.js";
+import { inspectImageMetadata, stripPngChunksLossless } from "../public/js/metadata-inspector.js";
+import { buildConstantFpsTicks, computeQualityBitrate, toEvenDim } from "../public/js/fast-mp4.js";
 import { clampDelaySec, summarizeMultiTiming } from "../public/motion-gif/timing.js";
 import { decodeGifBytesFallback } from "../public/motion-gif/gif-decoder.js";
 import { I18N as MOTION_GIF_I18N, SEO_LANDING_COPY } from "../public/motion-gif/i18n.js";
@@ -863,4 +864,108 @@ test("step 2 quality-first & memory efficiency: BEN2 HD default preserved, no mo
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test("step 3 analytics, localhost Umami guards, WebCodecs fast-mp4 fidelity, and lossless image preservation", async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const pubDir = path.join(testDir, "..", "public");
+
+  // 1. All 6 standalone sub-studios block Umami script loading on 127.0.0.1 & localhost
+  for (const studio of ["motion-gif", "camera-studio", "3d-studio", "lyric-music", "srt-studio", "depth-3d"]) {
+    const html = fs.readFileSync(path.join(pubDir, studio, "index.html"), "utf8");
+    assert.ok(
+      html.includes('location.hostname==="127.0.0.1"') && html.includes('location.hostname==="localhost"'),
+      `${studio}/index.html must guard Umami from firing on localhost`,
+    );
+  }
+
+  // 2. Camera Studio recovers missing prompt-copy/preset/still analytics and drops redundant /api/analytics-config fetch
+  const camApp = fs.readFileSync(path.join(pubDir, "camera-studio", "app.js"), "utf8");
+  assert.ok(!camApp.includes("/api/analytics-config"), "camera-studio must not issue redundant /api/analytics-config fetch");
+  for (const evName of ["camera_prompt_copy", "camera_export_still_png", "camera_preset_load"]) {
+    assert.ok(camApp.includes(`"${evName}"`), `camera-studio missing analytics event ${evName}`);
+  }
+  assert.ok((camApp.match(/camera_prompt_copy/g) || []).length >= 4, "All 4 copy surfaces (main/camera/atmos/dual) must track camera_prompt_copy");
+
+  // 3. Depth-3D uses @huggingface/transformers@4.3.2, wires /js/fast-mp4.js, and avoids SRGBColorSpace gamma crush on custom ShaderMaterial
+  const depthHtml = fs.readFileSync(path.join(pubDir, "depth-3d", "index.html"), "utf8");
+  assert.ok(depthHtml.includes("@huggingface/transformers@4.3.2"), "depth-3d must use transformers@4.3.2");
+  assert.ok(!depthHtml.includes("@huggingface/transformers@3.5.1"), "stale transformers@3.5.1 must be removed");
+  assert.ok(depthHtml.includes("/js/fast-mp4.js"), "depth-3d must wire /js/fast-mp4.js");
+  assert.ok(!depthHtml.includes("imgTex.colorSpace = THREE.SRGBColorSpace"), "depth-3d custom ShaderMaterial must not double-darken sRGB photos");
+
+  // 4. All 4 video exporters wire /js/fast-mp4.js with MediaRecorder fallback
+  for (const rel of ["motion-gif/app.js", "3d-studio/app.js", "camera-studio/studio3d.js", "depth-3d/index.html"]) {
+    const src = fs.readFileSync(path.join(pubDir, rel), "utf8");
+    assert.ok(src.includes("/js/fast-mp4.js"), `${rel} must integrate /js/fast-mp4.js`);
+    assert.ok(src.includes("MediaRecorder"), `${rel} must preserve MediaRecorder fallback`);
+  }
+
+  // 5. fast-mp4 helpers: even H.264 dimensions, quality-first adaptive bitrate floor, and exact variable-delay tick schedule
+  assert.equal(toEvenDim(513), 514);
+  assert.equal(toEvenDim(720), 720);
+  assert.equal(toEvenDim(5), 16);
+  assert.ok(computeQualityBitrate(512, 512, 30, 0) >= 5_000_000, "512p MP4 must maintain >= 5 Mbps quality floor");
+  assert.ok(computeQualityBitrate(1920, 1080, 30, 8_000_000) >= 13_000_000, "1080p MP4 must scale up bitrate for crisp text/edges");
+
+  const ticks = buildConstantFpsTicks(
+    [
+      { stepIndex: 0, durationMs: 500 },
+      { stepIndex: 1, durationMs: 200 },
+      { stepIndex: 2, durationMs: 100 },
+    ],
+    30,
+  );
+  // 500ms @ 30fps = 15 frames, 200ms = 6 frames, 100ms = 3 frames -> total 24 frames (0.80s exact)
+  assert.equal(ticks.length, 24);
+  assert.equal(ticks.filter((t) => t === 0).length, 15);
+  assert.equal(ticks.filter((t) => t === 1).length, 6);
+  assert.equal(ticks.filter((t) => t === 2).length, 3);
+
+  // 6. Lossless PNG chunk scrubber removes tEXt AI prompts to 0 tags while preserving 100% bit-identical IDAT pixel bytes
+  const enc = new TextEncoder();
+  const makeChunk = (typeStr, dataBytes) => {
+    const typeBytes = enc.encode(typeStr);
+    const lenBuf = new Uint8Array(4);
+    new DataView(lenBuf.buffer).setUint32(0, dataBytes.length, false);
+    const crcBuf = new Uint8Array([0x12, 0x34, 0x56, 0x78]);
+    const out = new Uint8Array(12 + dataBytes.length);
+    out.set(lenBuf, 0);
+    out.set(typeBytes, 4);
+    out.set(dataBytes, 8);
+    out.set(crcBuf, 8 + dataBytes.length);
+    return out;
+  };
+  const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const ihdr = makeChunk("IHDR", new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]));
+  const textChunk = makeChunk("tEXt", enc.encode("parameters\0secret promptSteps: 25"));
+  const idatPayload = new Uint8Array([0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff]);
+  const idat = makeChunk("IDAT", idatPayload);
+  const iend = new Uint8Array([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+  const dirtyPng = new Uint8Array(sig.length + ihdr.length + textChunk.length + idat.length + iend.length);
+  let pos = 0;
+  for (const p of [sig, ihdr, textChunk, idat, iend]) {
+    dirtyPng.set(p, pos);
+    pos += p.length;
+  }
+
+  const beforeMeta = await inspectImageMetadata(new Blob([dirtyPng], { type: "image/png" }));
+  assert.equal(beforeMeta.totalFields, 1);
+
+  const strippedBytes = stripPngChunksLossless(dirtyPng);
+  assert.ok(strippedBytes instanceof Uint8Array);
+  assert.equal(strippedBytes.byteLength, dirtyPng.byteLength - textChunk.byteLength);
+
+  const afterMeta = await inspectImageMetadata(new Blob([strippedBytes], { type: "image/png" }));
+  assert.equal(afterMeta.totalFields, 0);
+  // Verify exact IDAT chunk bytes exist verbatim inside strippedBytes (0% pixel modification)
+  let foundExactIdat = false;
+  for (let i = 0; i <= strippedBytes.length - idat.length; i += 1) {
+    let match = true;
+    for (let j = 0; j < idat.length; j += 1) {
+      if (strippedBytes[i + j] !== idat[j]) { match = false; break; }
+    }
+    if (match) { foundExactIdat = true; break; }
+  }
+  assert.equal(foundExactIdat, true, "Lossless PNG metadata strip must keep IDAT pixel stream 100% bit-identical");
 });

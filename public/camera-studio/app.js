@@ -140,24 +140,6 @@
     } catch {}
   }
 
-  function initStandaloneAnalytics() {
-    if (window.parent && window.parent !== window) return;
-    fetch("/api/analytics-config")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((cfg) => {
-        if (!cfg || typeof cfg !== "object") return;
-        if (cfg.umamiWebsiteId && !document.querySelector('script[data-website-id]')) {
-          const s = document.createElement("script");
-          s.defer = true;
-          s.src = cfg.umamiSrc || "https://cloud.umami.is/script.js";
-          s.dataset.websiteId = cfg.umamiWebsiteId;
-          document.head.appendChild(s);
-        }
-      })
-      .catch(() => {});
-  }
-  initStandaloneAnalytics();
-
   // ==================== CUSTOM I2V PHOTO STAND ====================
   function loadCustomPhotoDataUrl(dataUrl, toastMsg) {
     if (!dataUrl || typeof dataUrl !== "string") return;
@@ -1314,6 +1296,7 @@
           a.click();
           a.remove();
           setTimeout(() => URL.revokeObjectURL(url), 15000);
+          trackCameraEvent("camera_export_still_png", { aspect, width: res.width, height: res.height });
           showToast(`📷 UI 제외 구도 PNG 저장 완료 (${res.width}×${res.height})`);
         }
       } catch (err) {
@@ -1563,6 +1546,7 @@
   });
 
   $("btn-copy-camera").addEventListener("click", (e) => {
+    trackCameraEvent("camera_prompt_copy", { target: "camera", model: activeModel, move: studio?.getState?.()?.moveId || "" });
     copyText($("prompt-camera").textContent, ui().copyCamToast, e.currentTarget, ui().copySmall);
   });
 
@@ -1572,10 +1556,17 @@
       showToast(ui().toastNoAtmos);
       return;
     }
+    trackCameraEvent("camera_prompt_copy", { target: "atmos", count: selectedAtmos.size });
     copyText(box.textContent, ui().copyAtmosToast, e.currentTarget, ui().copySmall);
   });
 
   $("btn-copy-main").addEventListener("click", (e) => {
+    trackCameraEvent("camera_prompt_copy", {
+      target: "main",
+      model: activeModel,
+      style: activePromptStyle,
+      move: studio?.getState?.()?.moveId || "",
+    });
     copyText($("prompt-output").value, ui().copyToast, e.currentTarget, ui().copyBtn);
   });
 
@@ -1917,6 +1908,7 @@
       updateStudioPrompt();
     }
     copyText(txt, `CAM ${slotName} 프롬프트를 복사했습니다`, btnEl, `${slotName} 프롬프트 복사`);
+    trackCameraEvent("camera_prompt_copy", { target: slotName === "B" ? "dual_b" : "dual_a", model: activeModel });
   }
 
   $("btn-dual-toggle-top")?.addEventListener("click", () => {
@@ -2107,6 +2099,7 @@
         renderUserPresets();
         renderStudioControls();
         updateStudioPrompt();
+        trackCameraEvent("camera_preset_load", { dual: isDual });
       });
     });
 

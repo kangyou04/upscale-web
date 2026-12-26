@@ -1419,9 +1419,10 @@ $("download-video-btn")?.addEventListener("click", async () => {
   const motion = $("video-motion")?.value || "static";
   const durationSec = Math.max(2, Math.min(10, Number($("video-duration")?.value || 4)));
   const bgMode = $("video-bg")?.value || "transparent";
+  const canFastMp4 = bgMode !== "transparent" && typeof VideoEncoder !== "undefined" && typeof VideoFrame !== "undefined";
   const mimeType = pickSupportedVideoMime(bgMode);
 
-  if (!mimeType || typeof HTMLCanvasElement.prototype.captureStream !== "function") {
+  if (!canFastMp4 && (!mimeType || typeof HTMLCanvasElement.prototype.captureStream !== "function")) {
     loaderEl.hidden = false;
     loaderEl.textContent = "이 브라우저는 영상 녹화를 지원하지 않습니다 (최신 Chrome/Edge 권장)";
     setTimeout(() => { loaderEl.hidden = true; }, 3200);
@@ -1466,30 +1467,13 @@ $("download-video-btn")?.addEventListener("click", async () => {
     camera.updateProjectionMatrix();
     renderer.setClearColor(0x000000, 0);
 
-    const stream = exportCanvas.captureStream(fps);
-    const chunks = [];
-    const recorder = new MediaRecorder(stream, {
-      mimeType,
-      videoBitsPerSecond: 8_000_000,
-    });
-    recorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-    };
-    const stopped = new Promise((resolve, reject) => {
-      recorder.onstop = resolve;
-      recorder.onerror = (ev) => reject(ev.error || new Error("MediaRecorder error"));
-    });
-
-    recorder.start();
     const bgFill = VIDEO_BG_COLORS[bgMode] || null;
     const recordSweep = state.lightSweep;
     const isSeamless = $("video-seamless")?.checked !== false;
     // Snap sweep cycles to an integer when Seamless Loop is enabled so frame N wraps cleanly to frame 0
     const sweepCycles = isSeamless ? Math.max(1, Math.round(state.sweepSpeed)) : Math.max(0.4, state.sweepSpeed);
-    const t0 = performance.now();
 
-    // i = 0 .. totalFrames - 1 uses wrapping phase (i / totalFrames) and skips the duplicate endpoint frame
-    for (let i = 0; i < totalFrames; i += 1) {
+    const renderSpinFrame = (i) => {
       const tNorm = i / totalFrames;
       applyMotionPose(motion, tNorm, startRotY, startPosY);
       const tSweep = (tNorm * sweepCycles) % 1;
@@ -1503,24 +1487,78 @@ $("download-video-btn")?.addEventListener("click", async () => {
         ctx2d.fillRect(0, 0, outW, outH);
       }
       ctx2d.drawImage(canvas, 0, 0, outW, outH);
+      return exportCanvas;
+    };
 
-      if (i % 5 === 0 || i === totalFrames - 1) {
-        const pct = Math.min(100, Math.round(((i + 1) / totalFrames) * 100));
-        loaderEl.textContent = `회전 영상 렌더링 중... ${pct}%`;
-        btn.textContent = `저장 중 ${pct}%`;
-      }
+    let blob = null;
+    let ext = "mp4";
 
-      const targetTime = t0 + (i + 1) * frameIntervalMs;
-      const waitMs = Math.max(0, targetTime - performance.now());
-      await new Promise((r) => setTimeout(r, waitMs));
+    if (canFastMp4) {
+      try {
+        const { encodeCanvasFramesToMp4 } = await import("/js/fast-mp4.js");
+        const fast = await encodeCanvasFramesToMp4({
+          width: outW,
+          height: outH,
+          fps,
+          bitrate: 10_000_000,
+          bgColor: bgFill || "#111215",
+          totalFrames,
+          renderFrame: (i) => renderSpinFrame(i),
+          onProgress: (pct) => {
+            loaderEl.textContent = `회전 영상 초고속 인코딩 중... ${pct}%`;
+            btn.textContent = `저장 중 ${pct}%`;
+          },
+        });
+        if (fast?.blob) {
+          blob = fast.blob;
+          ext = "mp4";
+        }
+      } catch {}
     }
 
-    recorder.stop();
-    await stopped;
-    stream.getTracks().forEach((tr) => tr.stop());
+    if (!blob) {
+      if (!mimeType || typeof exportCanvas.captureStream !== "function") {
+        throw new Error("이 브라우저는 영상 녹화를 지원하지 않습니다 (최신 Chrome/Edge 권장)");
+      }
+      const stream = exportCanvas.captureStream(fps);
+      const chunks = [];
+      const recorder = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: 8_000_000,
+      });
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      const stopped = new Promise((resolve, reject) => {
+        recorder.onstop = resolve;
+        recorder.onerror = (ev) => reject(ev.error || new Error("MediaRecorder error"));
+      });
 
-    const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
-    const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+      recorder.start();
+      const t0 = performance.now();
+
+      // i = 0 .. totalFrames - 1 uses wrapping phase (i / totalFrames) and skips the duplicate endpoint frame
+      for (let i = 0; i < totalFrames; i += 1) {
+        renderSpinFrame(i);
+
+        if (i % 5 === 0 || i === totalFrames - 1) {
+          const pct = Math.min(100, Math.round(((i + 1) / totalFrames) * 100));
+          loaderEl.textContent = `회전 영상 렌더링 중... ${pct}%`;
+          btn.textContent = `저장 중 ${pct}%`;
+        }
+
+        const targetTime = t0 + (i + 1) * frameIntervalMs;
+        const waitMs = Math.max(0, targetTime - performance.now());
+        await new Promise((r) => setTimeout(r, waitMs));
+      }
+
+      recorder.stop();
+      await stopped;
+      stream.getTracks().forEach((tr) => tr.stop());
+
+      blob = new Blob(chunks, { type: mimeType.split(";")[0] });
+      ext = mimeType.includes("mp4") ? "mp4" : "webm";
+    }
     const filename = `3d-studio-${state.mode}-${motion}-${outW}x${outH}.${ext}`;
     const sizeKb = Math.max(1, Math.round(blob.size / 1024));
     window.__lastVideoExport = { size: blob.size, type: blob.type, filename, frames: totalFrames };

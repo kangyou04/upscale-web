@@ -196,7 +196,41 @@ function createEllipticalFeatherMask(size) {
   return c;
 }
 
-export async function restoreFacesOnBlob({ blob, imageBlob, wasmPath, signal, onProgress, blendStrength = 0.85 }) {
+function extractEdgeClampedSquare(srcCanvas, sx, sy, side, outSize) {
+  const sw = srcCanvas.width;
+  const sh = srcCanvas.height;
+  // Build a side x side intermediate canvas with replicated border strips when face box extends outside photo bounds
+  const padCan = document.createElement("canvas");
+  padCan.width = side;
+  padCan.height = side;
+  const pCtx = padCan.getContext("2d");
+
+  const ix0 = Math.max(0, sx);
+  const iy0 = Math.max(0, sy);
+  const ix1 = Math.min(sw, sx + side);
+  const iy1 = Math.min(sh, sy + side);
+  const iw = Math.max(1, ix1 - ix0);
+  const ih = Math.max(1, iy1 - iy0);
+  const dx = ix0 - sx;
+  const dy = iy0 - sy;
+
+  pCtx.drawImage(srcCanvas, ix0, iy0, iw, ih, dx, dy, iw, ih);
+  if (dy > 0) pCtx.drawImage(srcCanvas, ix0, iy0, iw, 1, dx, 0, iw, dy);
+  if (dy + ih < side) pCtx.drawImage(srcCanvas, ix0, iy1 - 1, iw, 1, dx, dy + ih, iw, side - (dy + ih));
+  if (dx > 0) pCtx.drawImage(padCan, dx, 0, 1, side, 0, 0, dx, side);
+  if (dx + iw < side) pCtx.drawImage(padCan, dx + iw - 1, 0, 1, side, dx + iw, 0, side - (dx + iw), side);
+
+  const outC = document.createElement("canvas");
+  outC.width = outSize;
+  outC.height = outSize;
+  const oCtx = outC.getContext("2d", { willReadFrequently: true });
+  oCtx.imageSmoothingEnabled = true;
+  oCtx.imageSmoothingQuality = "high";
+  oCtx.drawImage(padCan, 0, 0, side, side, 0, 0, outSize, outSize);
+  return outC;
+}
+
+export async function restoreFacesOnBlob({ blob, imageBlob, wasmPath, signal, onProgress, blendStrength = 0.78 }) {
   const startedAt = performance.now();
   const srcBlob = blob || imageBlob;
   if (!srcBlob) throw new Error("Missing image blob for face restoration");
@@ -240,12 +274,8 @@ export async function restoreFacesOnBlob({ blob, imageBlob, wasmPath, signal, on
     const sx = Math.round(f.cx - half);
     const sy = Math.round(f.cy - half * 1.05);
 
-    const cropC = document.createElement("canvas");
-    cropC.width = F; cropC.height = F;
+    const cropC = extractEdgeClampedSquare(workCanvas, sx, sy, side, F);
     const cropCtx = cropC.getContext("2d", { willReadFrequently: true });
-    cropCtx.imageSmoothingEnabled = true;
-    cropCtx.imageSmoothingQuality = "high";
-    cropCtx.drawImage(workCanvas, sx, sy, side, side, 0, 0, F, F);
 
     const rgba = cropCtx.getImageData(0, 0, F, F).data;
     const area = F * F;
@@ -291,12 +321,24 @@ export async function restoreFacesOnBlob({ blob, imageBlob, wasmPath, signal, on
     fCtx.globalCompositeOperation = "destination-in";
     fCtx.drawImage(maskCanvas, 0, 0);
 
-    workCtx.save();
-    workCtx.globalAlpha = blendStrength;
-    workCtx.imageSmoothingEnabled = true;
-    workCtx.imageSmoothingQuality = "high";
-    workCtx.drawImage(faceCanvas, 0, 0, F, F, sx, sy, side, side);
-    workCtx.restore();
+    const ix0 = Math.max(0, sx);
+    const iy0 = Math.max(0, sy);
+    const ix1 = Math.min(workCanvas.width, sx + side);
+    const iy1 = Math.min(workCanvas.height, sy + side);
+    const iw = ix1 - ix0;
+    const ih = iy1 - iy0;
+    if (iw > 0 && ih > 0) {
+      const fx0 = ((ix0 - sx) / side) * F;
+      const fy0 = ((iy0 - sy) / side) * F;
+      const fw = (iw / side) * F;
+      const fh = (ih / side) * F;
+      workCtx.save();
+      workCtx.globalAlpha = blendStrength;
+      workCtx.imageSmoothingEnabled = true;
+      workCtx.imageSmoothingQuality = "high";
+      workCtx.drawImage(faceCanvas, fx0, fy0, fw, fh, ix0, iy0, iw, ih);
+      workCtx.restore();
+    }
 
     onProgress?.({ stage: "restore", percent: Math.min(99, 60 + Math.round(((idx + 1) / faces.length) * 38)), done: idx + 1, total: faces.length });
   }
