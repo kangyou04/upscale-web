@@ -5,7 +5,7 @@ const AI20_DAILY_LIMIT = 0; // 0 = unlimited (override via env.AI20_DAILY_LIMIT)
 const FEEDBACK_DAILY_LIMIT = 5;
 const ADMIN_AUTH_MAX_FAILS = 10;
 const MAX_FEEDBACK_BYTES = 16 * 1024;
-const MAX_GPU_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_GPU_UPLOAD_BYTES = 20 * 1024 * 1024;
 const memoryQuotaFallback = new Map();
 const memoryFeedbackFallback = new Map();
 const adminFailFallback = new Map();
@@ -129,6 +129,41 @@ async function readFeedbackRate(request, origin) {
     used = Math.max(0, Number(memoryQuotaFallback.get(cacheUrl)) || 0);
   }
   return { cacheUrl, used };
+}
+
+async function readAdminFailRate(request, origin) {
+  const date = getKstDateKey();
+  const ipHash = await hashIp(`admin-fail:${getClientIp(request)}`);
+  const cacheUrl = `${origin}/__internal/admin-fail/${date}/${ipHash}`;
+  let fails = 0;
+  try {
+    if (typeof caches !== "undefined" && caches?.default) {
+      const hit = await caches.default.match(new Request(cacheUrl));
+      if (hit) fails = Math.max(0, Number((await hit.json())?.used) || 0);
+    } else {
+      fails = Math.max(0, Number(adminFailFallback.get(cacheUrl)) || 0);
+    }
+  } catch {
+    fails = Math.max(0, Number(adminFailFallback.get(cacheUrl)) || 0);
+  }
+  return { cacheUrl, fails };
+}
+
+async function writeAdminFailRate(cacheUrl, fails) {
+  adminFailFallback.set(cacheUrl, fails);
+  await writeIpQuota(cacheUrl, fails);
+}
+
+async function clearAdminFailRate(cacheUrl) {
+  adminFailFallback.delete(cacheUrl);
+  memoryQuotaFallback.delete(cacheUrl);
+  try {
+    if (typeof caches !== "undefined" && caches?.default) {
+      await caches.default.delete(new Request(cacheUrl));
+    }
+  } catch {
+    // Ignore edge cache delete errors in non-edge runtimes.
+  }
 }
 
 function resolveOrigin(request, env) {
@@ -302,11 +337,11 @@ export default {
       const allowedCats = new Set(["bug", "idea", "other"]);
       const category = allowedCats.has(body?.category) ? body.category : "other";
       const contact = String(body?.contact || "").trim().slice(0, 120);
-      const allowedApps = new Set(["upscale", "lyric", "voice", "3d", "camera", "ideogram"]);
+      const allowedApps = new Set(["upscale", "lyric", "voice", "3d", "camera", "ideogram", "motion-gif", "depth-3d"]);
       const app = allowedApps.has(body?.app) ? body.app : "upscale";
       const lang = ["ko", "en", "ja", "zh"].includes(body?.lang) ? body.lang : "ko";
       const now = Date.now();
-      const rand = Math.random().toString(36).slice(2, 8);
+      const rand = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
       const reverseTs = String(9999999999999 - now).padStart(13, "0");
       const key = `fb:${reverseTs}:${rand}`;
       const record = {
@@ -328,9 +363,8 @@ export default {
     }
 
     if (pathname === "/api/admin/feedback") {
-      const ipKey = `admin-fail:${getKstDateKey()}:${getClientIp(request)}`;
-      const prevFails = adminFailFallback.get(ipKey) || 0;
-      if (prevFails >= ADMIN_AUTH_MAX_FAILS) {
+      const failState = await readAdminFailRate(request, origin);
+      if (failState.fails >= ADMIN_AUTH_MAX_FAILS) {
         return Response.json(
           { error: "Too many failed authentication attempts" },
           { status: 429, headers: { "cache-control": "no-store" } },
@@ -339,11 +373,11 @@ export default {
       const auth = verifyFeedbackAdmin(request, env);
       if (!auth.ok) {
         if (auth.status === 401) {
-          adminFailFallback.set(ipKey, prevFails + 1);
+          await writeAdminFailRate(failState.cacheUrl, failState.fails + 1);
         }
         return Response.json({ error: auth.error }, { status: auth.status, headers: { "cache-control": "no-store" } });
       }
-      adminFailFallback.delete(ipKey);
+      await clearAdminFailRate(failState.cacheUrl);
       if (request.method === "GET") {
         let items = [];
         if (env?.FEEDBACK_KV) {

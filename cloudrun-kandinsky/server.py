@@ -29,10 +29,14 @@ MODEL_ID = "kandinskylab/Kandinsky-ImageSR-2.0"
 DEFAULT_MODEL_REVISION = "44f95143faaac940723baba66e82ad01e8f0cba7"
 DEFAULT_MODEL_PATH = "/models/kandinsky-imagesr"
 BIREFNET_MODEL_ID = "ZhengPeng7/BiRefNet"
+BIREFNET_REVISION = os.getenv("ISR_BIREFNET_REVISION", "ee8863f3d5a45cee9a24359528309b5b8b8ced06")
 MAX_OUTPUT_SIDE = int(os.getenv("ISR_MAX_OUTPUT_SIDE", "4096"))
 MAX_RMBG_SIDE = int(os.getenv("ISR_MAX_RMBG_SIDE", "4096"))
 MAX_UPLOAD_BYTES = int(os.getenv("ISR_MAX_UPLOAD_BYTES", str(20 * 1024 * 1024)))
+MAX_IMAGE_PIXELS = int(os.getenv("ISR_MAX_IMAGE_PIXELS", str(36_000_000)))
 API_KEY = os.getenv("KANDINSKY_API_KEY", "").strip()
+
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 
 app = FastAPI(title="AI 2.0 Studio Cloud Run GPU API", docs_url=None, redoc_url=None)
 _pipeline: Optional[KandinskyImageSRPipeline] = None
@@ -105,6 +109,7 @@ def _load_birefnet_sync():
     dtype = torch.float16 if device == "cuda" else torch.float32
     model = AutoModelForImageSegmentation.from_pretrained(
         BIREFNET_MODEL_ID,
+        revision=BIREFNET_REVISION,
         trust_remote_code=True,
     )
     model.to(device=device, dtype=dtype)
@@ -143,7 +148,7 @@ def _fit_max_side(size: Tuple[int, int], max_side: int) -> Tuple[int, int]:
 
 def _verify_auth(request: Request) -> None:
     if not API_KEY:
-        return
+        raise HTTPException(status_code=503, detail="Server authentication key not configured")
     authorization = request.headers.get("authorization")
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Unauthorized")
@@ -247,6 +252,8 @@ async def enhance(request: Request) -> Response:
             png_bytes, input_size, output_size = await asyncio.to_thread(
                 _run_inference_sync, pipeline, raw_bytes, scale, creativity
             )
+        except Image.DecompressionBombError as exc:
+            raise HTTPException(status_code=413, detail="Image dimensions exceed safety limit") from exc
         except Exception as exc:
             raise HTTPException(status_code=422, detail=f"Image processing failed: {exc}") from exc
 
@@ -285,6 +292,8 @@ async def remove_bg(request: Request) -> Response:
             png_bytes, input_size, output_size = await asyncio.to_thread(
                 _run_remove_bg_sync, birefnet, raw_bytes
             )
+        except Image.DecompressionBombError as exc:
+            raise HTTPException(status_code=413, detail="Image dimensions exceed safety limit") from exc
         except Exception as exc:
             raise HTTPException(status_code=422, detail=f"Background removal failed: {exc}") from exc
 
