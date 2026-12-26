@@ -1173,6 +1173,7 @@ el.themeToggleBtn?.addEventListener("click", () => {
   voiceFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
   studio3dFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
   cameraFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
+  ideogramFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
 });
 
 // Multi-platform Share modal

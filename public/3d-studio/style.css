@@ -40,7 +40,8 @@ body {
 [hidden] { display: none !important; }
 .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
 .container { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
-html[data-embed="1"] .topbar { display: none !important; }
+html[data-embed="1"] .topbar,
+html[data-embed="1"] .studio-footer { display: none !important; }
 html[data-embed="1"] .studio-main { padding-top: 16px; }
 
 .topbar {

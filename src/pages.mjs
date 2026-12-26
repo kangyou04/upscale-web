@@ -751,11 +751,19 @@ export function rewriteMotionGifSeoHtml({ html, slug, lang = "ko", origin }) {
   out = replaceSafe(out, /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escapeHtml(c.desc)}" />`);
   out = replaceSafe(out, /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${escapeHtml(ogImg)}" />`);
   out = replaceSafe(out, /<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image:alt" content="${escapeHtml(c.title)}" />`);
-  out = replaceSafe(
-    out,
-    /<\/head>/i,
-    `  <script type="application/ld+json">${jsonLd}</script>\n</head>`,
-  );
+  if (/<script[^>]*id="motion-gif-jsonld"[\s\S]*?<\/script>/i.test(out)) {
+    out = replaceSafe(
+      out,
+      /<script[^>]*id="motion-gif-jsonld"[\s\S]*?<\/script>/i,
+      `<script type="application/ld+json">${jsonLd}</script>`,
+    );
+  } else {
+    out = replaceSafe(
+      out,
+      /<\/head>/i,
+      `  <script type="application/ld+json">${jsonLd}</script>\n</head>`,
+    );
+  }
   out = replaceSafe(
     out,
     /<div class="hero-badge" data-i18n="heroBadge">[\s\S]*?<\/div>/i,
@@ -1283,6 +1291,10 @@ ${head}
           <span class="brand-icon brand-icon--voice" aria-hidden="true">GIF</span>
           <span>${lang === "ko" ? "GIF 모션" : lang === "ja" ? "GIFモーション" : lang === "zh" ? "GIF 动图" : "GIF Motion"}</span>
         </a>
+        <a class="brand brand-tab" href="/depth-3d/?lang=${lang}" title="${lang === "ko" ? "사진 1장을 3D 입체 패럴랙스 영상으로 변환" : "Turn a single photo into a 3D depth parallax video"}">
+          <span class="brand-icon brand-icon--voice" aria-hidden="true">2.5D</span>
+          <span>${lang === "ko" ? "3D 입체 사진" : lang === "ja" ? "3D立体写真" : lang === "zh" ? "3D 立体照" : "3D Photo"}</span>
+        </a>
       </div>
       <nav class="topnav" id="upscale-topnav" aria-label="Primary">
         <a href="#engines">${escapeHtml(t.navEngines)}</a>
@@ -1787,6 +1799,13 @@ ${orderedEngineCardsHtml}
         const lbl = (item.copy[lang] || item.copy.ko).navLabel;
         return `<a href="${p}">${escapeHtml(lbl)}</a>`;
       }).join("\n      ")}
+      <a href="/motion-gif/?lang=${lang}">${lang === "ko" ? "GIF 스티커 메이커" : lang === "ja" ? "GIFステッカー" : lang === "zh" ? "GIF 贴纸制作" : "GIF Sticker Maker"}</a>
+      <a href="/depth-3d/?lang=${lang}">${lang === "ko" ? "3D 입체 사진 영상" : lang === "ja" ? "3D立体写真動画" : lang === "zh" ? "3D 立体视差视频" : "3D Depth Photo"}</a>
+      <a href="/camera-studio/?lang=${lang}">${lang === "ko" ? "3D 카메라 프롬프트" : lang === "ja" ? "3Dカメラプロンプト" : lang === "zh" ? "3D 相机运镜" : "3D Camera Prompt"}</a>
+      <a href="/3d-studio/?lang=${lang}">${lang === "ko" ? "3D 텍스트 · 로고" : lang === "ja" ? "3Dテキスト・ロゴ" : lang === "zh" ? "3D 立体文字" : "3D Text & Logo"}</a>
+      <a href="/srt-studio/?lang=${lang}">${lang === "ko" ? "AI 성우 · SRT 자막" : lang === "ja" ? "AI音声・SRT字幕" : lang === "zh" ? "AI 配音 · SRT 字幕" : "AI Voice & SRT"}</a>
+      <a href="/lyric-music/?lang=${lang}">${lang === "ko" ? "리릭 뮤직 비디오" : lang === "ja" ? "リリック動画作成" : lang === "zh" ? "歌词视频制作" : "Lyric Video Maker"}</a>
+      <a href="/ideogram-studio/?lang=${lang}">Ideogram 4.6 Local</a>
     </nav>
   </footer>
 

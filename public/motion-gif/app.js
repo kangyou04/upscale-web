@@ -1714,7 +1714,23 @@ $("lang-pills")?.querySelectorAll("[data-lang]").forEach((btn) => {
 $("theme-toggle-btn").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("ai-photo-upscale.theme", next); } catch {}
   $("theme-toggle-btn").textContent = next === "light" ? t("themeDark") : t("themeLight");
+});
+
+window.addEventListener("storage", (e) => {
+  if (e.key === "ai-photo-upscale.theme" && (e.newValue === "light" || e.newValue === "dark")) {
+    document.documentElement.dataset.theme = e.newValue;
+    if ($("theme-toggle-btn")) $("theme-toggle-btn").textContent = e.newValue === "light" ? t("themeDark") : t("themeLight");
+  }
+});
+
+window.addEventListener("message", (e) => {
+  if (e.origin !== window.location.origin) return;
+  if ((e.data?.type === "set-theme" || e.data?.type === "theme") && (e.data.theme === "light" || e.data.theme === "dark")) {
+    document.documentElement.dataset.theme = e.data.theme;
+    if ($("theme-toggle-btn")) $("theme-toggle-btn").textContent = e.data.theme === "light" ? t("themeDark") : t("themeLight");
+  }
 });
 
 // Boot
