@@ -1037,6 +1037,21 @@
         }
       }
       document.getElementById("license-note").textContent = T.note;
+      var IDEO_FOOTER = {
+        ko: ["AI 사진 업스케일 · 누끼", "3D 입체 사진", "GIF · 동영상 변환", "3D 카메라 프롬프트", "3D 텍스트 · 로고", "AI 성우 · 자막", "리릭 뮤직", "개인정보처리방침"],
+        en: ["AI Photo Upscale & Cutout", "3D Depth Photo", "GIF & Video Studio", "3D Camera Prompt", "3D Text & Logo", "AI Voice & SRT", "Lyric Music", "Privacy Policy"],
+        ja: ["AI写真高画質化・背景透過", "3D立体写真", "GIF・動画変換", "3Dカメラプロンプト", "3Dテキスト・ロゴ", "AI音声・字幕", "リリック動画", "プライバシーポリシー"],
+        zh: ["AI 图片放大与抠图", "3D 景深照片", "GIF 与视频转换", "3D 运镜提示词", "3D 文字与标志", "AI 配音与字幕", "歌词视频", "隐私政策"]
+      };
+      var fLinks = document.querySelectorAll(".studio-footer-links a");
+      var fLabels = IDEO_FOOTER[lang] || IDEO_FOOTER.ko;
+      var fq = lang === "ko" ? "" : ("?lang=" + lang);
+      fLinks.forEach(function (a, idx) {
+        if (fLabels[idx]) a.textContent = fLabels[idx];
+        var rawHref = (a.getAttribute("href") || "").split("?")[0];
+        if (rawHref === "/" || /^\/(en|ja|zh)$/.test(rawHref)) a.setAttribute("href", lang === "ko" ? "/" : ("/" + lang));
+        else if (rawHref.endsWith("/")) a.setAttribute("href", rawHref + fq);
+      });
 
       function trackEvent(eventName, props) {
         try {

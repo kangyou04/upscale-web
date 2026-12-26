@@ -15,6 +15,56 @@
     "CF·대화·스릴러": { ko: "CF·대화·스릴러", en: "Ad · Dialogue · Thriller", ja: "CF・会話・スリラー", zh: "广告·对话·惊悚" }
   };
 
+  const POSE_GROUPS = {
+    "기본·패션": { ko: "기본·패션", en: "Basic & Fashion", ja: "基本・ファッション", zh: "基础·时尚" },
+    "일상·대화": { ko: "일상·대화", en: "Casual & Dialogue", ja: "日常・会話", zh: "日常·对话" },
+    "동작·액션": { ko: "동작·액션", en: "Action & Motion", ja: "動作・アクション", zh: "动作·战斗" },
+    "앉기·무릎·눕기": { ko: "앉기·무릎·눕기", en: "Sit · Kneel · Recline", ja: "座る・膝立ち・横たわる", zh: "坐·跪·躺姿" }
+  };
+
+  const POSES_I18N = {
+    "neutral": { en: "Attention (Neutral)", ja: "気をつけ（基本）", zh: "立正（自然站立）" },
+    "hips": { en: "Hands on Hips", ja: "腰に手", zh: "双手叉腰" },
+    "crossed": { en: "Arms Crossed", ja: "腕組み", zh: "双臂交叉" },
+    "contrapposto": { en: "Fashion Contrapposto", ja: "モデル立ち", zh: "模特站姿" },
+    "power-stance": { en: "Hero Wide Stance", ja: "堂々ワイドスタンス", zh: "霸气宽步站姿" },
+    "runway-walk": { en: "Runway Stride", ja: "ランウェイ歩行", zh: "T台迈步前行" },
+    "look-back": { en: "Look Back Over Shoulder", ja: "振り返り", zh: "回眸侧视" },
+    "hand-pocket": { en: "One Hand on Hip", ja: "片手腰・リラックス", zh: "单手叉腰放松" },
+    "wave": { en: "Waving Hello", ja: "手を振る", zh: "挥手致意" },
+    "point-forward": { en: "Pointing Forward", ja: "前方を指差す", zh: "抬手指向前方" },
+    "hands-behind": { en: "Hands Behind Back", ja: "後ろ手", zh: "双手背在身后" },
+    "stretch-up": { en: "Arms Raised Cheer", ja: "両手バンザイ", zh: "双臂高举欢呼" },
+    "thinking": { en: "Chin on Hand (Thinking)", ja: "顎に手・思案", zh: "托腮沉思" },
+    "sprint": { en: "Full-Speed Sprint", ja: "全力疾走", zh: "全力冲刺奔跑" },
+    "hero-landing": { en: "Superhero Landing", ja: "ヒーロー着地", zh: "超级英雄落地" },
+    "boxing-guard": { en: "Combat Guard", ja: "ファイティング構え", zh: "格斗防御架势" },
+    "sitting": { en: "Seated on Chair", ja: "椅子に座る", zh: "端坐椅上" },
+    "kneel": { en: "One-Knee Kneel", ja: "片膝立ち", zh: "单膝跪地" },
+    "floor-sit": { en: "Sitting on Ground", ja: "床座り", zh: "席地而坐" },
+    "reclining": { en: "Reclining / Resting", ja: "寄りかかり休息", zh: "斜倚半躺休息" }
+  };
+
+  const SCENE_PROPS_I18N = {
+    "mannequin": { en: "Add Person", ja: "人物追加", zh: "添加人物" },
+    "car": { en: "Sports Car", ja: "車モデル", zh: "轿车模型" },
+    "plane": { en: "Jet Aircraft", ja: "飛行機モデル", zh: "飞机模型" },
+    "boat": { en: "Yacht / Boat", ja: "ボート・ヨット", zh: "游艇船只" },
+    "table": { en: "Cafe Table", ja: "カフェテーブル", zh: "咖啡圆桌" },
+    "dining": { en: "Dining Set", ja: "ダイニングセット", zh: "餐桌椅组" }
+  };
+
+  const SCENE_PRESETS_I18N = {
+    "solo": { en: "Solo (Default)", ja: "単独（基本）", zh: "单人（默认）" },
+    "crowd": { en: "3-Person Group", ja: "複数人（3人）", zh: "三人同框" },
+    "ots2": { en: "2-Person Face-Off", ja: "2人対面対立", zh: "双人对峙" },
+    "walk2": { en: "2-Person Walk", ja: "2人並走", zh: "双人同行" },
+    "dining": { en: "Dining Table Scene", ja: "食卓シーン", zh: "餐桌对坐" },
+    "car": { en: "Beside Car", ja: "車の横", zh: "汽车旁" },
+    "runway": { en: "Jet Flyover", ja: "飛行機上空", zh: "飞机掠空" },
+    "yacht": { en: "Yacht Marina", ja: "ヨット・桟橋", zh: "游艇码头" }
+  };
+
   // 16 toggleable environment / weather / atmospheric phenomenon presets (multi-select, works with I2V & T2V!)
   const ATMOSPHERES = [
     {
@@ -341,6 +391,43 @@
       toastFallback: "오프라인 간이 번역 적용",
       footer1: "Zero Work Studio · 100종 3D 카메라 연출 시뮬레이터 & 통합 영문 프롬프트 빌더",
       footer2: "100종 무중복 3D 카메라 무빙 · 16종 날씨·환경 현상 조합 · 한국어·English·日本語·中文 지원 · 100% 로컬 처리",
+      dfAspectLbl: "화면비", vfAspect916: "9:16 쇼츠", vfAspect239: "2.39:1 시네마", btnVfThirds: "⊞ 3분할선", thirdsShort: "3분할",
+      dfSceneLbl: "디렉터 씬", dirOts2: "🎭 2인 대면 OTS", dirCrowd3: "⚡ 3인 삼각 대치", dirWalk2: "🚶 2인 동행",
+      cmodeCamera: "🎥 카메라 회전", cmodeMove: "✥ 화면에서 위치 이동", cmodeRotate: "↻ 화면에서 방향 회전",
+      dualCompareOff: "⚖ 듀얼 비교", dualCompareOn: (s) => `⚖ 듀얼 비교 중 (${s})`,
+      vpPause: "⏸ 멈춤", vpPlay: "▶ 재생", vpAngleReset: "↺ 각도",
+      dualSide: "나란히", dualWipe: "슬라이더", dualAngleSync: "📐 각도 맞추기", dualPng: "📷 PNG 저장", dualClose: "비교 끄기",
+      dualCopyA: "A 프롬프트 복사", dualCopyB: "B 프롬프트 복사",
+      dualSyncOnBtn: "🔗 A/B 싱크 ON", dualSyncOffBtn: "🔗 A/B 싱크",
+      dualCloneBtn: (s) => s === "A" ? "A→B 복제" : "B→A 복제",
+      dualCommitBtn: (s) => `CAM ${s} 확정`,
+      dualHintWipe: "가운데 슬라이더(◀▶)를 좌우로 드래그해 A/B 컷을 겹쳐 비교하세요 · CAM A/B 버튼으로 활성 카메라 전환",
+      dualHintSide: "좌/우 화면을 각각 클릭·드래그·휠로 독립 조작하거나, 오른쪽 기법·렌즈·내 프리셋을 활성 카메라에 바로 적용해 비교하세요",
+      userPresetLbl: "💾 내 프리셋", presetNamePlaceholder: "프리셋 이름 (비우면 자동 생성)",
+      btnPresetSave: "+ 현재 세팅 저장", btnPresetShare: "🔗 링크 공유", btnStoryboard: "🎬 샷 리스트",
+      btnPresetExport: "내보내기", btnPresetImport: "가져오기",
+      userPresetEmpty: "마음에 드는 카메라 각도·렌즈·기법 세팅을 저장해 두고 원클릭으로 불러오세요 (듀얼 모드에서는 활성 카메라 A/B에 즉시 적용)",
+      storyboardTitle: "🎬 멀티 컷 스토리보드 시트", btnStoryboardCopy: "전체 샷 리스트 복사", btnClose: "닫기",
+      shortcutHint: "단축키: Space 재생/멈춤 · D 듀얼비교 · 1/2 CAM A·B · R 각도리셋 · S 프리셋저장",
+      longtakeLbl: "🎞 롱테이크 연속 무빙", longtakeSingle: "단독 모드", longtakeWait1: "1단계 대기",
+      longtakeMulti: (n, t) => `${n}단계 · 총 ${t}초`,
+      longtakePreviewBadge: (n) => `기법 미리보기 · (${n}컷 대기)`,
+      longtakeEditBadge: (i, d) => `${i}번 컷 편집 · ${d}s`,
+      btnSeqPlayAll: "▶ 전체 재생", btnSeqAdd: "+ 현재 기법 담기", btnSeqClear: "컷 비우기", btnSceneResetAll: "전체 리셋",
+      longtakeEmptyHtml: "오른쪽 기법의 <strong>+</strong> 버튼이나 <strong>+ 현재 기법 담기</strong>로 2~8개 무빙을 순서대로 이어붙여 보세요",
+      poseSitting: "앉기", motionLabel: "모션", motNone: "정지", motIdle: "대기", motWalk: "걷기", motRun: "달리기", btnMotionAll: "👥 전원 동일",
+      dur3s: "3초", dur5s: "5초", dur8s: "8초 (롱테이크)", dur15s: "15초 (롱테이크)", dur24s: "24초 (최대)",
+      durTimeline: (t) => t > 24 ? `타임라인 길이 (${t}초 → 24초 MP4 상한)` : `타임라인 길이 (${t}초)`,
+      btnExportPrevis: "프리비즈 영상 저장 ↓",
+      stageTitleLbl: "🎭 3D 상황 연출 · 오브제/마네킹 추가", stageCountFmt: (n, m) => `${n}/${m}개`,
+      stageClearBtn: "전체 비우기", stagePresetLbl: "상황 프리셋", stageAddLbl: "오브제 추가",
+      btnPrevisBridge: "🎬 프리비즈 연동 문구", zoomFull: "풀샷",
+      qtag0: "#불릿타임", qtag1: "#나선", qtag2: "#드론", qtag3: "#돌리", qtag4: "#오빗",
+      qtagValues: ["불릿", "나선", "드론", "돌리", "오빗"],
+      renderingPct: (p) => `렌더링 중 ${p}%`, capturingBtn: "캡처 중...", extractingBtn: "추출 중...",
+      previsSavedToast: (ext, kb) => `3D 프리비즈 영상 저장 완료 (${ext} · ${kb}KB)`,
+      stillSavedToast: (w, h) => `📷 UI 제외 구도 PNG 저장 완료 (${w}×${h})`,
+      footerLinks: ["AI 사진 업스케일 · 누끼", "3D 입체 사진", "GIF · 동영상 변환", "3D 텍스트 · 로고", "AI 성우 · 자막", "리릭 뮤직", "개인정보처리방침"],
       aboutHeading: "3D 카메라 프롬프트 스튜디오는 어떤 도구인가요?",
       aboutLead: "100종 카메라 기법에 360° 드래그 자유 시점·줌·렌즈·속도와 16종 날씨 현상을 조합해 무한한 3D 구도로 영문 프롬프트를 1초 만에 복사하는 무료 도구입니다",
       card1Title: "100종 무빙 × 360° 무한 각도 조합",
@@ -503,6 +590,43 @@
       toastFallback: "Offline fallback applied",
       footer1: "Zero Work Studio · 100 3D Camera Direction Simulator & Unified Prompt Builder",
       footer2: "100 Non-Duplicate 3D Camera Moves · 16 Weather & Atmosphere FX · KO / EN / JA / ZH · 100% Local Browser Rendering",
+      dfAspectLbl: "Aspect", vfAspect916: "9:16 Shorts", vfAspect239: "2.39:1 Cinema", btnVfThirds: "⊞ Rule of Thirds", thirdsShort: "Thirds",
+      dfSceneLbl: "Director Scene", dirOts2: "🎭 2-Person OTS", dirCrowd3: "⚡ 3-Way Standoff", dirWalk2: "🚶 2-Person Walk",
+      cmodeCamera: "🎥 Orbit Camera", cmodeMove: "✥ Move on Screen", cmodeRotate: "↻ Rotate on Screen",
+      dualCompareOff: "⚖ Dual Compare", dualCompareOn: (s) => `⚖ Dual Compare (${s})`,
+      vpPause: "⏸ Pause", vpPlay: "▶ Play", vpAngleReset: "↺ Angle",
+      dualSide: "Side-by-Side", dualWipe: "Wipe Slider", dualAngleSync: "📐 Match Angle", dualPng: "📷 Save PNG", dualClose: "Exit Compare",
+      dualCopyA: "Copy A Prompt", dualCopyB: "Copy B Prompt",
+      dualSyncOnBtn: "🔗 A/B Sync ON", dualSyncOffBtn: "🔗 A/B Sync",
+      dualCloneBtn: (s) => s === "A" ? "Clone A→B" : "Clone B→A",
+      dualCommitBtn: (s) => `Use CAM ${s}`,
+      dualHintWipe: "Drag the center wipe slider (◀▶) to compare A/B cuts · Switch active camera via CAM A/B",
+      dualHintSide: "Drag & scroll each side independently, or apply moves, lenses, and presets to the active camera",
+      userPresetLbl: "💾 My Presets", presetNamePlaceholder: "Preset name (optional)",
+      btnPresetSave: "+ Save Current", btnPresetShare: "🔗 Share Link", btnStoryboard: "🎬 Shot List",
+      btnPresetExport: "Export", btnPresetImport: "Import",
+      userPresetEmpty: "Save your favorite camera angle, lens, and move setups for 1-click recall (applies to active CAM A/B in Dual Mode)",
+      storyboardTitle: "🎬 Multi-Cut Storyboard Sheet", btnStoryboardCopy: "Copy All Shots", btnClose: "Close",
+      shortcutHint: "Shortcuts: Space Play/Pause · D Dual Compare · 1/2 CAM A·B · R Reset Angle · S Save Preset",
+      longtakeLbl: "🎞 Long-Take Sequence", longtakeSingle: "Single Move", longtakeWait1: "1 Cut Ready",
+      longtakeMulti: (n, t) => `${n} Cuts · ${t}s`,
+      longtakePreviewBadge: (n) => `Previewing · (${n} cuts)`,
+      longtakeEditBadge: (i, d) => `Edit Cut ${i} · ${d}s`,
+      btnSeqPlayAll: "▶ Play Sequence", btnSeqAdd: "+ Add Current Move", btnSeqClear: "Clear Cuts", btnSceneResetAll: "Reset All",
+      longtakeEmptyHtml: "Click <strong>+</strong> on any move or <strong>+ Add Current Move</strong> to chain 2–8 camera moves into one unbroken take",
+      poseSitting: "Sitting", motionLabel: "Motion", motNone: "Still", motIdle: "Idle", motWalk: "Walk", motRun: "Run", btnMotionAll: "👥 Apply All",
+      dur3s: "3s", dur5s: "5s", dur8s: "8s (Long-Take)", dur15s: "15s (Long-Take)", dur24s: "24s (Max)",
+      durTimeline: (t) => t > 24 ? `Timeline (${t}s → 24s cap)` : `Timeline (${t}s)`,
+      btnExportPrevis: "Export Pre-vis Video ↓",
+      stageTitleLbl: "🎭 3D Stage & Multi-Subject Props", stageCountFmt: (n, m) => `${n}/${m}`,
+      stageClearBtn: "Clear Props", stagePresetLbl: "Scene Presets", stageAddLbl: "Add Subject / Prop",
+      btnPrevisBridge: "🎬 Pre-vis Bridge Note", zoomFull: "Full",
+      qtag0: "#BulletTime", qtag1: "#Spiral", qtag2: "#Drone", qtag3: "#Dolly", qtag4: "#Orbit",
+      qtagValues: ["bullet", "spiral", "drone", "dolly", "orbit"],
+      renderingPct: (p) => `Rendering ${p}%`, capturingBtn: "Capturing...", extractingBtn: "Extracting...",
+      previsSavedToast: (ext, kb) => `3D pre-vis video exported (${ext} · ${kb}KB)`,
+      stillSavedToast: (w, h) => `📷 Clean composition PNG saved (${w}×${h})`,
+      footerLinks: ["AI Photo Upscale & Cutout", "3D Depth Photo", "GIF & Video Studio", "3D Text & Logo", "AI Voice & SRT", "Lyric Music", "Privacy Policy"],
       aboutHeading: "What is 3D Camera Prompt Studio?",
       aboutLead: "Combine 100 unique camera moves with free 360° 3D angle dragging, zoom, lens, speed, and 16 live weather FX to build virtually infinite English AI video prompts",
       card1Title: "100 Moves × Infinite 360° Custom Angles",
@@ -665,6 +789,43 @@
       toastFallback: "オフライン簡易翻訳を適用",
       footer1: "Zero Work Studio · 100種 3D カメラ演出シミュレーター & 統合英語プロンプトビルダー",
       footer2: "100種無重複3Dカメラワーク · 16種天気・環境演出 · KO / EN / JA / ZH対応 · 100%ローカル処理",
+      dfAspectLbl: "画面比", vfAspect916: "9:16 ショート", vfAspect239: "2.39:1 シネマ", btnVfThirds: "⊞ 三分割線", thirdsShort: "三分割",
+      dfSceneLbl: "監督シーン", dirOts2: "🎭 2人対面 OTS", dirCrowd3: "⚡ 3人対峙", dirWalk2: "🚶 2人並走",
+      cmodeCamera: "🎥 カメラ回転", cmodeMove: "✥ 画面上で位置移動", cmodeRotate: "↻ 画面上で向き回転",
+      dualCompareOff: "⚖ デュアル比較", dualCompareOn: (s) => `⚖ デュアル比較中 (${s})`,
+      vpPause: "⏸ 一時停止", vpPlay: "▶ 再生", vpAngleReset: "↺ 角度",
+      dualSide: "左右並列", dualWipe: "スライダー", dualAngleSync: "📐 角度を揃える", dualPng: "📷 PNG保存", dualClose: "比較終了",
+      dualCopyA: "A プロンプトコピー", dualCopyB: "B プロンプトコピー",
+      dualSyncOnBtn: "🔗 A/B 同期 ON", dualSyncOffBtn: "🔗 A/B 同期",
+      dualCloneBtn: (s) => s === "A" ? "A→B 複製" : "B→A 複製",
+      dualCommitBtn: (s) => `CAM ${s} で確定`,
+      dualHintWipe: "中央スライダー(◀▶)を左右に動かしてA/Bカットを重ね比較できます",
+      dualHintSide: "左右画面をそれぞれドラッグ・ホイールで操作し、右の技法やレンズを適用して比較できます",
+      userPresetLbl: "💾 マイプリセット", presetNamePlaceholder: "プリセット名（空欄で自動命名）",
+      btnPresetSave: "+ 現在の設定を保存", btnPresetShare: "🔗 リンク共有", btnStoryboard: "🎬 ショットリスト",
+      btnPresetExport: "書き出し", btnPresetImport: "読み込み",
+      userPresetEmpty: "お気に入りの角度・レンズ・カメラ技法を保存して1クリックで呼び出せます（デュアル比較中は選択中のA/Bへ即適用）",
+      storyboardTitle: "🎬 マルチカット・ストーリーボード", btnStoryboardCopy: "全ショットリストをコピー", btnClose: "閉じる",
+      shortcutHint: "ショートカット: Space 再生/停止 · D デュアル比較 · 1/2 CAM A·B · R 角度リセット · S プリセット保存",
+      longtakeLbl: "🎞 ロングテイク連続カメラ", longtakeSingle: "単独モード", longtakeWait1: "1カット待機",
+      longtakeMulti: (n, t) => `${n}カット · 計${t}秒`,
+      longtakePreviewBadge: (n) => `技法プレビュー · (${n}カット待機)`,
+      longtakeEditBadge: (i, d) => `カット${i}編集 · ${d}s`,
+      btnSeqPlayAll: "▶ 連続再生", btnSeqAdd: "+ 現在の技法を追加", btnSeqClear: "カットクリア", btnSceneResetAll: "全体リセット",
+      longtakeEmptyHtml: "右側の技法の <strong>+</strong> ボタンまたは <strong>+ 現在の技法を追加</strong> で2〜8個のカメラワークを連続結合できます",
+      poseSitting: "座る", motionLabel: "モーション", motNone: "静止", motIdle: "待機", motWalk: "歩く", motRun: "走る", btnMotionAll: "👥 全員適用",
+      dur3s: "3秒", dur5s: "5秒", dur8s: "8秒 (長回し)", dur15s: "15秒 (長回し)", dur24s: "24秒 (最大)",
+      durTimeline: (t) => t > 24 ? `タイムライン尺 (${t}秒 → 24秒上限)` : `タイムライン尺 (${t}秒)`,
+      btnExportPrevis: "プレビズ動画保存 ↓",
+      stageTitleLbl: "🎭 3Dシーン演出 · 人物/小道具追加", stageCountFmt: (n, m) => `${n}/${m}個`,
+      stageClearBtn: "全消去", stagePresetLbl: "状況プリセット", stageAddLbl: "オブジェクト追加",
+      btnPrevisBridge: "🎬 プレビズ連携文を追加", zoomFull: "フル",
+      qtag0: "#バレットタイム", qtag1: "#スパイラル", qtag2: "#ドローン", qtag3: "#ドリー", qtag4: "#オービット",
+      qtagValues: ["バレット", "スパイラル", "ドローン", "ドリー", "オービット"],
+      renderingPct: (p) => `レンダリング中 ${p}%`, capturingBtn: "キャプチャ中...", extractingBtn: "抽出中...",
+      previsSavedToast: (ext, kb) => `3Dプレビズ動画を保存しました (${ext} · ${kb}KB)`,
+      stillSavedToast: (w, h) => `📷 UI除外の構図PNGを保存しました (${w}×${h})`,
+      footerLinks: ["AI写真高画質化・背景透過", "3D立体写真", "GIF・動画変換", "3Dテキスト・ロゴ", "AI音声・字幕", "リリック動画", "プライバシーポリシー"],
       aboutHeading: "3D カメラプロンプトスタジオとは？",
       aboutLead: "100種のカメラ技法に360°ドラッグ視点・ズーム・レンズ・速度と16種天気演出を組み合わせ、無限の3D構図から英語プロンプトを1秒生成できる無料ツールです",
       card1Title: "100種ムーブ × 360°無限アングル組み合わせ",
@@ -827,6 +988,43 @@
       toastFallback: "已应用离线基础翻译",
       footer1: "Zero Work Studio · 100 种 3D 电影运镜模拟器 & 合并英文提示词生成器",
       footer2: "100 种不重复 3D 运镜 · 16 种天气环境现象 · 支持韩/英/日/中 · 100% 本地运行",
+      dfAspectLbl: "画幅比", vfAspect916: "9:16 竖屏", vfAspect239: "2.39:1 电影宽幅", btnVfThirds: "⊞ 三分线", thirdsShort: "三分构图",
+      dfSceneLbl: "导演预设", dirOts2: "🎭 双人过肩 OTS", dirCrowd3: "⚡ 三人对峙", dirWalk2: "🚶 双人并肩行走",
+      cmodeCamera: "🎥 旋转机位", cmodeMove: "✥ 在画面中移动位置", cmodeRotate: "↻ 在画面中旋转朝向",
+      dualCompareOff: "⚖ 双机位对比", dualCompareOn: (s) => `⚖ 双机位对比中 (${s})`,
+      vpPause: "⏸ 暂停", vpPlay: "▶ 播放", vpAngleReset: "↺ 重置角度",
+      dualSide: "并排对比", dualWipe: "滑块叠对", dualAngleSync: "📐 对齐角度", dualPng: "📷 保存 PNG", dualClose: "退出对比",
+      dualCopyA: "复制 A 提示词", dualCopyB: "复制 B 提示词",
+      dualSyncOnBtn: "🔗 A/B 同步 ON", dualSyncOffBtn: "🔗 A/B 同步",
+      dualCloneBtn: (s) => s === "A" ? "复制 A→B" : "复制 B→A",
+      dualCommitBtn: (s) => `选定 CAM ${s}`,
+      dualHintWipe: "左右拖动中间滑块(◀▶)叠对 A/B 镜头 · 点击 CAM A/B 切换当前操控机位",
+      dualHintSide: "左右画面可分别独立拖拽与缩放，也可直接将右侧运镜与焦段应用到当前激活机位",
+      userPresetLbl: "💾 我的预设", presetNamePlaceholder: "预设名称（留空自动生成）",
+      btnPresetSave: "+ 保存当前设置", btnPresetShare: "🔗 分享链接", btnStoryboard: "🎬 分镜表",
+      btnPresetExport: "导出", btnPresetImport: "导入",
+      userPresetEmpty: "保存常用的镜头角度、焦段与运镜组合以便一键调用（双机位模式下将立即应用到当前 CAM A/B）",
+      storyboardTitle: "🎬 多镜头分镜脚本单", btnStoryboardCopy: "复制全部分镜表", btnClose: "关闭",
+      shortcutHint: "快捷键: Space 播放/暂停 · D 双机位对比 · 1/2 切换 CAM A·B · R 重置角度 · S 保存预设",
+      longtakeLbl: "🎞 一镜到底连续运镜", longtakeSingle: "单镜头模式", longtakeWait1: "已添加 1 段",
+      longtakeMulti: (n, t) => `${n}段连续 · 共${t}秒`,
+      longtakePreviewBadge: (n) => `预览单运镜 · (${n}段队列)`,
+      longtakeEditBadge: (i, d) => `编辑第${i}段 · ${d}s`,
+      btnSeqPlayAll: "▶ 连续播放", btnSeqAdd: "+ 加入当前运镜", btnSeqClear: "清空队列", btnSceneResetAll: "全部重置",
+      longtakeEmptyHtml: "点击右侧运镜的 <strong>+</strong> 或 <strong>+ 加入当前运镜</strong>，即可按顺序衔接 2~8 段连续运镜",
+      poseSitting: "坐姿", motionLabel: "动作", motNone: "静止", motIdle: "待机", motWalk: "行走", motRun: "奔跑", btnMotionAll: "👥 全员统一",
+      dur3s: "3秒", dur5s: "5秒", dur8s: "8秒 (长镜头)", dur15s: "15秒 (长镜头)", dur24s: "24秒 (最长)",
+      durTimeline: (t) => t > 24 ? `时间轴时长 (${t}秒 → 24秒上限)` : `时间轴时长 (${t}秒)`,
+      btnExportPrevis: "保存预览视频 ↓",
+      stageTitleLbl: "🎭 3D 场景调度 · 添加人物与道具", stageCountFmt: (n, m) => `${n}/${m}个`,
+      stageClearBtn: "清空道具", stagePresetLbl: "场面预设", stageAddLbl: "添加人物/物体",
+      btnPrevisBridge: "🎬 附加预览视频引导词", zoomFull: "全身",
+      qtag0: "#子弹时间", qtag1: "#螺旋", qtag2: "#无人机", qtag3: "#推拉", qtag4: "#环绕",
+      qtagValues: ["子弹", "螺旋", "无人机", "推", "环绕"],
+      renderingPct: (p) => `渲染中 ${p}%`, capturingBtn: "截图中...", extractingBtn: "提取中...",
+      previsSavedToast: (ext, kb) => `3D 预览视频已保存 (${ext} · ${kb}KB)`,
+      stillSavedToast: (w, h) => `📷 无 UI 构图 PNG 已保存 (${w}×${h})`,
+      footerLinks: ["AI 图片放大与抠图", "3D 景深照片", "GIF 与视频转换", "3D 文字与标志", "AI 配音与字幕", "歌词视频", "隐私政策"],
       aboutHeading: "什么是 3D 运镜提示词工作室？",
       aboutLead: "将 100 种运镜与 360° 自由拖拽视角、缩放、焦段、速度及 16 种天气现象结合，生成近乎无限构图的免费 3D 提示词工具",
       card1Title: "100 种运镜 × 360° 无限机位组合",
@@ -884,6 +1082,28 @@
     return { label: move.en || move.label, viewpoint: move.viewpoint };
   }
 
+  function tPoseGroup(groupKo, lang) {
+    return POSE_GROUPS[groupKo]?.[lang] || groupKo;
+  }
+
+  function tPose(pose, lang) {
+    if (!pose) return "";
+    if (lang === "ko") return pose.label;
+    return POSES_I18N[pose.id]?.[lang] || pose.label;
+  }
+
+  function tSceneProp(prop, lang) {
+    if (!prop) return "";
+    if (lang === "ko") return prop.label;
+    return SCENE_PROPS_I18N[prop.id]?.[lang] || prop.label;
+  }
+
+  function tScenePreset(preset, lang) {
+    if (!preset) return "";
+    if (lang === "ko") return preset.label;
+    return SCENE_PRESETS_I18N[preset.id]?.[lang] || preset.label;
+  }
+
   window.CINEPROMPT_I18N = {
     SUPPORTED_LANGS,
     HTML_LANG,
@@ -893,6 +1113,10 @@
     UI,
     getLang,
     tGroup,
-    tMove
+    tMove,
+    tPoseGroup,
+    tPose,
+    tSceneProp,
+    tScenePreset
   };
 })();

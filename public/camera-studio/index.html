@@ -113,34 +113,34 @@
 
             <div class="director-frame-bar" id="director-frame-bar" aria-label="3D 디렉터 화면비 및 숏드라마 구도 프리셋">
               <div class="df-group">
-                <span class="df-label">화면비</span>
+                <span class="df-label" data-i18n="dfAspectLbl">화면비</span>
                 <div class="df-pills" id="df-aspect-pills" role="radiogroup" aria-label="뷰포트 화면비">
                   <button type="button" class="df-pill is-active" data-vf-aspect="16:9">16:9</button>
-                  <button type="button" class="df-pill" data-vf-aspect="9:16">9:16 쇼츠</button>
-                  <button type="button" class="df-pill" data-vf-aspect="2.39:1">2.39:1 시네마</button>
+                  <button type="button" class="df-pill" data-vf-aspect="9:16" data-i18n="vfAspect916">9:16 쇼츠</button>
+                  <button type="button" class="df-pill" data-vf-aspect="2.39:1" data-i18n="vfAspect239">2.39:1 시네마</button>
                   <button type="button" class="df-pill" data-vf-aspect="4:5">4:5</button>
                   <button type="button" class="df-pill" data-vf-aspect="1:1">1:1</button>
                 </div>
-                <button type="button" id="btn-vf-thirds" class="df-toggle" aria-pressed="false" title="3분할 구도 가이드선 및 중앙 십자선 표시">⊞ 3분할선</button>
+                <button type="button" id="btn-vf-thirds" class="df-toggle" aria-pressed="false" data-i18n="btnVfThirds" title="3분할 구도 가이드선 및 중앙 십자선 표시">⊞ 3분할선</button>
               </div>
               <div class="df-group">
-                <span class="df-label">디렉터 씬</span>
-                <button type="button" class="df-scene-btn" data-dir-scene="ots2" title="2인 대면 갈등 + 85mm 인물 렌즈">🎭 2인 대면 OTS</button>
-                <button type="button" class="df-scene-btn" data-dir-scene="crowd3" title="3인 삼각 대치 + 35mm 시네마 구도">⚡ 3인 삼각 대치</button>
-                <button type="button" class="df-scene-btn" data-dir-scene="walk2" title="2인 나란히 동행 + 50mm 표준">🚶 2인 동행</button>
+                <span class="df-label" data-i18n="dfSceneLbl">디렉터 씬</span>
+                <button type="button" class="df-scene-btn" data-dir-scene="ots2" data-i18n="dirOts2" title="2인 대면 갈등 + 85mm 인물 렌즈">🎭 2인 대면 OTS</button>
+                <button type="button" class="df-scene-btn" data-dir-scene="crowd3" data-i18n="dirCrowd3" title="3인 삼각 대치 + 35mm 시네마 구도">⚡ 3인 삼각 대치</button>
+                <button type="button" class="df-scene-btn" data-dir-scene="walk2" data-i18n="dirWalk2" title="2인 나란히 동행 + 50mm 표준">🚶 2인 동행</button>
               </div>
             </div>
 
             <div class="canvas-mode-bar" id="canvas-mode-bar" aria-label="화면 마우스/터치 조작 모드">
               <div class="canvas-mode-pills" id="canvas-mode-pills">
-                <button type="button" class="canvas-mode-btn is-active" data-cmode="camera">🎥 카메라 회전</button>
-                <button type="button" class="canvas-mode-btn" data-cmode="move">✥ 화면서 위치 이동</button>
-                <button type="button" class="canvas-mode-btn" data-cmode="rotate">↻ 화면서 방향 회전</button>
+                <button type="button" class="canvas-mode-btn is-active" data-cmode="camera" data-i18n="cmodeCamera">🎥 카메라 회전</button>
+                <button type="button" class="canvas-mode-btn" data-cmode="move" data-i18n="cmodeMove">✥ 화면에서 위치 이동</button>
+                <button type="button" class="canvas-mode-btn" data-cmode="rotate" data-i18n="cmodeRotate">↻ 화면에서 방향 회전</button>
               </div>
               <div class="canvas-mode-actions">
-                <button type="button" id="btn-dual-toggle-top" class="canvas-dual-btn" aria-pressed="false" title="카메라 2대(CAM A · CAM B)를 나란히 놓고 컷 비교">⚖ 듀얼 비교</button>
-                <button type="button" id="btn-viewport-play" class="canvas-play-btn is-playing" aria-pressed="true" title="카메라 움직임 일시정지 / 재생">⏸ 멈춤</button>
-                <button type="button" id="btn-viewport-reset" class="canvas-reset-btn" title="카메라 시점 각도 초기화">↺ 각도</button>
+                <button type="button" id="btn-dual-toggle-top" class="canvas-dual-btn" aria-pressed="false" data-i18n="dualCompareOff" title="카메라 2대(CAM A · CAM B)를 나란히 놓고 컷 비교">⚖ 듀얼 비교</button>
+                <button type="button" id="btn-viewport-play" class="canvas-play-btn is-playing" aria-pressed="true" data-i18n="vpPause" title="카메라 움직임 일시정지 / 재생">⏸ 멈춤</button>
+                <button type="button" id="btn-viewport-reset" class="canvas-reset-btn" data-i18n="vpAngleReset" title="카메라 시점 각도 초기화">↺ 각도</button>
               </div>
             </div>
 
@@ -151,31 +151,31 @@
                   <button type="button" id="btn-dual-slot-b" class="dual-slot-btn is-b" data-dual-slot="B">● CAM B</button>
                 </div>
                 <div class="dual-layout-group" role="group" aria-label="비교 보기 방식">
-                  <button type="button" class="dual-layout-btn is-active" data-dual-layout="side">나란히</button>
-                  <button type="button" class="dual-layout-btn" data-dual-layout="wipe">슬라이더</button>
+                  <button type="button" class="dual-layout-btn is-active" data-dual-layout="side" data-i18n="dualSide">나란히</button>
+                  <button type="button" class="dual-layout-btn" data-dual-layout="wipe" data-i18n="dualWipe">슬라이더</button>
                 </div>
                 <div class="dual-cam-actions">
                   <button type="button" id="btn-dual-sync" class="dual-act-btn" aria-pressed="false" title="켜면 드래그·줌·속도·재생 위상이 A/B 동시에 연동됩니다">🔗 A/B 싱크</button>
-                  <button type="button" id="btn-dual-sync-angle" class="dual-act-btn" title="기법·렌즈는 유지한 채 두 카메라의 각도·거리·타이밍만 똑같이 맞춤">📐 각도 맞추기</button>
+                  <button type="button" id="btn-dual-sync-angle" class="dual-act-btn" data-i18n="dualAngleSync" title="기법·렌즈는 유지한 채 두 카메라의 각도·거리·타이밍만 똑같이 맞춤">📐 각도 맞추기</button>
                   <button type="button" id="btn-dual-copy-ab" class="dual-act-btn" title="현재 활성 카메라 세팅을 다른 카메라에 복제">복제</button>
                   <button type="button" id="btn-dual-swap" class="dual-act-btn" title="CAM A와 CAM B 서로 교체">A⇄B</button>
-                  <button type="button" id="btn-dual-png" class="dual-act-btn" title="현재 A/B 비교 화면을 PNG 이미지로 저장">📷 PNG 저장</button>
+                  <button type="button" id="btn-dual-png" class="dual-act-btn" data-i18n="dualPng" title="현재 A/B 비교 화면을 PNG 이미지로 저장">📷 PNG 저장</button>
                   <button type="button" id="btn-dual-commit" class="dual-act-btn is-primary" title="현재 선택한 카메라 컷으로 확정하고 비교 종료">이 컷 확정</button>
-                  <button type="button" id="btn-dual-close" class="btn-mini-clear">비교 끄기</button>
+                  <button type="button" id="btn-dual-close" class="btn-mini-clear" data-i18n="dualClose">비교 끄기</button>
                 </div>
               </div>
               <div class="dual-cam-compare-strip">
                 <div class="dual-card is-a is-active" id="dual-card-a" data-dual-pick="A">
                   <div class="dual-card-top">
                     <span class="dual-card-tag is-a mono">CAM A</span>
-                    <button type="button" id="btn-copy-prompt-a" class="dual-mini-copy">A 프롬프트 복사</button>
+                    <button type="button" id="btn-copy-prompt-a" class="dual-mini-copy" data-i18n="dualCopyA">A 프롬프트 복사</button>
                   </div>
                   <div id="dual-summary-a" class="dual-card-summary mono">오빗 360° · 35mm · 정면</div>
                 </div>
                 <div class="dual-card is-b" id="dual-card-b" data-dual-pick="B">
                   <div class="dual-card-top">
                     <span class="dual-card-tag is-b mono">CAM B</span>
-                    <button type="button" id="btn-copy-prompt-b" class="dual-mini-copy">B 프롬프트 복사</button>
+                    <button type="button" id="btn-copy-prompt-b" class="dual-mini-copy" data-i18n="dualCopyB">B 프롬프트 복사</button>
                   </div>
                   <div id="dual-summary-b" class="dual-card-summary mono">오빗 360° · 85mm · 우45°</div>
                 </div>
@@ -185,43 +185,43 @@
 
             <div class="user-preset-bar" id="user-preset-bar" aria-label="내 카메라 프리셋 저장 및 불러오기">
               <div class="user-preset-head">
-                <span class="user-preset-title">💾 내 프리셋 <small id="user-preset-count" class="mono">0/24</small></span>
+                <span class="user-preset-title"><span data-i18n="userPresetLbl">💾 내 프리셋</span> <small id="user-preset-count" class="mono">0/24</small></span>
                 <div class="user-preset-io">
                   <input id="preset-name-input" class="preset-name-input" type="text" maxlength="32" placeholder="프리셋 이름 (비우면 자동 생성)" aria-label="저장할 프리셋 이름" />
-                  <button type="button" id="btn-preset-save" class="btn-preset-save">+ 현재 세팅 저장</button>
-                  <button type="button" id="btn-preset-share-link" class="btn-mini-clear" title="현재 카메라 세팅을 URL 링크로 복사해 공유">🔗 링크 공유</button>
-                  <button type="button" id="btn-storyboard-toggle" class="btn-mini-clear" title="저장된 프리셋을 순서대로 묶어 멀티 컷 스토리보드 시트 생성">🎬 샷 리스트</button>
-                  <button type="button" id="btn-preset-export" class="btn-mini-clear" title="저장된 프리셋을 JSON 파일로 백업">내보내기</button>
+                  <button type="button" id="btn-preset-save" class="btn-preset-save" data-i18n="btnPresetSave">+ 현재 세팅 저장</button>
+                  <button type="button" id="btn-preset-share-link" class="btn-mini-clear" data-i18n="btnPresetShare" title="현재 카메라 세팅을 URL 링크로 복사해 공유">🔗 링크 공유</button>
+                  <button type="button" id="btn-storyboard-toggle" class="btn-mini-clear" data-i18n="btnStoryboard" title="저장된 프리셋을 순서대로 묶어 멀티 컷 스토리보드 시트 생성">🎬 샷 리스트</button>
+                  <button type="button" id="btn-preset-export" class="btn-mini-clear" data-i18n="btnPresetExport" title="저장된 프리셋을 JSON 파일로 백업">내보내기</button>
                   <label class="btn-mini-clear preset-import-lbl" for="preset-import-file" title="JSON 프리셋 파일 불러오기">
-                    가져오기
+                    <span data-i18n="btnPresetImport">가져오기</span>
                     <input id="preset-import-file" type="file" accept="application/json,.json" hidden />
                   </label>
                 </div>
               </div>
               <div id="user-preset-list" class="user-preset-list">
-                <span class="user-preset-empty">마음에 드는 카메라 각도·렌즈·기법 세팅을 저장해 두고 원클릭으로 불러오세요 (듀얼 모드에서는 활성 카메라 A/B에 즉시 적용)</span>
+                <span class="user-preset-empty" data-i18n="userPresetEmpty">마음에 드는 카메라 각도·렌즈·기법 세팅을 저장해 두고 원클릭으로 불러오세요 (듀얼 모드에서는 활성 카메라 A/B에 즉시 적용)</span>
               </div>
               <div id="storyboard-panel" class="storyboard-panel" hidden>
                 <div class="storyboard-head">
-                  <span class="storyboard-title">🎬 멀티 컷 스토리보드 시트 <small id="storyboard-count" class="mono">0 cuts</small></span>
+                  <span class="storyboard-title"><span data-i18n="storyboardTitle">🎬 멀티 컷 스토리보드 시트</span> <small id="storyboard-count" class="mono">0 cuts</small></span>
                   <div class="storyboard-actions">
-                    <button type="button" id="btn-storyboard-copy" class="btn-preset-save">전체 샷 리스트 복사</button>
-                    <button type="button" id="btn-storyboard-close" class="btn-mini-clear">닫기</button>
+                    <button type="button" id="btn-storyboard-copy" class="btn-preset-save" data-i18n="btnStoryboardCopy">전체 샷 리스트 복사</button>
+                    <button type="button" id="btn-storyboard-close" class="btn-mini-clear" data-i18n="btnClose">닫기</button>
                   </div>
                 </div>
                 <textarea id="storyboard-output" class="storyboard-output mono" rows="5" readonly aria-label="멀티 컷 스토리보드 샷 리스트"></textarea>
               </div>
-              <div class="shortcut-hint mono">단축키: Space 재생/멈춤 · D 듀얼비교 · 1/2 CAM A·B · R 각도리셋 · S 프리셋저장</div>
+              <div class="shortcut-hint mono" data-i18n="shortcutHint">단축키: Space 재생/멈춤 · D 듀얼비교 · 1/2 CAM A·B · R 각도리셋 · S 프리셋저장</div>
             </div>
 
             <div class="longtake-bar" id="longtake-bar" aria-label="롱테이크 연속 카메라 무빙 큐">
               <div class="longtake-head">
-                <span class="longtake-title">🎞 롱테이크 연속 무빙 <small id="longtake-badge" class="mono">단독 모드</small></span>
+                <span class="longtake-title"><span data-i18n="longtakeLbl">🎞 롱테이크 연속 무빙</span> <small id="longtake-badge" class="mono">단독 모드</small></span>
                 <div class="longtake-actions">
-                  <button type="button" id="btn-seq-playall" class="btn-seq-playall" hidden>▶ 전체 재생</button>
-                  <button type="button" id="btn-seq-add-current" class="btn-seq-add">+ 현재 기법 담기</button>
-                  <button type="button" id="btn-seq-clear" class="btn-mini-clear" hidden>컷 비우기</button>
-                  <button type="button" id="btn-scene-reset-all" class="btn-mini-clear" title="카메라 컷·소품·날씨·각도 전체 초기화">전체 리셋</button>
+                  <button type="button" id="btn-seq-playall" class="btn-seq-playall" data-i18n="btnSeqPlayAll" hidden>▶ 전체 재생</button>
+                  <button type="button" id="btn-seq-add-current" class="btn-seq-add" data-i18n="btnSeqAdd">+ 현재 기법 담기</button>
+                  <button type="button" id="btn-seq-clear" class="btn-mini-clear" data-i18n="btnSeqClear" hidden>컷 비우기</button>
+                  <button type="button" id="btn-scene-reset-all" class="btn-mini-clear" data-i18n="btnSceneResetAll" title="카메라 컷·소품·날씨·각도 전체 초기화">전체 리셋</button>
                 </div>
               </div>
               <div id="longtake-track" class="longtake-track">
@@ -295,7 +295,7 @@
                   <button type="button" data-pose="hips" data-i18n="poseHips">허리에 손</button>
                   <button type="button" data-pose="crossed" data-i18n="poseCrossed">팔짱 끼기</button>
                   <button type="button" data-pose="contrapposto" data-i18n="poseModel">모델 포즈</button>
-                  <button type="button" data-pose="sitting">앉기</button>
+                  <button type="button" data-pose="sitting" data-i18n="poseSitting">앉기</button>
                 </div>
                 <div class="pose-select-wrap">
                   <button type="button" id="btn-pose-prev" class="pose-step-btn" title="이전 포즈">◀</button>
@@ -304,14 +304,14 @@
                 </div>
               </div>
               <div class="strip-group" id="motion-strip-group">
-                <span class="strip-label">모션</span>
+                <span class="strip-label" data-i18n="motionLabel">모션</span>
                 <div id="studio-motions" class="bg-pills" role="group" aria-label="캐릭터 움직임 모션">
-                  <button type="button" class="is-active" data-motion="none">정지</button>
-                  <button type="button" data-motion="idle">대기</button>
-                  <button type="button" data-motion="walk">걷기</button>
-                  <button type="button" data-motion="run">달리기</button>
+                  <button type="button" class="is-active" data-motion="none" data-i18n="motNone">정지</button>
+                  <button type="button" data-motion="idle" data-i18n="motIdle">대기</button>
+                  <button type="button" data-motion="walk" data-i18n="motWalk">걷기</button>
+                  <button type="button" data-motion="run" data-i18n="motRun">달리기</button>
                 </div>
-                <button type="button" id="btn-motion-all" class="btn-mini-clear" title="현재 모션을 주인공과 추가 인물 모두에 일괄 적용">👥 전원 동일</button>
+                <button type="button" id="btn-motion-all" class="btn-mini-clear" data-i18n="btnMotionAll" title="현재 모션을 주인공과 추가 인물 모두에 일괄 적용">👥 전원 동일</button>
               </div>
               <div class="strip-group">
                 <span class="strip-label"><span data-i18n="lensShort">렌즈</span> <strong id="lens-val" class="mono">35mm</strong></span>
@@ -331,14 +331,14 @@
                   <option value="9:16" data-i18n="aspect916">9:16 세로 (쇼츠)</option>
                 </select>
                 <select id="previs-duration" aria-label="영상 길이">
-                  <option value="3">3초</option>
-                  <option value="5" selected>5초</option>
-                  <option value="8">8초 (롱테이크)</option>
-                  <option value="15">15초 (롱테이크)</option>
-                  <option value="24">24초 (최대)</option>
+                  <option value="3" data-i18n="dur3s">3초</option>
+                  <option value="5" selected data-i18n="dur5s">5초</option>
+                  <option value="8" data-i18n="dur8s">8초 (롱테이크)</option>
+                  <option value="15" data-i18n="dur15s">15초 (롱테이크)</option>
+                  <option value="24" data-i18n="dur24s">24초 (최대)</option>
                   <option value="timeline" id="previs-dur-timeline" hidden>타임라인 길이 (6.0초)</option>
                 </select>
-                <button type="button" id="btn-export-previs" class="btn-previs-export">프리비즈 영상 저장 ↓</button>
+                <button type="button" id="btn-export-previs" class="btn-previs-export" data-i18n="btnExportPrevis">프리비즈 영상 저장 ↓</button>
                 <button type="button" id="btn-export-still-png" class="btn-previs-copy" data-i18n="btnExportStillPng" title="UI·미니맵을 제외한 순수 3D 구도 PNG 저장 (이미지 생성 레퍼런스용)">구도 PNG</button>
                 <button type="button" id="btn-export-depth-png" class="btn-previs-copy" title="ComfyUI / ControlNet Depth용 깊이 맵 PNG 즉시 추출">Depth PNG</button>
                 <button type="button" id="btn-export-openpose-png" class="btn-previs-copy" title="ComfyUI / ControlNet OpenPose COCO-18 스켈레톤 PNG 즉시 추출">OpenPose PNG</button>
@@ -350,21 +350,21 @@
                   <strong id="controlnet-preview-label" style="display:block;color:#e2f855;margin-bottom:2px;">ControlNet 추출 완료</strong>
                   <span id="controlnet-preview-meta" style="color:#9aa3b2;"></span>
                 </div>
-                <button type="button" id="btn-controlnet-preview-close" class="btn-mini-clear">닫기</button>
+                <button type="button" id="btn-controlnet-preview-close" class="btn-mini-clear" data-i18n="btnClose">닫기</button>
               </div>
             </div>
 
             <div class="stage-builder" id="stage-builder" aria-label="3D 상황 연출 및 오브제 배치">
               <div class="stage-head">
-                <span class="stage-title">🎭 3D 상황 연출 · 오브제/마네킹 추가 <small id="stage-count-badge" class="mono">0/6개</small></span>
-                <button type="button" id="btn-stage-clear" class="btn-mini-clear" hidden>전체 비우기</button>
+                <span class="stage-title"><span data-i18n="stageTitleLbl">🎭 3D 상황 연출 · 오브제/마네킹 추가</span> <small id="stage-count-badge" class="mono">0/6개</small></span>
+                <button type="button" id="btn-stage-clear" class="btn-mini-clear" data-i18n="stageClearBtn" hidden>전체 비우기</button>
               </div>
               <div class="stage-row">
-                <span class="stage-sub-lbl">상황 프리셋</span>
+                <span class="stage-sub-lbl" data-i18n="stagePresetLbl">상황 프리셋</span>
                 <div id="stage-presets" class="stage-presets"></div>
               </div>
               <div class="stage-row">
-                <span class="stage-sub-lbl">오브제 추가</span>
+                <span class="stage-sub-lbl" data-i18n="stageAddLbl">오브제 추가</span>
                 <div id="stage-add-btns" class="stage-add-btns"></div>
               </div>
               <div id="stage-prop-chips" class="stage-prop-chips" hidden></div>
@@ -487,7 +487,7 @@
                     <button type="button" class="style-pill" data-pstyle="structured" data-i18n="styleStructured">상세 구조화</button>
                     <button type="button" class="style-pill" data-pstyle="still" data-i18n="styleStill">📷 이미지 구도 (정지컷)</button>
                   </div>
-                  <button type="button" id="btn-previs-bridge" class="previs-bridge-pill" aria-pressed="false" title="3D 프리비즈 MP4를 AI 스튜디오(Omni/Veo/Kling)에 첨부할 때 실사 유지 + 카메라 동선만 따르도록 안내 문구 추가">🎬 프리비즈 연동 문구</button>
+                  <button type="button" id="btn-previs-bridge" class="previs-bridge-pill" aria-pressed="false" data-i18n="btnPrevisBridge" title="3D 프리비즈 MP4를 AI 스튜디오(Omni/Veo/Kling)에 첨부할 때 실사 유지 + 카메라 동선만 따르도록 안내 문구 추가">🎬 프리비즈 연동 문구</button>
                 </div>
                 <div class="output-head-right">
                   <div id="merged-tags" class="merged-tags"></div>
@@ -548,7 +548,7 @@
                 <button id="btn-zoom-in" class="zoom-step-btn" type="button" title="+">+</button>
               </div>
               <div class="side-quick-row" id="side-zoom-presets">
-                <button class="quick-pill" type="button" data-zoom-factor="0.32">풀샷</button>
+                <button class="quick-pill" type="button" data-zoom-factor="0.32" data-i18n="zoomFull">풀샷</button>
                 <button class="quick-pill" type="button" data-zoom-factor="0.62" data-i18n="zoomP0">와이드</button>
                 <button class="quick-pill is-active" type="button" data-zoom-factor="1.00" data-i18n="zoomP1">미디엄</button>
                 <button class="quick-pill" type="button" data-zoom-factor="1.54" data-i18n="zoomP2">클로즈업</button>
@@ -577,11 +577,11 @@
             </div>
             <input id="move-search" class="side-search" type="search" placeholder="100종 기법 검색 (쿠브릭, 드로니, 전장, OTS, 버티고...)" aria-label="카메라 기법 빠른 검색" />
             <div id="move-quick-tags" class="move-quick-tags" aria-label="인기 기법 빠른 검색">
-              <button type="button" class="move-qtag" data-qtag="불릿">#불릿타임</button>
-              <button type="button" class="move-qtag" data-qtag="나선">#나선</button>
-              <button type="button" class="move-qtag" data-qtag="드론">#드론</button>
-              <button type="button" class="move-qtag" data-qtag="돌리">#돌리</button>
-              <button type="button" class="move-qtag" data-qtag="오빗">#오빗</button>
+              <button type="button" class="move-qtag" data-qtag="불릿" data-i18n="qtag0">#불릿타임</button>
+              <button type="button" class="move-qtag" data-qtag="나선" data-i18n="qtag1">#나선</button>
+              <button type="button" class="move-qtag" data-qtag="드론" data-i18n="qtag2">#드론</button>
+              <button type="button" class="move-qtag" data-qtag="돌리" data-i18n="qtag3">#돌리</button>
+              <button type="button" class="move-qtag" data-qtag="오빗" data-i18n="qtag4">#오빗</button>
             </div>
             <div id="move-group-tabs" class="side-group-tabs"></div>
             <div id="studio-move-groups" class="move-groups"></div>
@@ -646,7 +646,7 @@
           <li>
             <span class="img-step-num">STEP 2</span>
             <h4 data-i18n="imgStep2Title">인물 배치 · 포즈 · 카메라 각도 맞추기</h4>
-            <p data-i18n="imgStep2Desc">필요에 따라 + 사람 추가로 2인 이상 장면을 만들고, 화면서 위치 이동 / 방향 회전과 20종 포즈를 지정합니다. 마우스 드래그와 휠로 하이앵글·로우앵글·클로즈업을 맞추세요. 마네킹 얼굴의 눈 표시로 앞면과 뒤통수 방향을 한눈에 구분할 수 있습니다.</p>
+            <p data-i18n="imgStep2Desc">필요에 따라 + 사람 추가로 2인 이상 장면을 만들고, 화면에서 위치 이동 / 방향 회전과 20종 포즈를 지정합니다. 마우스 드래그와 휠로 하이앵글·로우앵글·클로즈업을 맞추세요. 마네킹 얼굴의 눈 표시로 앞면과 뒤통수 방향을 한눈에 구분할 수 있습니다.</p>
           </li>
           <li>
             <span class="img-step-num">STEP 3</span>
@@ -709,7 +709,7 @@
     <footer class="site-footer">
       <div data-i18n="footer1">Zero Work Studio · 3D 카메라 연출 시뮬레이터 &amp; I2V 영문 프롬프트 빌더</div>
       <div data-i18n="footer2">100종 3D 카메라 무빙 · 마우스 드래그/휠 실시간 시점 동기화 · 한국어·English·日本語·中文 지원 · 100% 브라우저 로컬 처리</div>
-      <nav style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;margin-top:8px;font-size:12px;" aria-label="Zero Work Studio Tools">
+      <nav id="camera-footer-nav" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;margin-top:8px;font-size:12px;" aria-label="Zero Work Studio Tools">
         <a href="/" style="color:inherit;text-decoration:none;opacity:0.85;">AI 사진 업스케일 · 누끼</a>
         <a href="/depth-3d/" style="color:inherit;text-decoration:none;opacity:0.85;">3D 입체 사진</a>
         <a href="/motion-gif/" style="color:inherit;text-decoration:none;opacity:0.85;">GIF · 동영상 변환</a>

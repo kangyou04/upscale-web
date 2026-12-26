@@ -549,15 +549,16 @@
         b.classList.toggle("is-active", curMotion === "none" && b.dataset.pose === curPose);
       });
       const selEl = $("studio-pose-select");
-      if (selEl && !selEl.dataset.ready && Studio3D.POSES) {
-        selEl.dataset.ready = "1";
+      if (selEl && selEl.dataset.readyLang !== activeLang && Studio3D.POSES) {
+        selEl.dataset.readyLang = activeLang;
         const groups = [...new Set(Studio3D.POSES.map((p) => p.group))];
         selEl.innerHTML = groups.map((grp) => {
+          const grpLabel = I18N.tPoseGroup ? I18N.tPoseGroup(grp, activeLang) : grp;
           const opts = Studio3D.POSES
             .filter((p) => p.group === grp)
-            .map((p, idx) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
+            .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(I18N.tPose ? I18N.tPose(p, activeLang) : p.label)}</option>`)
             .join("");
-          return `<optgroup label="${escapeHtml(grp)} (${Studio3D.POSES.filter((p) => p.group === grp).length})">${opts}</optgroup>`;
+          return `<optgroup label="${escapeHtml(grpLabel)} (${Studio3D.POSES.filter((p) => p.group === grp).length})">${opts}</optgroup>`;
         }).join("");
       }
       if (selEl) selEl.value = curPose;
@@ -580,10 +581,18 @@
   }
 
   // ==================== APPLY LANGUAGE ====================
-  function applyLanguage(lang) {
+  function applyLanguage(lang, syncUrl = false) {
     if (!I18N.SUPPORTED_LANGS.includes(lang)) lang = "ko";
     activeLang = lang;
     try { localStorage.setItem("cineprompt.lang", lang); } catch {}
+    if (syncUrl) {
+      try {
+        const u = new URL(window.location.href);
+        if (lang === "ko") u.searchParams.delete("lang");
+        else u.searchParams.set("lang", lang);
+        window.history.replaceState(null, "", `${u.pathname}${u.search}${u.hash}`);
+      } catch {}
+    }
     document.documentElement.lang = I18N.HTML_LANG[lang] || lang;
 
     const d = ui();
@@ -596,6 +605,27 @@
 
     $("scene-input").placeholder = d.scenePlaceholder;
     $("move-search").placeholder = d.searchPlaceholder;
+    if ($("preset-name-input") && d.presetNamePlaceholder) {
+      $("preset-name-input").placeholder = d.presetNamePlaceholder;
+    }
+    if (Array.isArray(d.qtagValues)) {
+      $("move-quick-tags")?.querySelectorAll(".move-qtag").forEach((b, idx) => {
+        if (d.qtagValues[idx]) b.dataset.qtag = d.qtagValues[idx];
+      });
+    }
+    const camFooterNav = $("camera-footer-nav");
+    if (camFooterNav && Array.isArray(d.footerLinks)) {
+      const q = lang === "ko" ? "" : `?lang=${lang}`;
+      camFooterNav.querySelectorAll("a").forEach((a, idx) => {
+        if (d.footerLinks[idx]) a.textContent = d.footerLinks[idx];
+        const rawHref = (a.getAttribute("href") || "").split("?")[0];
+        if (rawHref === "/" || /^\/(en|ja|zh)$/.test(rawHref)) {
+          a.setAttribute("href", lang === "ko" ? "/" : `/${lang}`);
+        } else if (rawHref.endsWith("/")) {
+          a.setAttribute("href", `${rawHref}${q}`);
+        }
+      });
+    }
 
     $("lang-pills").querySelectorAll("[data-lang]").forEach((b) => {
       b.classList.toggle("is-active", b.dataset.lang === lang);
@@ -606,12 +636,16 @@
     if (studio) {
       const playing = studio.getState().playing;
       $("studio-play-btn").textContent = playing ? d.playOn : d.playOff;
+      syncPlayButtons(playing);
       studio.setLang(lang);
     }
 
     updateThemeButton();
     renderAtmospheres();
     renderModels();
+    renderDualCamBar();
+    renderUserPresets();
+    renderStageBuilder();
     renderStudioControls();
     updateOutputModeLabels();
     updateStudioPrompt();
@@ -620,7 +654,7 @@
 
   // ==================== EVENT BINDINGS ====================
   $("lang-pills").querySelectorAll("[data-lang]").forEach((btn) => {
-    btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
+    btn.addEventListener("click", () => applyLanguage(btn.dataset.lang, true));
   });
 
   $("theme-toggle-btn").addEventListener("click", () => {
@@ -690,9 +724,10 @@
     const totalDur = Math.max(0.8, Number(st.seqTotalDuration) || seq.reduce((acc, s) => acc + (Number(s.duration) || 3), 0) || 3);
     if (tlOption && durSel) {
       tlOption.hidden = seq.length < 2;
-      tlOption.textContent = totalDur > 24
-        ? `타임라인 길이 (${totalDur.toFixed(1)}초 → 24초 MP4 상한)`
-        : `타임라인 길이 (${totalDur.toFixed(1)}초)`;
+      const d = ui();
+      tlOption.textContent = typeof d.durTimeline === "function"
+        ? d.durTimeline(totalDur.toFixed(1))
+        : (totalDur > 24 ? `타임라인 길이 (${totalDur.toFixed(1)}초 → 24초 MP4 상한)` : `타임라인 길이 (${totalDur.toFixed(1)}초)`);
       if (seq.length >= 2 && !hasManualPrevisDuration) {
         durSel.value = "timeline";
       } else if (seq.length < 2 && durSel.value === "timeline") {
@@ -859,19 +894,20 @@
     renderLongtakeTimeline(st);
 
     if (badgeEl) {
+      const d = ui();
       const totalTxt = (st.seqTotalDuration || 0).toFixed(1);
       badgeEl.textContent = isPreviewingSingle
-        ? `기법 미리보기 · (${seq.length}컷 대기)`
+        ? (typeof d.longtakePreviewBadge === "function" ? d.longtakePreviewBadge(seq.length) : `기법 미리보기 · (${seq.length}컷 대기)`)
         : editIdx >= 0 && seq[editIdx]
-        ? `${editIdx + 1}번 컷 편집 · ${(Number(seq[editIdx].duration) || 3).toFixed(1)}s`
-        : seq.length >= 2 ? `${seq.length}단계 · 총 ${totalTxt}초`
-        : seq.length === 1 ? "1단계 대기"
-        : "단독 모드";
+        ? (typeof d.longtakeEditBadge === "function" ? d.longtakeEditBadge(editIdx + 1, (Number(seq[editIdx].duration) || 3).toFixed(1)) : `${editIdx + 1}번 컷 편집 · ${(Number(seq[editIdx].duration) || 3).toFixed(1)}s`)
+        : seq.length >= 2 ? (typeof d.longtakeMulti === "function" ? d.longtakeMulti(seq.length, totalTxt) : `${seq.length}단계 · 총 ${totalTxt}초`)
+        : seq.length === 1 ? (d.longtakeWait1 || "1단계 대기")
+        : (d.longtakeSingle || "단독 모드");
       badgeEl.classList.toggle("is-multi", !isPreviewingSingle && (seq.length >= 2 || editIdx >= 0));
     }
 
     if (!seq.length) {
-      trackEl.innerHTML = `<span class="longtake-empty">오른쪽 기법의 <strong>+</strong> 버튼이나 <strong>+ 현재 기법 담기</strong>로 2~8개 무빙을 순서대로 이어붙여 보세요</span>`;
+      trackEl.innerHTML = `<span class="longtake-empty">${ui().longtakeEmptyHtml || "오른쪽 기법의 <strong>+</strong> 버튼이나 <strong>+ 현재 기법 담기</strong>로 2~8개 무빙을 순서대로 이어붙여 보세요"}</span>`;
       return;
     }
 
@@ -1164,14 +1200,15 @@
     trackCameraEvent("camera_previs_export", { aspect, duration: rawDurVal });
     const durationSec = rawDurVal === "timeline" ? "timeline" : (Number(rawDurVal) || 5);
     const origText = previsBtn.textContent;
+    const d = ui();
     previsBtn.disabled = true;
-    previsBtn.textContent = "렌더링 중 0%";
+    previsBtn.textContent = typeof d.renderingPct === "function" ? d.renderingPct(0) : "렌더링 중 0%";
     try {
       const result = await studio.exportPrevisVideo({
         aspect,
         durationSec,
         onProgress: (pct) => {
-          previsBtn.textContent = `렌더링 중 ${pct}%`;
+          previsBtn.textContent = typeof d.renderingPct === "function" ? d.renderingPct(pct) : `렌더링 중 ${pct}%`;
         },
       });
       if (!result) return;
@@ -1185,7 +1222,7 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2500);
-      showToast(`3D 프리비즈 영상 저장 완료 (${result.ext.toUpperCase()} · ${result.sizeKb}KB)`);
+      showToast(typeof d.previsSavedToast === "function" ? d.previsSavedToast(result.ext.toUpperCase(), result.sizeKb) : `3D 프리비즈 영상 저장 완료 (${result.ext.toUpperCase()} · ${result.sizeKb}KB)`);
     } catch (err) {
       showToast(err?.message || "영상 저장에 실패했습니다");
     } finally {
@@ -1285,7 +1322,7 @@
       if (!studio?.exportCleanFramePng || stillPngBtn.disabled) return;
       const origLabel = stillPngBtn.textContent;
       stillPngBtn.disabled = true;
-      stillPngBtn.textContent = "캡처 중...";
+      stillPngBtn.textContent = ui().capturingBtn || "캡처 중...";
       try {
         const aspect = $("previs-aspect")?.value || "16:9";
         const res = await studio.exportCleanFramePng({ aspect });
@@ -1299,7 +1336,7 @@
           a.remove();
           setTimeout(() => URL.revokeObjectURL(url), 15000);
           trackCameraEvent("camera_export_still_png", { aspect, width: res.width, height: res.height });
-          showToast(`📷 UI 제외 구도 PNG 저장 완료 (${res.width}×${res.height})`);
+          showToast(typeof ui().stillSavedToast === "function" ? ui().stillSavedToast(res.width, res.height) : `📷 UI 제외 구도 PNG 저장 완료 (${res.width}×${res.height})`);
         }
       } catch (err) {
         showToast(err?.message || "구도 PNG 저장 실패");
@@ -1326,7 +1363,7 @@
       if (!studio?.[methodName] || btn.disabled) return;
       const origLabel = btn.textContent;
       btn.disabled = true;
-      btn.textContent = "추출 중...";
+      btn.textContent = ui().extractingBtn || "추출 중...";
       try {
         const aspect = $("previs-aspect")?.value || "16:9";
         const res = await studio[methodName]({ aspect });
@@ -1457,7 +1494,7 @@
       vpBtn.classList.toggle("is-playing", playing);
       vpBtn.classList.toggle("is-paused", !playing);
       vpBtn.setAttribute("aria-pressed", String(playing));
-      vpBtn.textContent = playing ? "⏸ 멈춤" : "▶ 재생";
+      vpBtn.textContent = playing ? (d.vpPause || "⏸ 멈춤") : (d.vpPlay || "▶ 재생");
     }
   }
 
@@ -1617,15 +1654,16 @@
     if (!presetsEl || !addBtnsEl) return;
 
     if (badge) {
-      badge.textContent = `${props.length}/${maxProps}개`;
+      const d = ui();
+      badge.textContent = typeof d.stageCountFmt === "function" ? d.stageCountFmt(props.length, maxProps) : `${props.length}/${maxProps}개`;
       badge.classList.toggle("is-active-count", props.length > 0);
     }
     if (clearBtn) clearBtn.hidden = props.length === 0;
 
-    if (!presetsEl.dataset.ready) {
-      presetsEl.dataset.ready = "1";
+    if (presetsEl.dataset.readyLang !== activeLang) {
+      presetsEl.dataset.readyLang = activeLang;
       presetsEl.innerHTML = (Studio3D.SCENE_PRESETS || [])
-        .map((pr) => `<button type="button" class="stage-preset-btn ${activeScenePreset === pr.id ? "is-active" : ""}" data-scene-preset="${escapeHtml(pr.id)}">${escapeHtml(pr.label)}</button>`)
+        .map((pr) => `<button type="button" class="stage-preset-btn ${activeScenePreset === pr.id ? "is-active" : ""}" data-scene-preset="${escapeHtml(pr.id)}">${escapeHtml(I18N.tScenePreset ? I18N.tScenePreset(pr, activeLang) : pr.label)}</button>`)
         .join("");
       presetsEl.querySelectorAll("[data-scene-preset]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1642,10 +1680,10 @@
       });
     }
 
-    if (!addBtnsEl.dataset.ready) {
-      addBtnsEl.dataset.ready = "1";
+    if (addBtnsEl.dataset.readyLang !== activeLang) {
+      addBtnsEl.dataset.readyLang = activeLang;
       addBtnsEl.innerHTML = (Studio3D.SCENE_PROPS || [])
-        .map((sp) => `<button type="button" class="stage-add-btn" data-prop-add="${escapeHtml(sp.id)}">+ ${sp.icon} ${escapeHtml(sp.label)}</button>`)
+        .map((sp) => `<button type="button" class="stage-add-btn" data-prop-add="${escapeHtml(sp.id)}">+ ${sp.icon} ${escapeHtml(I18N.tSceneProp ? I18N.tSceneProp(sp, activeLang) : sp.label)}</button>`)
         .join("");
       addBtnsEl.querySelectorAll("[data-prop-add]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1667,15 +1705,17 @@
       const hasHeroMoved = Math.abs(st.heroX || 0) > 0.05 || Math.abs(st.heroZ || 0) > 0.05 || Math.abs(st.heroRotDeg || 0) > 1;
       const showChips = props.length > 0 || st.selectedPropId === "__hero__" || hasHeroMoved;
       chipsEl.hidden = !showChips;
-      const chipsSig = `${st.selectedPropId || ""}|${props.map((p) => `${p.uid}:${p.type}`).join(",")}`;
+      const chipsSig = `${activeLang}|${st.selectedPropId || ""}|${props.map((p) => `${p.uid}:${p.type}`).join(",")}`;
       if (showChips && chipsEl.dataset.chipsSig !== chipsSig) {
         chipsEl.dataset.chipsSig = chipsSig;
-        const heroChip = `<span class="stage-prop-chip ${st.selectedPropId === "__hero__" ? "is-selected" : ""}" data-prop-sel="__hero__">🎯 기본 주인공</span>`;
+        const heroLbl = activeLang === "en" ? "🎯 Main Subject" : activeLang === "ja" ? "🎯 メイン被写体" : activeLang === "zh" ? "🎯 主角人偶" : "🎯 기본 주인공";
+        const heroChip = `<span class="stage-prop-chip ${st.selectedPropId === "__hero__" ? "is-selected" : ""}" data-prop-sel="__hero__">${heroLbl}</span>`;
         const propChips = props
           .map((p, idx) => {
             const spec = (Studio3D.SCENE_PROPS || []).find((s) => s.id === p.type);
             const isSel = p.uid === st.selectedPropId;
-            return `<span class="stage-prop-chip ${isSel ? "is-selected" : ""}" data-prop-sel="${escapeHtml(p.uid)}">${spec?.icon || "📦"} ${idx + 1}. ${escapeHtml(spec?.label || p.type)}<button type="button" class="seq-step-del" data-prop-del="${escapeHtml(p.uid)}" aria-label="오브제 삭제">×</button></span>`;
+            const pLabel = spec ? (I18N.tSceneProp ? I18N.tSceneProp(spec, activeLang) : spec.label) : p.type;
+            return `<span class="stage-prop-chip ${isSel ? "is-selected" : ""}" data-prop-sel="${escapeHtml(p.uid)}">${spec?.icon || "📦"} ${idx + 1}. ${escapeHtml(pLabel)}<button type="button" class="seq-step-del" data-prop-del="${escapeHtml(p.uid)}" aria-label="Delete">×</button></span>`;
           })
           .join("");
         chipsEl.innerHTML = heroChip + propChips;
@@ -1745,15 +1785,16 @@
             b.classList.toggle("is-active", curPropMotion === "none" && b.dataset.propPose === curPropPose);
           });
           const pSel = $("prop-pose-select");
-          if (pSel && !pSel.dataset.ready && Studio3D.POSES) {
-            pSel.dataset.ready = "1";
+          if (pSel && pSel.dataset.readyLang !== activeLang && Studio3D.POSES) {
+            pSel.dataset.readyLang = activeLang;
             const groups = [...new Set(Studio3D.POSES.map((p) => p.group))];
             pSel.innerHTML = groups.map((grp) => {
+              const grpLabel = I18N.tPoseGroup ? I18N.tPoseGroup(grp, activeLang) : grp;
               const opts = Studio3D.POSES
                 .filter((p) => p.group === grp)
-                .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
+                .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(I18N.tPose ? I18N.tPose(p, activeLang) : p.label)}</option>`)
                 .join("");
-              return `<optgroup label="${escapeHtml(grp)}">${opts}</optgroup>`;
+              return `<optgroup label="${escapeHtml(grpLabel)}">${opts}</optgroup>`;
             }).join("");
           }
           if (pSel) pSel.value = curPropPose;
@@ -1850,10 +1891,13 @@
     const ds = studio.getDualState();
     const topBtn = $("btn-dual-toggle-top");
     const bar = $("dual-cam-bar");
+    const d = ui();
     if (topBtn) {
       topBtn.classList.toggle("is-on", ds.enabled);
       topBtn.setAttribute("aria-pressed", String(ds.enabled));
-      topBtn.textContent = ds.enabled ? `⚖ 듀얼 비교 중 (${ds.activeSlot})` : "⚖ 듀얼 비교";
+      topBtn.textContent = ds.enabled
+        ? (typeof d.dualCompareOn === "function" ? d.dualCompareOn(ds.activeSlot) : `⚖ 듀얼 비교 중 (${ds.activeSlot})`)
+        : (d.dualCompareOff || "⚖ 듀얼 비교");
     }
     if (!bar) return;
     bar.hidden = !ds.enabled;
@@ -1872,15 +1916,15 @@
     if (syncBtn) {
       syncBtn.classList.toggle("is-sync-on", Boolean(ds.sync));
       syncBtn.setAttribute("aria-pressed", String(Boolean(ds.sync)));
-      syncBtn.textContent = ds.sync ? "🔗 A/B 싱크 ON" : "🔗 A/B 싱크";
+      syncBtn.textContent = ds.sync ? (d.dualSyncOnBtn || "🔗 A/B 싱크 ON") : (d.dualSyncOffBtn || "🔗 A/B 싱크");
     }
     const copyBtn = $("btn-dual-copy-ab");
     if (copyBtn) {
-      copyBtn.textContent = ds.activeSlot === "A" ? "A→B 복제" : "B→A 복제";
+      copyBtn.textContent = typeof d.dualCloneBtn === "function" ? d.dualCloneBtn(ds.activeSlot) : (ds.activeSlot === "A" ? "A→B 복제" : "B→A 복제");
     }
     const commitBtn = $("btn-dual-commit");
     if (commitBtn) {
-      commitBtn.textContent = `CAM ${ds.activeSlot} 확정`;
+      commitBtn.textContent = typeof d.dualCommitBtn === "function" ? d.dualCommitBtn(ds.activeSlot) : `CAM ${ds.activeSlot} 확정`;
     }
 
     const sumA = $("dual-summary-a");
@@ -1891,8 +1935,8 @@
     const hintEl = bar.querySelector(".dual-cam-hint");
     if (hintEl) {
       hintEl.textContent = ds.layout === "wipe"
-        ? "가운데 슬라이더(◀▶)를 좌우로 드래그해 A/B 컷을 겹쳐 비교하세요 · CAM A/B 버튼으로 활성 카메라 전환"
-        : "좌/우 화면을 각각 클릭·드래그·휠로 독립 조작하거나, 오른쪽 기법·렌즈·내 프리셋을 활성 카메라에 바로 적용해 비교하세요";
+        ? (d.dualHintWipe || "가운데 슬라이더(◀▶)를 좌우로 드래그해 A/B 컷을 겹쳐 비교하세요 · CAM A/B 버튼으로 활성 카메라 전환")
+        : (d.dualHintSide || "좌/우 화면을 각각 클릭·드래그·휠로 독립 조작하거나, 오른쪽 기법·렌즈·내 프리셋을 활성 카메라에 바로 적용해 비교하세요");
     }
   }
 
@@ -2044,7 +2088,7 @@
     if (!listEl) return;
 
     if (!userPresets.length) {
-      listEl.innerHTML = `<span class="user-preset-empty">마음에 드는 카메라 각도·렌즈·기법 세팅을 저장해 두고 원클릭으로 불러오세요 (듀얼 모드에서는 활성 카메라 A/B에 즉시 적용)</span>`;
+      listEl.innerHTML = `<span class="user-preset-empty">${escapeHtml(ui().userPresetEmpty || "마음에 드는 카메라 각도·렌즈·기법 세팅을 저장해 두고 원클릭으로 불러오세요 (듀얼 모드에서는 활성 카메라 A/B에 즉시 적용)")}</span>`;
       return;
     }
 
@@ -2433,7 +2477,8 @@
     if (hud) {
       const st = studio?.getState?.();
       const lens = st?.lens ?? st?.focalLength ?? $("side-lens")?.value ?? 35;
-      hud.textContent = `${lens}mm · ${activeVfAspect}${showVfThirds ? " · 3분할" : ""}`;
+      const thirdsLbl = ui().thirdsShort || "3분할";
+      hud.textContent = `${lens}mm · ${activeVfAspect}${showVfThirds ? ` · ${thirdsLbl}` : ""}`;
     }
   }
 

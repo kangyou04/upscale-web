@@ -53,7 +53,51 @@ const MATERIALS = {
 };
 
 const STUDIO_I18N = {
+  ko: {
+    pageTitle: "무료 3D 텍스트 · 로고 PNG 메이커 | Zero Work Studio",
+    brandTitle: "3D 텍스트 · 로고",
+    statusLocal: "기기 내 100% 로컬 WebGL 처리",
+    size2k: "2K 정사각 (2048)", sizeFhd: "FHD 가로 (1920×1080)", size4k: "4K 초고화질 (3840×2160)",
+    fontLoading: "한글 3D 폰트 불러오는 중...",
+    textPlaceholder: "여기에 문구를 입력하세요",
+    fontBlackhan: "검은고딕 (썸네일 임팩트)", fontJua: "주아체 (둥근 3D · 젤리)", fontDohyeon: "도현체 (깔끔 타이틀)",
+    matGold: "골드", matChrome: "크롬", matLiquid: "액체 크롬", matHolo: "홀로그램", matPrism: "크리스탈 굴절",
+    matNeontube: "네온 튜브", matLime: "네온 라임", matClay: "젤리/클레이", matGlass: "유리 글래스", matNeon: "퍼플 메탈",
+    renderErr: (e) => `렌더링 오류: ${e}`,
+    customFontOpt: (n) => `내 폰트 (${n})`,
+    fontErr: (e) => `폰트 오류: ${e}`,
+    imgTracing: "이미지 윤곽을 3D로 변환 중...",
+    imgTraceDone: "3D 입체 변환 완료 · 미리보기에서 바로 돌려보세요",
+    imgTraceErr: (e) => `변환 실패: ${e}`,
+    noVideoRec: "이 브라우저는 영상 녹화를 지원하지 않습니다 (최신 Chrome/Edge 권장)",
+    videoRendering: (p) => `회전 영상 렌더링 중... ${p}%`,
+    videoEncoding: (p) => `회전 영상 초고속 인코딩 중... ${p}%`,
+    savingPct: (p) => `저장 중 ${p}%`,
+    videoErr: (e) => `영상 저장 오류: ${e}`,
+    footerLinks: ["AI 사진 업스케일 · 누끼", "3D 입체 사진", "GIF · 동영상 변환", "3D 카메라 프롬프트", "AI 성우 · 자막", "리릭 뮤직", "개인정보처리방침"],
+  },
   en: {
+    pageTitle: "Free 3D Text & Logo Transparent PNG Maker | Zero Work Studio",
+    brandTitle: "3D Text & Logo",
+    statusLocal: "100% Local In-Browser WebGL",
+    size2k: "2K Square (2048)", sizeFhd: "FHD 16:9 (1920×1080)", size4k: "4K Ultra HD (3840×2160)",
+    fontLoading: "Loading 3D display font...",
+    textPlaceholder: "Type your 3D text here",
+    fontBlackhan: "Black Han Sans (Bold Impact)", fontJua: "Jua Rounded (3D / Jelly)", fontDohyeon: "Do Hyeon (Clean Title)",
+    matGold: "Gold", matChrome: "Chrome", matLiquid: "Liquid Chrome", matHolo: "Hologram", matPrism: "Crystal Prism",
+    matNeontube: "Neon Tube", matLime: "Neon Lime", matClay: "Jelly / Clay", matGlass: "Clear Glass", matNeon: "Purple Metal",
+    renderErr: (e) => `Render error: ${e}`,
+    customFontOpt: (n) => `Custom (${n})`,
+    fontErr: (e) => `Font error: ${e}`,
+    imgTracing: "Tracing logo contour into 3D...",
+    imgTraceDone: "3D conversion complete · Drag to rotate",
+    imgTraceErr: (e) => `Conversion failed: ${e}`,
+    noVideoRec: "Video recording is not supported in this browser (use Chrome/Edge)",
+    videoRendering: (p) => `Rendering 3D video... ${p}%`,
+    videoEncoding: (p) => `Fast-encoding 3D video... ${p}%`,
+    savingPct: (p) => `Saving ${p}%`,
+    videoErr: (e) => `Video export error: ${e}`,
+    footerLinks: ["AI Photo Upscale & Cutout", "3D Depth Photo", "GIF & Video Studio", "3D Camera Prompt", "AI Voice & SRT", "Lyric Music", "Privacy Policy"],
     heroTitle: "3D Text & Logo Transparent PNG Right in Your Browser",
     heroDesc: "Turn text or SVG logos into 3D gold, chrome, glass, or clay objects and export crisp transparent PNGs up to 4K locally",
     bgChecker: "Transparent", bgDark: "Dark", bgLight: "Light", dlPng: "Save PNG ↓",
@@ -65,9 +109,9 @@ const STUDIO_I18N = {
     dragHint: "Left-drag: Rotate · Right-drag: Pan · Scroll: Zoom",
     dragHintTouch: "1 finger: Rotate · 2 fingers: Zoom/Pan",
     camFront: "Front", camHero: "Hero Angle", camLeft: "Left 30°", camRight: "Right 30°", camTop: "Top", camPan: "✋ Pan Mode", camSpin: "Auto Spin", camSweep: "✨ Light Sweep", camBloom: "✦ Neon Bloom", camWetStage: "🌊 Wet Floor",
-    modeText: "3D Text", modeSvg: "Logo · Icon (SVG)", textLabel: "3D Text (multi-line supported)",
+    modeText: "3D Text", modeSvg: "Logo · Image", textLabel: "3D Text (multi-line supported)",
     fontLabel: "Font", customFont: "+ Custom Font", iconLabel: "Built-in Icons",
-    svgUploadTitle: "Upload Your SVG Logo", svgUploadSub: "Click or drop an SVG to extrude in 3D",
+    svgUploadTitle: "Upload Logo Image (PNG · JPG · SVG)", svgUploadSub: "Click or drop to auto-extrude in 3D",
     matLabel: "3D Material Presets", frontColor: "Front Color", sideColor: "Side Color", randomColor: "🎲 Random",
     depthLabel: "Depth", bevelLabel: "Bevel", lightLabel: "Light Angle", roughLabel: "Roughness",
     sweepWidthLabel: "Sweep Width", sweepSpeedLabel: "Sweep Speed", sweepAngleLabel: "Sweep Angle",
@@ -91,6 +135,27 @@ const STUDIO_I18N = {
     specRecBrowser: "Latest Chrome / Edge / Safari (hardware acceleration on)",
   },
   ja: {
+    pageTitle: "無料 3Dテキスト・ロゴ透過PNGメーカー | Zero Work Studio",
+    brandTitle: "3Dテキスト・ロゴ",
+    statusLocal: "端末内100%ローカルWebGL処理",
+    size2k: "2K 正方形 (2048)", sizeFhd: "FHD 横長 (1920×1080)", size4k: "4K 超高画質 (3840×2160)",
+    fontLoading: "3Dフォントを読み込み中...",
+    textPlaceholder: "ここに文字を入力してください",
+    fontBlackhan: "Black Han（極太インパクト）", fontJua: "Jua（丸ゴシック・ジェリー）", fontDohyeon: "Do Hyeon（クリーン見出し）",
+    matGold: "ゴールド", matChrome: "クローム", matLiquid: "液体クローム", matHolo: "ホログラム", matPrism: "クリスタル屈折",
+    matNeontube: "ネオンチューブ", matLime: "ネオンライム", matClay: "ジェリー/クレイ", matGlass: "クリアガラス", matNeon: "パープルメタル",
+    renderErr: (e) => `レンダリングエラー: ${e}`,
+    customFontOpt: (n) => `自分のフォント (${n})`,
+    fontErr: (e) => `フォントエラー: ${e}`,
+    imgTracing: "画像の輪郭を3Dに変換中...",
+    imgTraceDone: "3D立体変換が完了しました · ドラッグで回転できます",
+    imgTraceErr: (e) => `変換エラー: ${e}`,
+    noVideoRec: "このブラウザは動画保存に対応していません（Chrome/Edge推奨）",
+    videoRendering: (p) => `回転動画をレンダリング中... ${p}%`,
+    videoEncoding: (p) => `回転動画を高速エンコード中... ${p}%`,
+    savingPct: (p) => `保存中 ${p}%`,
+    videoErr: (e) => `動画保存エラー: ${e}`,
+    footerLinks: ["AI写真高画質化・背景透過", "3D立体写真", "GIF・動画変換", "3Dカメラプロンプト", "AI音声・字幕", "リリック動画", "プライバシーポリシー"],
     heroTitle: "3Dテキスト・ロゴをブラウザで手軽に",
     heroDesc: "文字やSVGロゴをゴールド・クローム・ガラス・クレイ質感の3D立体に変換し、透過高画質PNGで即保存できます",
     bgChecker: "透過背景", bgDark: "ダーク", bgLight: "ライト", dlPng: "透過PNG保存 ↓",
@@ -102,9 +167,9 @@ const STUDIO_I18N = {
     dragHint: "左ドラッグ：回転 · 右ドラッグ：移動 · ホイール：拡大縮小",
     dragHintTouch: "1本指：回転 · 2本指：拡大/移動",
     camFront: "正面", camHero: "サムネ角度", camLeft: "左30°", camRight: "右30°", camTop: "上から", camPan: "✋ 移動モード", camSpin: "自動回転", camSweep: "✨ 光スウィープ", camBloom: "✦ ネオングロー", camWetStage: "🌊 濡れた床反射",
-    modeText: "3Dテキスト", modeSvg: "ロゴ・アイコン(SVG)", textLabel: "3Dテキスト（改行対応）",
+    modeText: "3Dテキスト", modeSvg: "ロゴ・画像", textLabel: "3Dテキスト（改行対応）",
     fontLabel: "フォント", customFont: "+ 自分のフォント", iconLabel: "プリセットアイコン",
-    svgUploadTitle: "SVGロゴをアップロード", svgUploadSub: "クリックまたはドロップで3D立体化",
+    svgUploadTitle: "ロゴ画像をアップロード (PNG · JPG · SVG)", svgUploadSub: "クリックまたはドロップで自動3D立体化",
     matLabel: "3D質感プリセット", frontColor: "前面カラー", sideColor: "側面カラー", randomColor: "🎲 ランダム",
     depthLabel: "厚み", bevelLabel: "角の丸み", lightLabel: "ライト角度", roughLabel: "光沢・粗さ",
     sweepWidthLabel: "スウィープ幅", sweepSpeedLabel: "スウィープ速度", sweepAngleLabel: "スウィープ角度",
@@ -128,6 +193,27 @@ const STUDIO_I18N = {
     specRecBrowser: "最新Chrome / Edge / Safari（ハードウェアアクセラレーション有効）",
   },
   zh: {
+    pageTitle: "免费 3D 立体文字与透明 PNG 标志生成器 | Zero Work Studio",
+    brandTitle: "3D 文字 · 标志",
+    statusLocal: "设备端 100% 本地 WebGL 渲染",
+    size2k: "2K 正方形 (2048)", sizeFhd: "FHD 横屏 (1920×1080)", size4k: "4K 超清 (3840×2160)",
+    fontLoading: "正在加载 3D 字体...",
+    textPlaceholder: "在此输入 3D 文字",
+    fontBlackhan: "Black Han（封面粗黑）", fontJua: "Jua（圆润立体·果冻）", fontDohyeon: "Do Hyeon（利落标题）",
+    matGold: "黄金", matChrome: "镀铬", matLiquid: "液态铬", matHolo: "全息镭射", matPrism: "水晶折射",
+    matNeontube: "霓虹灯管", matLime: "荧光青柠", matClay: "果冻/黏土", matGlass: "通透玻璃", matNeon: "暗紫金属",
+    renderErr: (e) => `渲染错误: ${e}`,
+    customFontOpt: (n) => `本地字体 (${n})`,
+    fontErr: (e) => `字体错误: ${e}`,
+    imgTracing: "正在将图片轮廓转换为 3D...",
+    imgTraceDone: "3D 立体转换完成 · 可直接在画面中拖拽旋转",
+    imgTraceErr: (e) => `转换失败: ${e}`,
+    noVideoRec: "当前浏览器不支持视频导出（推荐使用最新版 Chrome/Edge）",
+    videoRendering: (p) => `正在渲染旋转视频... ${p}%`,
+    videoEncoding: (p) => `正在高速编码旋转视频... ${p}%`,
+    savingPct: (p) => `保存中 ${p}%`,
+    videoErr: (e) => `视频导出错误: ${e}`,
+    footerLinks: ["AI 图片放大与抠图", "3D 景深照片", "GIF 与视频转换", "3D 运镜提示词", "AI 配音与字幕", "歌词视频", "隐私政策"],
     heroTitle: "在浏览器中直接生成 3D 立体文字与透明 PNG 标志",
     heroDesc: "将文字或 SVG 标志转换为金属、镀铬、玻璃或软糖 3D 质感，一键导出高达 4K 的透明背景 PNG",
     bgChecker: "透明网格", bgDark: "深色背景", bgLight: "浅色背景", dlPng: "保存透明 PNG ↓",
@@ -139,9 +225,9 @@ const STUDIO_I18N = {
     dragHint: "左键拖拽：旋转 · 右键拖拽：平移 · 滚轮：缩放",
     dragHintTouch: "单指：旋转 · 双指：缩放/平移",
     camFront: "正面", camHero: "封面角度", camLeft: "左 30°", camRight: "右 30°", camTop: "俯视", camPan: "✋ 平移模式", camSpin: "自动旋转", camSweep: "✨ 扫光特效", camBloom: "✦ 霓虹辉光", camWetStage: "🌊 湿地面反射",
-    modeText: "3D 文字", modeSvg: "标志 · 图标 (SVG)", textLabel: "输入 3D 文字（支持换行）",
+    modeText: "3D 文字", modeSvg: "标志 · 图片", textLabel: "输入 3D 文字（支持换行）",
     fontLabel: "字体", customFont: "+ 本地字体", iconLabel: "内置封面图标",
-    svgUploadTitle: "上传自定义 SVG 标志", svgUploadSub: "点击或拖入即可生成 3D 立体模型",
+    svgUploadTitle: "上传标志图片 (PNG · JPG · SVG)", svgUploadSub: "点击或拖入即可自动生成 3D 立体模型",
     matLabel: "3D 材质预设", frontColor: "正面颜色", sideColor: "侧面颜色", randomColor: "🎲 随机",
     depthLabel: "立体厚度", bevelLabel: "倒角圆润", lightLabel: "灯光角度", roughLabel: "光泽粗糙度",
     sweepWidthLabel: "扫光宽度", sweepSpeedLabel: "扫光速度", sweepAngleLabel: "扫光角度",
@@ -166,7 +252,9 @@ const STUDIO_I18N = {
   },
 };
 
-const pageLang = new URLSearchParams(window.location.search).get("lang") || "ko";
+const rawStudioLang = new URLSearchParams(window.location.search).get("lang") || "ko";
+const pageLang = STUDIO_I18N[rawStudioLang] ? rawStudioLang : "ko";
+const sDict = STUDIO_I18N[pageLang] || STUDIO_I18N.ko;
 const backStudioLink = $("back-studio-link");
 if (backStudioLink) {
   backStudioLink.href = pageLang === "ko" ? "/" : `/${pageLang}`;
@@ -196,15 +284,29 @@ window.addEventListener("storage", (e) => {
     syncStudio3dThemeBtn();
   }
 });
-if (STUDIO_I18N[pageLang]) {
+if (pageLang !== "ko" && STUDIO_I18N[pageLang]) {
   document.documentElement.lang = pageLang === "zh" ? "zh-CN" : pageLang;
   const dict = STUDIO_I18N[pageLang];
+  if (dict.pageTitle) document.title = dict.pageTitle;
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const k = el.dataset.i18n;
     if (dict[k]) el.textContent = dict[k];
   });
+  if (dict.textPlaceholder && $("text-input")) $("text-input").placeholder = dict.textPlaceholder;
   if (pageLang === "en" || pageLang === "ja" || pageLang === "zh") {
     $("text-input").value = "Zero Work\nStudio";
+  }
+}
+{
+  const footerNav = $("footer-nav");
+  if (footerNav && Array.isArray(sDict.footerLinks)) {
+    const q = pageLang === "ko" ? "" : `?lang=${pageLang}`;
+    footerNav.querySelectorAll("a").forEach((a, idx) => {
+      if (sDict.footerLinks[idx]) a.textContent = sDict.footerLinks[idx];
+      const href = a.getAttribute("href") || "";
+      if (href === "/") a.setAttribute("href", pageLang === "ko" ? "/" : `/${pageLang}`);
+      else if (href.endsWith("/") && q) a.setAttribute("href", `${href}${q}`);
+    });
   }
 }
 
@@ -493,7 +595,7 @@ async function getActiveFont() {
   if (state.fontKey === "__custom__" && state.customFont) return state.customFont;
   if (fontCache.has(state.fontKey)) return fontCache.get(state.fontKey);
   loaderEl.hidden = false;
-  loaderEl.textContent = "한글 3D 폰트 불러오는 중...";
+  loaderEl.textContent = sDict.fontLoading;
   const res = await fetch(FONT_URLS[state.fontKey]);
   if (!res.ok) throw new Error(`Font fetch failed (${res.status})`);
   const buf = await res.arrayBuffer();
@@ -1035,7 +1137,7 @@ async function rebuildMesh() {
     loaderEl.hidden = true;
   } catch (err) {
     loaderEl.hidden = false;
-    loaderEl.textContent = `렌더링 오류: ${err?.message || err}`;
+    loaderEl.textContent = sDict.renderErr(err?.message || err);
   }
 }
 
@@ -1149,12 +1251,12 @@ $("custom-font-file").addEventListener("change", async (e) => {
       opt.value = "__custom__";
       $("font-select").appendChild(opt);
     }
-    opt.textContent = `내 폰트 (${file.name.replace(/\.[^.]+$/, "")})`;
+    opt.textContent = sDict.customFontOpt(file.name.replace(/\.[^.]+$/, ""));
     $("font-select").value = "__custom__";
     rebuildMesh();
   } catch (err) {
     loaderEl.hidden = false;
-    loaderEl.textContent = `폰트 오류: ${err?.message || err}`;
+    loaderEl.textContent = sDict.fontErr(err?.message || err);
   }
 });
 
@@ -1191,7 +1293,7 @@ async function handleSvgFile(file) {
 
   try {
     loaderEl.hidden = false;
-    loaderEl.textContent = "이미지 윤곽을 3D로 변환 중...";
+    loaderEl.textContent = sDict.imgTracing;
     if (isSvg) {
       state.customRasterShapes = null;
       state.customSvgText = await file.text();
@@ -1200,10 +1302,10 @@ async function handleSvgFile(file) {
       state.customRasterShapes = await extractShapesFromRasterImage(file);
     }
     await rebuildMesh();
-    if (subEl) subEl.textContent = "3D 입체 변환 완료 · 미리보기에서 바로 돌려보세요";
+    if (subEl) subEl.textContent = sDict.imgTraceDone;
   } catch (err) {
     loaderEl.hidden = true;
-    if (subEl) subEl.textContent = `변환 실패: ${err?.message || err}`;
+    if (subEl) subEl.textContent = sDict.imgTraceErr(err?.message || err);
   }
 }
 $("svg-file").addEventListener("change", (e) => handleSvgFile(e.target.files?.[0]));
@@ -1453,7 +1555,7 @@ $("download-video-btn")?.addEventListener("click", async () => {
 
   if (!canFastMp4 && (!mimeType || typeof HTMLCanvasElement.prototype.captureStream !== "function")) {
     loaderEl.hidden = false;
-    loaderEl.textContent = "이 브라우저는 영상 녹화를 지원하지 않습니다 (최신 Chrome/Edge 권장)";
+    loaderEl.textContent = sDict.noVideoRec;
     setTimeout(() => { loaderEl.hidden = true; }, 3200);
     return;
   }
@@ -1479,7 +1581,7 @@ $("download-video-btn")?.addEventListener("click", async () => {
   state.autoSpin = false;
   btn.disabled = true;
   loaderEl.hidden = false;
-  loaderEl.textContent = "회전 영상 렌더링 중... 0%";
+  loaderEl.textContent = sDict.videoRendering(0);
 
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = outW;
@@ -1534,8 +1636,8 @@ $("download-video-btn")?.addEventListener("click", async () => {
           totalFrames,
           renderFrame: (i) => renderSpinFrame(i),
           onProgress: (pct) => {
-            loaderEl.textContent = `회전 영상 초고속 인코딩 중... ${pct}%`;
-            btn.textContent = `저장 중 ${pct}%`;
+            loaderEl.textContent = sDict.videoEncoding(pct);
+            btn.textContent = sDict.savingPct(pct);
           },
         });
         if (fast?.blob) {
@@ -1547,7 +1649,7 @@ $("download-video-btn")?.addEventListener("click", async () => {
 
     if (!blob) {
       if (!mimeType || typeof exportCanvas.captureStream !== "function") {
-        throw new Error("이 브라우저는 영상 녹화를 지원하지 않습니다 (최신 Chrome/Edge 권장)");
+        throw new Error(sDict.noVideoRec);
       }
       const stream = exportCanvas.captureStream(fps);
       const chunks = [];
@@ -1572,8 +1674,8 @@ $("download-video-btn")?.addEventListener("click", async () => {
 
         if (i % 5 === 0 || i === totalFrames - 1) {
           const pct = Math.min(100, Math.round(((i + 1) / totalFrames) * 100));
-          loaderEl.textContent = `회전 영상 렌더링 중... ${pct}%`;
-          btn.textContent = `저장 중 ${pct}%`;
+          loaderEl.textContent = sDict.videoRendering(pct);
+          btn.textContent = sDict.savingPct(pct);
         }
 
         const targetTime = t0 + (i + 1) * frameIntervalMs;
@@ -1604,7 +1706,7 @@ $("download-video-btn")?.addEventListener("click", async () => {
     trackEvent("studio3d_export_video", { mode: state.mode, motion, durationSec, bgMode, ext });
   } catch (err) {
     loaderEl.hidden = false;
-    loaderEl.textContent = `영상 저장 오류: ${err?.message || err}`;
+    loaderEl.textContent = sDict.videoErr(err?.message || err);
     await new Promise((r) => setTimeout(r, 2500));
   } finally {
     rootGroup.rotation.y = startRotY;
