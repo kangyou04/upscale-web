@@ -49,7 +49,7 @@ async function fetchCachedBytes(url, signal, onProgress, tag) {
   }
 
   const reader = res.body.getReader();
-  const chunks = [];
+  let bytes = new Uint8Array(total);
   let loaded = 0;
   while (true) {
     if (signal?.aborted) {
@@ -58,15 +58,17 @@ async function fetchCachedBytes(url, signal, onProgress, tag) {
     }
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
+    if (loaded + value.byteLength > bytes.length) {
+      const grown = new Uint8Array(Math.max(loaded + value.byteLength, bytes.length * 2));
+      grown.set(bytes.subarray(0, loaded), 0);
+      bytes = grown;
+    }
+    bytes.set(value, loaded);
     loaded += value.byteLength;
     onProgress?.({ stage: "face_download", tag, loaded, total, percent: Math.round((loaded / total) * 100) });
   }
-  const bytes = new Uint8Array(loaded);
-  let off = 0;
-  for (const ch of chunks) {
-    bytes.set(ch, off);
-    off += ch.byteLength;
+  if (loaded < bytes.length) {
+    bytes = bytes.subarray(0, loaded);
   }
   bytesMap.set(url, bytes);
   try { await cache?.put(url, new Response(bytes, { headers: { "content-type": "application/octet-stream" } })); } catch {}

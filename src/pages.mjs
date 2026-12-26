@@ -188,21 +188,21 @@ const HOME_SEO_TOOLS = {
         desc: "설치·가입·워터마크 없이 브라우저에서 1초 만에 사진 배경 삭제와 머리카락 정밀 투명 PNG 누끼를 무료 무제한으로 처리하세요.",
         keywords: "무료 배경 제거, 배경 삭제 AI, 배경이미지 제거, 투명 PNG 누끼, 무료 누끼 사이트",
         h1: "무료 AI 배경 제거 · 1초 투명 PNG 누끼 따기",
-        lead: "사진을 서버로 올리지 않고 내 기기에서 바로 배경을 지워 고해상도 투명 PNG로 저장합니다. BEN2 표준과 머리카락·털 정밀 ORMBG 모드를 무료 무제한으로 선택할 수 있습니다.",
+        lead: "사진을 서버로 올리지 않고 내 기기에서 바로 배경을 지워 고해상도 투명 PNG로 저장합니다. 고화질 표준 모드와 머리카락·털 정밀 모드를 무료 무제한으로 선택할 수 있습니다.",
         navLabel: "무료 배경 제거",
-        demoBanner: "배경 제거 모드 준비 완료 · 사진을 올리면 1초 만에 투명 PNG 누끼를 땁니다",
-        demoSpecs: "무료 AI 배경 제거 · BEN2 표준 / ORMBG 정밀 · 투명 PNG 저장",
+        demoBanner: "배경 제거 모드 준비 완료 · 사진을 올리면 고화질 투명 PNG 누끼를 땁니다",
+        demoSpecs: "무료 AI 배경 제거 · 고화질 표준 / 머리카락 정밀 · 투명 PNG 저장",
         shareTitle: "무료 AI 배경 제거 공유하기",
         shareDesc: "설치·가입 없이 브라우저에서 1초 만에 투명 PNG 누끼를 따는 무료 도구를 공유해 보세요",
         stepsHeading: "무료 AI 배경 제거 3단계 사용법",
         steps: [
           ["1. 사진 업로드", "인물·상품·반려동물 사진을 끌어다 놓거나 Ctrl+V로 붙여 넣습니다 (최대 10장 일괄 처리 지원)."],
-          ["2. 누끼 모델 선택", "빠른 작업은 BEN2 표준, 머리카락·털·복잡한 경계는 ORMBG 정밀 모드를 선택합니다."],
+          ["2. 누끼 모드 선택", "인물·상품 전반에 강한 고화질 표준 모드 또는 잔머리·털 경계에 특화된 정밀 모드를 고릅니다."],
           ["3. 투명 PNG 저장", "배경이 투명하게 분리된 고해상도 PNG를 저장하거나 바로 GIF 스티커로 이어서 제작합니다."],
         ],
         faq: [
           ["무료 배경 제거 AI는 회원가입이나 횟수 제한이 있나요?", "아니요. 회원가입·워터마크·일일 횟수 제한 없이 브라우저 안에서 무료 무제한으로 투명 PNG 배경 제거를 사용할 수 있습니다."],
-          ["머리카락이나 반려동물 털처럼 복잡한 경계도 깔끔하게 따지나요?", "네. 기본 BEN2 모델 외에 누끼 모델 옵션에서 ORMBG 정밀 모드를 선택하면 머리카락·반려동물 털·반투명 경계까지 훨씬 정교하게 분리됩니다."],
+          ["머리카락이나 반려동물 털처럼 복잡한 경계도 깔끔하게 따지나요?", "네. 고화질 배경 제거 엔진이 머리카락·반려동물 털·반투명 경계까지 정교하게 분리하며, 피사체 특성에 맞춰 두 가지 정밀 모드를 전환해 비교할 수 있습니다."],
         ],
       },
       en: {
@@ -210,21 +210,21 @@ const HOME_SEO_TOOLS = {
         desc: "Remove image backgrounds in 1 second directly inside your browser with zero uploads, no watermarks, and free unlimited transparent PNG exports.",
         keywords: "free background remover, remove bg ai, transparent png cutout, local background removal",
         h1: "Free AI Background Remover · Instant Transparent PNG",
-        lead: "Cut out people, products, and hair locally inside your browser with zero server uploads. Switch between fast BEN2 and fine-edge ORMBG precision cutouts for free.",
+        lead: "Cut out people, products, and fine hair locally inside your browser with zero server uploads and full original resolution.",
         navLabel: "AI Background Remover",
-        demoBanner: "Background Remover ready · Upload a photo to export a transparent PNG cutout locally",
-        demoSpecs: "Free AI Background Remover · BEN2 Fast / ORMBG Precise · Transparent PNG",
+        demoBanner: "Background Remover ready · Upload a photo to export a high-definition transparent PNG cutout",
+        demoSpecs: "Free AI Background Remover · HD Standard / Hair & Edge · Transparent PNG",
         shareTitle: "Share Free AI Background Remover",
         shareDesc: "Share this free no-upload browser tool for instant transparent PNG cutouts",
         stepsHeading: "How to Remove Backgrounds in 3 Steps",
         steps: [
           ["1. Upload Photo", "Drop any portrait, product, or pet photo — or paste with Ctrl+V (supports up to 10-image batch)."],
-          ["2. Choose Cutout Model", "Use BEN2 Fast for everyday cutouts or ORMBG Precise for fine hair, fur, and delicate edges."],
+          ["2. Choose Cutout Mode", "Use HD Standard for rich general cutouts or Hair & Edge mode for delicate strands and fur."],
           ["3. Save Transparent PNG", "Download a clean full-resolution transparent PNG or send it straight to our GIF Sticker maker."],
         ],
         faq: [
           ["Is the AI background remover free and unlimited?", "Yes. It runs locally in your browser with no signup, no watermarks, and no daily limit."],
-          ["Does it preserve fine hair and fur edges?", "Yes. Switch the Cutout Model option to ORMBG Precise for crisp hair, fur, and complex edges."],
+          ["Does it preserve fine hair and fur edges?", "Yes. Both HD Standard and Hair & Edge modes preserve crisp hair, fur, and complex contours at full resolution."],
         ],
       },
       ja: {
@@ -232,21 +232,21 @@ const HOME_SEO_TOOLS = {
         desc: "登録不要・透かしなしでブラウザ内で1秒で写真の背景を削除し、高画質な透過PNGを無料無制限で作成できます。",
         keywords: "無料 背景透過, AI 切り抜き, 背景削除 無料, 透明PNG",
         h1: "無料AI背景透過・1秒で透明PNG切り抜き",
-        lead: "画像をサーバーへ送信せず端末内のブラウザだけで背景を自動削除。髪の毛まで精細なORMBGモードも無料無制限で使えます。",
+        lead: "画像をサーバーへ送信せず端末内のブラウザだけで背景を自動削除。高画質標準と毛先精密モードを無料無制限で切り替えられます。",
         navLabel: "AI背景透過",
-        demoBanner: "AI背景透過モード待機中 · 画像をアップロードすると1秒で透過PNGを作成します",
-        demoSpecs: "無料AI背景透過 · BEN2標準 / ORMBG高精度 · 透過PNG保存",
+        demoBanner: "AI背景透過モード待機中 · 画像をアップロードすると高画質な透過PNGを作成します",
+        demoSpecs: "無料AI背景透過 · 高画質標準 / 毛先精密 · 透過PNG保存",
         shareTitle: "無料AI背景透過を共有",
         shareDesc: "サーバー送信なしで1秒で透過PNGを切り抜ける無料ブラウザツールを共有できます",
         stepsHeading: "無料AI背景透過の3ステップ使い方",
         steps: [
           ["1. 画像を追加", "人物・商品・ペットの画像をドラッグ＆ドロップまたはCtrl+Vで貼り付けます（最大10枚一括対応）。"],
-          ["2. 切り抜きモデル選択", "高速なBEN2標準、または髪の毛・毛先まで繊細なORMBG高精度モデルを選びます。"],
+          ["2. モード選択", "高画質標準モードと髪の毛・毛先向けの精密モードから被写体に合わせて選べます。"],
           ["3. 透過PNGを保存", "背景が透明になった高画質PNGを保存し、そのままGIFステッカー作成へ送ることもできます。"],
         ],
         faq: [
           ["背景透過は回数制限や透かしがありますか？", "いいえ。登録不要・透かしなし・回数無制限でローカル処理できます。"],
-          ["髪の毛やペットの毛もきれいに切り抜けますか？", "はい。切り抜きモデルでORMBG精密モードを選ぶと細かい毛先まできれいに残せます。"],
+          ["髪の毛やペットの毛もきれいに切り抜けますか？", "はい。高画質標準と毛先精密の2つのAIモードで細かい毛先まできれいに残せます。"],
         ],
       },
       zh: {
@@ -254,21 +254,21 @@ const HOME_SEO_TOOLS = {
         desc: "免登录无水印，直接在浏览器本地 1 秒去除图片背景并导出高清透明 PNG，支持发丝级精细抠图。",
         keywords: "免费抠图, AI 去背景, 透明 PNG 抠图, 免费背景移除",
         h1: "免费 AI 一键抠图 · 1秒导出透明 PNG",
-        lead: "图片无需上传服务器，在浏览器本地即可快速去除人物与商品背景，支持 BEN2 标准与 ORMBG 发丝精细模式。",
+        lead: "图片无需上传服务器，在浏览器本地即可快速去除人物与商品背景，支持高清标准与发丝精细两种模式。",
         navLabel: "AI 一键抠图",
-        demoBanner: "AI 抠图模式已就绪 · 上传图片即可在本地 1 秒生成透明 PNG",
-        demoSpecs: "免费 AI 抠图 · BEN2 标准 / ORMBG 精细 · 透明 PNG 导出",
+        demoBanner: "AI 抠图模式已就绪 · 上传图片即可在本地生成高清透明 PNG",
+        demoSpecs: "免费 AI 抠图 · 高清标准 / 发丝精细 · 透明 PNG 导出",
         shareTitle: "分享免费 AI 一键抠图",
         shareDesc: "分享这款免上传、浏览器本地 1 秒导出透明 PNG 的免费抠图工具",
         stepsHeading: "免费 AI 抠图 3 步使用指南",
         steps: [
           ["1. 上传图片", "拖入人物、商品或宠物照片，或按 Ctrl+V 粘贴（支持最多 10 张批量抠图）。"],
-          ["2. 选择抠图模型", "常规图片用 BEN2 标准提速，发丝与复杂边缘切换为 ORMBG 精细模式。"],
+          ["2. 选择抠图模式", "可根据主体细节自由切换高清标准模式与发丝精细模式。"],
           ["3. 保存透明 PNG", "下载无损透明背景 PNG，也可一键发送到动态 GIF 贴纸工具继续制作。"],
         ],
         faq: [
           ["AI 抠图是否免费且不限次数？", "是的。全部在浏览器本地运行，无需注册、无水印且不限次数。"],
-          ["头发丝或复杂边缘能抠干净吗？", "可以。在抠图模型中切换为 ORMBG 精细模式即可保留发丝与细微边缘。"],
+          ["头发丝或复杂边缘能抠干净吗？", "可以。内置高清标准与发丝精细双模式，可清晰保留头发丝与复杂轮廓。"],
         ],
       },
     },
@@ -295,7 +295,7 @@ const HOME_SEO_TOOLS = {
           ["3. 개별 복원 및 저장", "칠한 영역만 주변 텍스처로 자연스럽게 채워지고 칠하지 않은 원본 픽셀은 100% 그대로 보존됩니다."],
         ],
         faq: [
-          ["사진 속 여러 사람이나 로고를 동시에 지워도 원본 화질이 안 깨지나요?", "네. 연결된 각 브러시 영역을 따로 잘라 LaMa AI로 복원한 뒤 칠한 부분 안쪽만 합성하므로, 나머지 영역의 원본 화질은 100% 그대로 보존됩니다."],
+          ["사진 속 여러 사람이나 로고를 동시에 지워도 원본 화질이 안 깨지나요?", "네. 연결된 각 브러시 영역을 따로 잘라 정밀 AI로 복원한 뒤 칠한 부분 안쪽만 합성하므로, 나머지 영역의 원본 화질은 100% 그대로 보존됩니다."],
           ["모서리 워터마크나 로고를 빠르게 지우는 기능이 있나요?", "네. 브러시로 직접 칠하거나 '코너 자동 선택' 버튼으로 네 모서리 영역을 한 번에 지정해 깔끔하게 지울 수 있습니다."],
         ],
       },
@@ -304,7 +304,7 @@ const HOME_SEO_TOOLS = {
         desc: "Brush over unwanted people, logos, text, or blemishes in any photo to erase them cleanly in your browser while preserving 100% of untouched pixels.",
         keywords: "free ai eraser, remove person from photo, object remover free, erase watermark local",
         h1: "Free AI Image Eraser · Remove People, Objects & Logos",
-        lead: "Paint over any unwanted area and restore each marked region cleanly with local LaMa inpainting — zero uploads, zero quality loss on the rest of your photo.",
+        lead: "Paint over any unwanted area and restore each marked region cleanly with local AI inpainting — zero uploads, zero quality loss on the rest of your photo.",
         navLabel: "AI Object Eraser",
         demoBanner: "AI Eraser ready · Upload a photo and brush over any object or person to remove",
         demoSpecs: "Free AI Image Eraser · Per-Region 512×512 Inpainting · 100% Lossless Untouched Pixels",
@@ -348,7 +348,7 @@ const HOME_SEO_TOOLS = {
         desc: "用画笔涂抹照片中多余的人物、路人、文字或杂物即可本地 AI 无痕消除，未涂抹区域 100% 保持原图画质。",
         keywords: "免费 AI 橡皮擦, 照片去路人, 图片消除笔免费, 局部消除工具",
         h1: "免费 AI 图片橡皮擦 · 一键消除人物、路人与杂物",
-        lead: "涂抹想要移除的区域即可通过浏览器本地 LaMa 模型精细修复，其余画面像素零损耗，免费不限次数。",
+        lead: "涂抹想要移除的区域即可通过浏览器本地 AI 引擎精细修复，其余画面像素零损耗，免费不限次数。",
         navLabel: "AI 图片橡皮擦",
         demoBanner: "AI 橡皮擦已就绪 · 上传图片并用画笔涂抹需要消除的区域",
         demoSpecs: "免费 AI 图片橡皮擦 · 分区 512×512 精细修复 · 原图像素 100% 保留",
@@ -848,8 +848,8 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       a4: "아니요. 지울 인물·물체 주변만 개별 512×512 크롭으로 정밀 복원한 뒤 칠한 영역 안쪽만 원본 위에 합성합니다. 브러시로 칠하지 않은 나머지 배경과 인물은 1픽셀도 건드리지 않아 원본 화질이 그대로 유지됩니다.",
       q5: "메타데이터 뷰어에서 어떤 정보를 볼 수 있고, 삭제하면 안전해지나요?",
       a5: "촬영 기기·렌즈·노출값·GPS 위도/경도(지도 위치 포함)와 Stable Diffusion(A1111)·ComfyUI·NovelAI의 숨겨진 AI 프롬프트를 확인할 수 있습니다. '메타데이터 완전 삭제'를 누르면 모든 EXIF·GPS·XMP·AI 프롬프트 청크가 0건으로 제거된 깨끗한 파일이 생성되며, 모든 과정은 내 브라우저 안에서만 처리됩니다.",
-      q6: "프로그램 설치가 필요한가요? 처음 실행할 때 용량은 얼마나 쓰나요?",
-      a6: "별도 프로그램 설치(.exe, 확장프로그램, 회원가입)는 전혀 필요 없습니다. 사이트 첫 접속 시에는 AI 모델을 미리 받지 않으며(0MB), 사용자가 실행 버튼을 누를 때만 선택한 모델을 브라우저 내부 캐시(Cache API)로 최초 1회 자동 로드합니다. 기본 실사 업스케일은 4.6MB로 즉시 실행되며, 선택 기능인 애니·일러스트 6B(17.1MB), ORMBG 정밀 누끼(84MB), 인물 얼굴 복원 GFPGAN(약 336MB)은 직접 켰을 때만 1회 캐시되고 다음부터는 0MB로 바로 작동합니다.",
+      q6: "별도 프로그램 설치나 회원가입 없이 바로 쓸 수 있나요?",
+      a6: "네. 프로그램(.exe)이나 확장프로그램 설치, 회원가입 없이 웹 브라우저에서 곧바로 실행됩니다. 처음 접속할 때는 불필요한 데이터를 미리 받지 않으며, 실행한 기능만 브라우저 내부에 자동 캐시되어 다음부터는 대기 없이 즉시 작동합니다.",
     },
     en: {
       heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI Eraser · Metadata`,
@@ -871,8 +871,8 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       a4: "No. It restores only the region around your brush mask locally via WebGPU and blends only the masked pixels back onto your full-resolution original. Unmasked areas remain pixel-identical.",
       q5: "What metadata can I inspect and remove?",
       a5: "You can inspect camera make/model, lens, exposure settings, GPS coordinates (with map link), and embedded AI generation prompts from Stable Diffusion (A1111), ComfyUI, and NovelAI. Clicking 'Strip All Metadata' produces a clean file verified to have 0 metadata tags, entirely inside your browser.",
-      q6: "Do I need to install anything? How much data is downloaded on first run?",
-      a6: "No installation, extension, or signup is required. Opening the page downloads 0 MB of AI models. Only when you run a tool is its ONNX model cached once inside your browser (Cache API): Photo Standard is 4.6 MB, Anime 6B is 17.1 MB, ORMBG Precise cutout is 84 MB, and optional GFPGAN Face Restore is ~336 MB. Subsequent runs load from local cache instantly with 0 MB transfer.",
+      q6: "Can I use everything right away without installing software or signing up?",
+      a6: "Yes. No desktop installer, browser extension, or account is needed. Nothing is pre-downloaded when you open the page — only the tool you actually run is cached once in your browser so subsequent runs start instantly.",
       uiMaskTool: "Mask tool",
       uiPaint: "Paint",
       uiUnmask: "Unmask",
@@ -902,6 +902,7 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiRunEraserPrep: "Preparing AI Eraser...",
       uiRunBtnMeta: "Strip All Metadata",
       uiRunBtnErase: "Erase Marked Area",
+      uiAnimeInitLabel: "Preparing Anime & Illustration engine...",
     },
     ja: {
       heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI消しゴム · メタデータ`,
@@ -923,8 +924,8 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       a4: "いいえ。塗った箇所の周辺だけを512×512で個別補完し、マスク内部のみ元画像へ合成します。塗っていない背景や人物は1ピクセルも劣化しません。",
       q5: "メタデータビューアでどんな情報を確認・削除できますか？",
       a5: "カメラ機種・レンズ・露出設定・GPS座標や、Stable Diffusion(A1111)・ComfyUI・NovelAIの埋め込みプロンプトを確認できます。「メタデータ完全削除」を押すと全タグが0件になった安全な画像をローカル生成します。",
-      q6: "アプリのインストールは必要ですか？初回実行時のデータ容量は？",
-      a6: "インストール・拡張機能・会員登録は不要です。ページを開いただけではAIモデルを読み込みません（0MB）。実行した機能のみブラウザ内Cache APIへ初回1回だけ保存されます（実写標準4.6MB・アニメ6B 17.1MB・ORMBG精密84MB・顔補正GFPGAN約336MB）。",
+      q6: "ソフトのインストールや会員登録なしですぐ使えますか？",
+      a6: "はい。専用アプリや拡張機能のインストール、会員登録は一切不要です。アクセス時に不要なデータを先読みせず、使用した機能だけがブラウザ内に初回自動キャッシュされ、2回目以降は待ち時間なく即動作します。",
       uiMaskTool: "マスクツール",
       uiPaint: "塗る",
       uiUnmask: "マスク消し",
@@ -954,6 +955,7 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiRunEraserPrep: "AI消しゴムを準備中...",
       uiRunBtnMeta: "メタデータ完全削除",
       uiRunBtnErase: "AI消しゴムを実行",
+      uiAnimeInitLabel: "アニメ・イラスト高画質エンジンを準備中...",
     },
     zh: {
       heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI 橡皮擦 · 元数据`,
@@ -975,8 +977,8 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       a4: "不会。工具仅对涂抹区域周边做 512×512 独立局部修复，并将修复内容精准回填到涂抹蒙版内，未涂抹的背景与人物 1 像素都不改动。",
       q5: "元数据工具可以查看和清除哪些信息？",
       a5: "可查看拍摄设备、镜头、曝光参数、GPS 定位以及 Stable Diffusion(A1111)、ComfyUI、NovelAI 嵌入的 AI 提示词。点击“彻底清除元数据”即可在本地生成 0 标签的干净图片。",
-      q6: "需要安装软件吗？首次运行会下载多少流量？",
-      a6: "无需安装软件、插件或注册。打开网页时不预下载模型（0MB），仅在点击运行对应功能时将 ONNX 模型缓存到本地浏览器一次（实拍标准 4.6MB、动漫 6B 17.1MB、ORMBG 精细抠图 84MB、可选人脸修复 GFPGAN 约 336MB），之后离线复用零流量。",
+      q6: "无需安装软件或注册账号就能直接使用吗？",
+      a6: "是的。无需安装客户端、浏览器插件或注册登录。打开网页时不会预先下载多余文件，仅在运行所选功能时自动在浏览器本地缓存一次，之后即可秒开即用。",
       uiMaskTool: "蒙版工具",
       uiPaint: "涂抹",
       uiUnmask: "擦除选区",
@@ -1006,6 +1008,7 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiRunEraserPrep: "正在准备 AI 橡皮擦...",
       uiRunBtnMeta: "彻底清除元数据",
       uiRunBtnErase: "执行 AI 消除",
+      uiAnimeInitLabel: "正在准备动漫插画超清引擎...",
     },
   };
   extraCopy.ko = {
@@ -1039,6 +1042,7 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
     uiRunEraserPrep: "AI 지우개 준비 중...",
     uiRunBtnMeta: "메타데이터 완전 삭제",
     uiRunBtnErase: "AI 지우개 실행",
+    uiAnimeInitLabel: "애니·일러스트 엔진 준비 중...",
   };
   const ex = extraCopy[lang] || extraCopy.en;
 
@@ -1085,6 +1089,7 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       runEraserPrep: ex.uiRunEraserPrep,
       runBtnMeta: ex.uiRunBtnMeta,
       runBtnErase: ex.uiRunBtnErase,
+      animeInitLabel: ex.uiAnimeInitLabel,
     },
     copy: t,
     paths: alternatePaths,
@@ -1561,21 +1566,21 @@ ${head}
 
             <div class="dock-options-row" id="local-model-options">
               <div class="option-group" id="upscale-model-group">
-                <span class="field-label">${lang === "ko" ? "모델 · 보정" : lang === "ja" ? "モデル・補正" : lang === "zh" ? "模型与修复" : "Model & Enhance"}</span>
-                <div class="option-pills" role="radiogroup" aria-label="${lang === "ko" ? "업스케일 모델" : "Upscale model"}">
-                  <button type="button" class="option-pill is-selected" data-upscale-model="photo" role="radio" aria-checked="true">${lang === "ko" ? "실사 표준" : lang === "ja" ? "実写標準" : lang === "zh" ? "实拍标准" : "Photo"}</button>
-                  <button type="button" class="option-pill" data-upscale-model="anime" role="radio" aria-checked="false">${lang === "ko" ? "애니·일러스트 6B" : lang === "ja" ? "アニメ・イラスト 6B" : lang === "zh" ? "动漫插画 6B" : "Anime 6B"}</button>
+                <span class="field-label">${lang === "ko" ? "화질 스타일 · 보정" : lang === "ja" ? "画質スタイル・補正" : lang === "zh" ? "画质风格与修复" : "Style & Enhance"}</span>
+                <div class="option-pills" role="radiogroup" aria-label="${lang === "ko" ? "업스케일 스타일" : "Upscale style"}">
+                  <button type="button" class="option-pill is-selected" data-upscale-model="photo" role="radio" aria-checked="true">${lang === "ko" ? "실사 사진" : lang === "ja" ? "実写写真" : lang === "zh" ? "实拍照片" : "Photo"}</button>
+                  <button type="button" class="option-pill" data-upscale-model="anime" role="radio" aria-checked="false">${lang === "ko" ? "애니·일러스트" : lang === "ja" ? "アニメ・イラスト" : lang === "zh" ? "动漫·插画" : "Anime & Art"}</button>
                 </div>
-                <button type="button" class="option-toggle" id="face-restore-btn" aria-pressed="false" title="${lang === "ko" ? "인물 사진의 흐릿한 눈·입·피부를 GFPGAN v1.4로 선명하게 복원합니다 (최초 1회 모델 캐시)" : "Restore blurry faces using GFPGAN v1.4 locally in browser"}">
+                <button type="button" class="option-toggle" id="face-restore-btn" aria-pressed="false" title="${lang === "ko" ? "인물 사진의 흐릿한 눈·입·피부를 선명하게 복원합니다" : "Restore blurry faces locally in your browser"}">
                   <span class="option-toggle-dot" aria-hidden="true"></span>
-                  <span>${lang === "ko" ? "인물 얼굴 복원 (GFPGAN)" : lang === "ja" ? "顔補正 (GFPGAN)" : lang === "zh" ? "人脸修复 (GFPGAN)" : "Face Restore (GFPGAN)"}</span>
+                  <span>${lang === "ko" ? "인물 얼굴 선명 복원" : lang === "ja" ? "顔くっきり補正" : lang === "zh" ? "人脸清晰修复" : "Face Restore"}</span>
                 </button>
               </div>
               <div class="option-group" id="bg-model-group" hidden>
-                <span class="field-label">${lang === "ko" ? "누끼 모델" : lang === "ja" ? "切り抜きモデル" : lang === "zh" ? "抠图模型" : "Cutout Model"}</span>
-                <div class="option-pills" role="radiogroup" aria-label="${lang === "ko" ? "배경 제거 모델" : "Cutout model"}">
-                  <button type="button" class="option-pill is-selected" data-bg-model="ben2" role="radio" aria-checked="true">${lang === "ko" ? "BEN2 표준 (빠름)" : lang === "ja" ? "BEN2 標準" : lang === "zh" ? "BEN2 标准" : "BEN2 Fast"}</button>
-                  <button type="button" class="option-pill" data-bg-model="birefnet" role="radio" aria-checked="false">${lang === "ko" ? "ORMBG 정밀 (머리카락·테두리)" : lang === "ja" ? "ORMBG 高精度" : lang === "zh" ? "ORMBG 精细" : "ORMBG Precise"}</button>
+                <span class="field-label">${lang === "ko" ? "누끼 모드" : lang === "ja" ? "切り抜きモード" : lang === "zh" ? "抠图模式" : "Cutout Mode"}</span>
+                <div class="option-pills" role="radiogroup" aria-label="${lang === "ko" ? "배경 제거 모드" : "Cutout mode"}">
+                  <button type="button" class="option-pill is-selected" data-bg-model="ben2" role="radio" aria-checked="true">${lang === "ko" ? "고화질 표준" : lang === "ja" ? "高画質標準" : lang === "zh" ? "高清标准" : "HD Standard"}</button>
+                  <button type="button" class="option-pill" data-bg-model="birefnet" role="radio" aria-checked="false">${lang === "ko" ? "머리카락·테두리 정밀" : lang === "ja" ? "毛先・輪郭精密" : lang === "zh" ? "发丝边缘精细" : "Hair & Edge"}</button>
                 </div>
               </div>
             </div>
@@ -1896,16 +1901,16 @@ export function renderLegalPage({ kind, origin, env }) {
           <p>사용자가 직접 AI 2.0 모드를 선택해 실행하는 경우에만 이미지가 원격 GPU 추론 서버로 전송됩니다. 생성된 결과 파일은 임시 캐시 만료 정책(최대 1시간 주기 정리)에 따라 자동 삭제되며 별도 학습에 사용되지 않습니다.</p>
         </article>
         <article class="legal-card">
-          <h3>3. 브라우저 로컬 캐시(Cache API) 및 저장소(localStorage)</h3>
-          <p>언어·테마·프리셋 설정은 브라우저 localStorage에 저장되며, 브라우저에서 실행하는 AI 모델 및 런타임 파일은 별도 설치 없이 사용자가 기능을 최초 1회 실행할 때만 공식 오픈소스 CDN(Hugging Face, jsDelivr)에서 직접 받아 브라우저 내부 Cache API에 저장됩니다. 사용자는 브라우저의 사이트 데이터 삭제로 언제든 캐시를 비울 수 있으며, 개인을 식별하는 광고 쿠키는 사용하지 않습니다.</p>
+          <h3>3. 브라우저 로컬 캐시 및 설정 저장</h3>
+          <p>언어·테마·프리셋 설정은 브라우저 localStorage에 저장되며, 브라우저 내 실행 기능에 필요한 데이터는 최초 1회 실행 시에만 브라우저 내부 캐시에 저장됩니다. 사용자는 브라우저의 사이트 데이터 삭제로 언제든 캐시를 비울 수 있으며, 개인을 식별하는 광고 쿠키는 사용하지 않습니다.</p>
         </article>
         <article class="legal-card">
           <h3>4. 쿠키 없는 익명 접속 통계</h3>
-          <p>서비스 품질 개선을 위해 쿠키를 사용하지 않는 개인정보 보호형 통계 도구(Cloudflare Web Analytics, Umami)로 페이지 방문 수와 기능 사용 횟수만 익명 집계합니다.</p>
+          <p>서비스 품질 개선을 위해 쿠키를 사용하지 않는 개인정보 보호형 통계 도구로 페이지 방문 수와 기능 사용 횟수만 익명 집계합니다.</p>
         </article>
         <article class="legal-card">
-          <h3>5. 선택적 외부 번역 연동 및 비공개 피드백</h3>
-          <p>3D 카메라 스튜디오에서 한글 장면 설명 자동 번역을 사용하는 경우에만 입력한 문구가 외부 번역 API(MyMemory)로 전송됩니다. 또한 사용자가 직접 상단 피드백 창을 통해 의견을 보낼 때만 작성한 내용과 회신 연락처(선택 입력)가 비공개 저장소에 보관되며, 운영자 확인 후 삭제할 수 있습니다.</p>
+          <h3>5. 선택적 자동 번역 및 비공개 피드백</h3>
+          <p>3D 카메라 스튜디오에서 한글 장면 설명 자동 번역을 사용하는 경우에만 입력한 문구가 외부 번역 서비스로 처리됩니다. 또한 사용자가 직접 상단 피드백 창을 통해 의견을 보낼 때만 작성한 내용과 회신 연락처(선택 입력)가 비공개 저장소에 보관되며, 운영자 확인 후 삭제할 수 있습니다.</p>
         </article>
       </div>`
     : `
