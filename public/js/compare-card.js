@@ -101,9 +101,11 @@ export function getCompareCardLabels({ lang = "ko", mode = "upscale", scale = 4 
             ? "배경 제거"
             : mode === "erase"
               ? "AI 지우개"
-              : s > 1
-                ? `${s}× 업스케일`
-                : "복원 결과",
+              : mode === "compress"
+                ? "용량 압축"
+                : s > 1
+                  ? `${s}× 업스케일`
+                  : "복원 결과",
       };
     case "ja":
       return {
@@ -113,9 +115,11 @@ export function getCompareCardLabels({ lang = "ko", mode = "upscale", scale = 4 
             ? "背景透過"
             : mode === "erase"
               ? "AI消しゴム"
-              : s > 1
-                ? `${s}× 高画質化`
-                : "補正後",
+              : mode === "compress"
+                ? "容量圧縮"
+                : s > 1
+                  ? `${s}× 高画質化`
+                  : "補正後",
       };
     case "zh":
       return {
@@ -125,9 +129,11 @@ export function getCompareCardLabels({ lang = "ko", mode = "upscale", scale = 4 
             ? "抠图结果"
             : mode === "erase"
               ? "AI 消除"
-              : s > 1
-                ? `${s}× 超清`
-                : "增强结果",
+              : mode === "compress"
+                ? "压缩结果"
+                : s > 1
+                  ? `${s}× 超清`
+                  : "增强结果",
       };
     case "en":
     default:
@@ -138,9 +144,11 @@ export function getCompareCardLabels({ lang = "ko", mode = "upscale", scale = 4 
             ? "CUTOUT"
             : mode === "erase"
               ? "AI ERASER"
-              : s > 1
-                ? `AFTER ${s}×`
-                : "AFTER",
+              : mode === "compress"
+                ? "COMPRESSED"
+                : s > 1
+                  ? `AFTER ${s}×`
+                  : "AFTER",
       };
   }
 }

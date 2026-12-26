@@ -14,6 +14,17 @@ import {
   resolveCompareCardDimensions,
 } from "../public/js/compare-card.js";
 import {
+  COMPRESS_FORMATS,
+  COMPRESS_MAX_EDGE_PRESETS,
+  COMPRESS_TARGET_KB_PRESETS,
+  computeResizeDimensions,
+  encodeQuantizedPngBytes,
+  formatByteSize,
+  formatToMime,
+  normalizeCompressFormat,
+  summarizeCompression,
+} from "../public/js/image-compressor.js";
+import {
   CUTOUT_ASPECTS,
   CUTOUT_BACKGROUNDS,
   computeCutoutPlacement,
@@ -1311,5 +1322,81 @@ test("step 7 PWA installability & before/after comparison card: 4-lang manifest,
     assert.ok(html.includes('id="save-compare-btn"'), `${route} missing #save-compare-btn`);
     assert.ok(html.includes('id="pwa-install-btn" hidden'), `${route} missing hidden #pwa-install-btn`);
     assert.ok(html.includes(expectedCompareText), `${route} missing '${expectedCompareText}'`);
+  }
+});
+
+test("step 8 local image compressor & WebP/JPG/PNG converter: quantized PNG-8 RGBA encoder, resize/savings math, and 4-lang /image-compress SEO routes", async () => {
+  // 1. Format & dimension helpers never upscale and cap longest edge accurately
+  assert.deepEqual(COMPRESS_FORMATS, ["webp", "jpg", "png"]);
+  assert.deepEqual(COMPRESS_TARGET_KB_PRESETS, [0, 1024, 500, 200]);
+  assert.deepEqual(COMPRESS_MAX_EDGE_PRESETS, [0, 2560, 1920, 1280]);
+  assert.equal(normalizeCompressFormat("jpeg"), "jpg");
+  assert.equal(normalizeCompressFormat("PNG"), "png");
+  assert.equal(normalizeCompressFormat("unknown"), "webp");
+  assert.equal(formatToMime("jpg"), "image/jpeg");
+  assert.equal(formatToMime("webp"), "image/webp");
+  assert.equal(formatToMime("png"), "image/png");
+
+  assert.deepEqual(computeResizeDimensions(1376, 768, 0), { width: 1376, height: 768, resized: false, scale: 1 });
+  assert.deepEqual(computeResizeDimensions(1376, 768, 1920), { width: 1376, height: 768, resized: false, scale: 1 });
+  const r1280 = computeResizeDimensions(2560, 1440, 1280);
+  assert.equal(r1280.width, 1280);
+  assert.equal(r1280.height, 720);
+  assert.equal(r1280.resized, true);
+
+  assert.equal(formatByteSize(512), "512 B");
+  assert.equal(formatByteSize(204800), "200 KB");
+  assert.equal(formatByteSize(3 * 1024 * 1024), "3.00 MB");
+  const summary = summarizeCompression({ originalBytes: 1_000_000, compressedBytes: 125_000 });
+  assert.equal(summary.savedBytes, 875_000);
+  assert.equal(summary.savedPercent, 87.5);
+
+  // 2. Perceptual Median-Cut Indexed PNG-8 RGBA encoder produces valid colorType=3 PNG with PLTE + tRNS
+  const W = 96;
+  const H = 64;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const idx = (y * W + x) * 4;
+      rgba[idx] = Math.round((x / (W - 1)) * 255);
+      rgba[idx + 1] = Math.round((y / (H - 1)) * 220);
+      rgba[idx + 2] = 140;
+      rgba[idx + 3] = x < 16 ? 0 : (x < 32 ? 128 : 255);
+    }
+  }
+  const qPng = await encodeQuantizedPngBytes(rgba, W, H, 128);
+  assert.ok(qPng instanceof Uint8Array && qPng.byteLength > 64 && qPng.byteLength < rgba.byteLength * 0.45);
+  const qBuf = Buffer.from(qPng);
+  assert.equal(qBuf[0], 0x89);
+  assert.equal(qBuf.toString("ascii", 1, 4), "PNG");
+  assert.equal(qBuf.toString("ascii", 12, 16), "IHDR");
+  assert.equal(qBuf.readUInt32BE(16), W);
+  assert.equal(qBuf.readUInt32BE(20), H);
+  assert.equal(qBuf[24], 8, "bitDepth must be 8");
+  assert.equal(qBuf[25], 3, "colorType must be 3 (palette-indexed PNG-8)");
+  assert.ok(qBuf.includes(Buffer.from("PLTE", "ascii")), "Quantized PNG must include PLTE chunk");
+  assert.ok(qBuf.includes(Buffer.from("tRNS", "ascii")), "Semi-transparent quantized PNG must include tRNS alpha chunk");
+
+  // 3. 4-language /image-compress SEO routes, initialMode="compress", visible #compress-controls, and sitemap inclusion
+  for (const [route, expectedH1Fragment, expectedBtnText] of [
+    ["/image-compress", "이미지 용량 줄이기", "200KB 이하"],
+    ["/en/image-compress", "Image Compressor", "≤ 200 KB"],
+    ["/ja/image-compress", "無料画像圧縮", "200KB以下"],
+    ["/zh/image-compress", "免费本地图片压缩", "≤ 200KB"],
+  ]) {
+    const res = await worker.fetch(new Request(`https://upscale.example.com${route}`), ENV);
+    assert.equal(res.status, 200, `${route} expected 200`);
+    const html = await res.text();
+    assert.ok(html.includes('"initialMode":"compress"'), `${route} missing initialMode compress`);
+    assert.ok(html.includes('id="compress-controls">'), `${route} #compress-controls must be visible without hidden attribute`);
+    assert.ok(html.includes(expectedH1Fragment), `${route} missing localized H1 '${expectedH1Fragment}'`);
+    assert.ok(html.includes(expectedBtnText), `${route} missing localized target button '${expectedBtnText}'`);
+    assert.ok(html.includes('id="send-to-compress-btn"'), `${route} missing #send-to-compress-btn`);
+  }
+
+  const smRes = await worker.fetch(new Request("https://upscale.example.com/sitemap.xml"), ENV);
+  const smXml = await smRes.text();
+  for (const prefix of ["", "/en", "/ja", "/zh"]) {
+    assert.ok(smXml.includes(`<loc>https://upscale.example.com${prefix}/image-compress</loc>`));
   }
 });
