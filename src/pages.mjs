@@ -467,6 +467,100 @@ const HOME_SEO_TOOLS = {
       },
     },
   },
+  "image-compress": {
+    mode: "compress",
+    ogImage: "/assets/demo-hd.jpg",
+    copy: {
+      ko: {
+        title: "무료 이미지 용량 줄이기 · 사진 압축 & WebP·JPG·PNG 변환 | Zero Work Studio",
+        desc: "화질 저하·서버 업로드 없이 브라우저에서 사진 용량을 최대 90% 줄이고 WebP·JPG·PNG로 최대 20장 일괄 변환하세요. 200KB·500KB·1MB 목표 용량 맞춤을 지원합니다.",
+        keywords: "이미지 용량 줄이기, 사진 용량 줄이기, 이미지 압축, png webp 변환, 사진 200kb 줄이기, 무료 이미지 변환",
+        h1: "무료 이미지 용량 줄이기 · WebP·JPG·PNG 초고속 압축",
+        lead: "사진을 외부 서버에 올리지 않고 내 브라우저 안에서 화질 손실 없이 용량만 최대 90% 이상 줄입니다. 이력서·원서접수용 200KB 맞춤부터 쇼핑몰·블로그용 WebP 일괄 변환(최대 20장 ZIP)까지 무료 무제한입니다.",
+        navLabel: "이미지 용량 압축",
+        demoBanner: "이미지 용량 압축 준비 완료 · 사진을 올리면 실시간 절감률과 1:1 화질을 바로 비교합니다",
+        demoSpecs: "무료 로컬 이미지 압축 · WebP / JPG / PNG · 200KB~1MB 목표 용량 맞춤 · 최대 20장 ZIP",
+        shareTitle: "무료 이미지 용량 줄이기 · WebP 변환 공유하기",
+        shareDesc: "화질 저하·서버 전송 없이 사진 용량을 줄이고 WebP·JPG·PNG로 일괄 변환하는 무료 도구를 공유해 보세요",
+        stepsHeading: "이미지 용량 줄이기 & 포맷 변환 3단계",
+        steps: [
+          ["1. 사진 업로드 (최대 20장)", "PNG·JPG·WebP 사진을 끌어다 놓거나 4배 업스케일·배경 제거 결과에서 '용량 압축' 버튼을 바로 누릅니다."],
+          ["2. 포맷 · 목표 용량 선택", "고압축 투명 지원 WebP, 호환성 높은 JPG, 스마트 경량 PNG 중 고르고 필요 시 200KB·500KB·1MB 상한을 지정합니다."],
+          ["3. 1:1 화질 비교 후 저장", "슬라이더와 1:1 픽셀 돋보기로 화질을 확인한 뒤 단건 파일 또는 일괄 ZIP으로 즉시 내려받습니다."],
+        ],
+        faq: [
+          ["이력서나 자격증 원서접수용으로 사진 용량을 200KB 이하로 정확히 맞출 수 있나요?", "네. 목표 용량에서 '200KB 이하'를 선택하면 목표 용량 안에 들어오는 가장 높은 화질을 자동으로 찾아 저장해 주며, 모든 과정은 서버 전송 없이 브라우저 안에서 처리됩니다."],
+          ["투명 배경(누끼) PNG도 투명도를 유지한 채 용량을 줄일 수 있나요?", "네. WebP 또는 경량 PNG 모드를 선택하면 투명 알파 채널을 100% 보존하면서 원본 PNG 대비 용량을 대폭 줄일 수 있습니다."],
+        ],
+      },
+      en: {
+        title: "Free Image Compressor · WebP, JPG & PNG Batch Converter | Zero Work Studio",
+        desc: "Compress PNG, JPG, and WebP images by up to 90% locally in your browser with zero uploads, target KB caps (200KB / 500KB / 1MB), 1:1 pixel inspection, and 20-file ZIP export.",
+        keywords: "free image compressor, reduce image size, convert png to webp, compress image to 200kb, batch webp converter",
+        h1: "Free Local Image Compressor · WebP, JPG & PNG Converter",
+        lead: "Shrink photo file sizes by up to 90% directly in your browser without uploading to any server. Supports transparent WebP, smart quantized PNG, exact 200KB/500KB/1MB size targets, and 20-image batch ZIP downloads.",
+        navLabel: "Image Compressor",
+        demoBanner: "Image Compressor ready · Drop up to 20 images to shrink file size and compare quality side by side",
+        demoSpecs: "Free Local Image Compressor · WebP / JPG / PNG · 200KB–1MB Target Cap · 20-File Batch ZIP",
+        shareTitle: "Share Free Local Image Compressor & WebP Converter",
+        shareDesc: "Compress PNG, JPG, and WebP photos up to 90% right in your browser with zero uploads",
+        stepsHeading: "How to Compress & Convert Images in 3 Steps",
+        steps: [
+          ["1. Drop Up to 20 Photos", "Load PNG, JPG, or WebP files — or send any 4× upscaled / cutout result directly in one click."],
+          ["2. Pick Format & Size Cap", "Choose WebP (smallest + transparency), JPG, or smart-quantized PNG, with optional ≤200KB / ≤500KB / ≤1MB limits."],
+          ["3. Inspect 1:1 & Download", "Verify sharpness with the split slider and 1:1 pixel loupe, then save individually or as one batch ZIP."],
+        ],
+        faq: [
+          ["Can I force an image under 200 KB or 500 KB for web forms and portals?", "Yes. Selecting ≤200 KB, ≤500 KB, or ≤1 MB automatically binary-searches the highest visual quality that fits under your target byte limit."],
+          ["Does compressing transparent PNGs preserve transparency?", "Yes. Both WebP and smart-quantized PNG preserve full alpha transparency while cutting file sizes dramatically."],
+        ],
+      },
+      ja: {
+        title: "無料画像圧縮・サイズ軽量化＆WebP/JPG/PNG一括変換 | Zero Work Studio",
+        desc: "サーバー送信なしでブラウザ内で画像容量を最大90%軽量化し、WebP・JPG・PNGへ最大20枚一括変換。履歴書・Web提出向けの200KB/500KB/1MB上限指定にも対応。",
+        keywords: "画像圧縮 無料, 写真 容量 小さくする, PNG WebP 変換, 画像 200KB以下, 画像軽量化",
+        h1: "無料画像圧縮・WebP / JPG / PNG 高画質軽量化",
+        lead: "画像を外部サーバーへ送信せず、ブラウザ内だけで画質を保ったままファイル容量を最大90%削減。200KB・500KB・1MBの目標サイズ指定と最大20枚の一括ZIP保存に対応しています。",
+        navLabel: "画像圧縮・WebP変換",
+        demoBanner: "画像圧縮モード待機中 · 画像を追加すると削減率と1:1画質をその場で比較できます",
+        demoSpecs: "無料ローカル画像圧縮 · WebP / JPG / PNG · 200KB〜1MB上限指定 · 最大20枚一括ZIP",
+        shareTitle: "無料画像圧縮・WebP変換ツールを共有",
+        shareDesc: "サーバー送信なしで画像容量を大幅削減しWebP・JPG・PNGへ一括変換できる無料ツールを共有",
+        stepsHeading: "画像圧縮・フォーマット変換の3ステップ",
+        steps: [
+          ["1. 画像を追加（最大20枚）", "PNG・JPG・WebPをドラッグ＆ドロップするか、高画質化・背景透過の結果から1クリックで送ります。"],
+          ["2. 形式・目標容量を選択", "透過対応のWebP、汎用JPG、軽量PNGから選び、必要に応じて200KB・500KB・1MB上限を指定します。"],
+          ["3. 画質を確認して保存", "分割スライダーと1:1ルーペで画質を確認し、単体保存または一括ZIPでダウンロードします。"],
+        ],
+        faq: [
+          ["Web申請や履歴書用に200KB以下へぴったり圧縮できますか？", "はい。「200KB以下」を選ぶと上限内に収まる最高画質を自動探索してローカル保存します。"],
+          ["透過PNGの透明背景を残したまま軽量化できますか？", "はい。WebPまたは軽量PNGを選べば透明背景を維持したまま大幅に容量を削減できます。"],
+        ],
+      },
+      zh: {
+        title: "免费图片压缩 · 照片体积缩小与 WebP/JPG/PNG 批量转换 | Zero Work Studio",
+        desc: "无需上传服务器，在浏览器本地将图片体积压缩最高 90%，支持 WebP、JPG、PNG 批量转换（最多 20 张 ZIP）及 200KB/500KB/1MB 定量压缩。",
+        keywords: "免费图片压缩, 照片缩小体积, PNG 转 WebP, 图片压缩到 200KB, 批量图片格式转换",
+        h1: "免费本地图片压缩 · WebP / JPG / PNG 无损级瘦身",
+        lead: "图片不上传服务器，在本地浏览器内保持清晰画质的同时最高缩减 90% 体积。支持报名证件照 200KB 定量压缩、透明 WebP 转换与最多 20 张批量打包 ZIP。",
+        navLabel: "图片体积压缩",
+        demoBanner: "图片压缩模式已就绪 · 导入图片即可实时查看节省比例并对比 1:1 细节画质",
+        demoSpecs: "免费本地图片压缩 · WebP / JPG / PNG · 200KB–1MB 定量上限 · 最多 20 张批量 ZIP",
+        shareTitle: "分享免费本地图片压缩与 WebP 转换工具",
+        shareDesc: "分享这款免上传、支持 200KB 定量压缩与 WebP/JPG/PNG 批量转换的免费浏览器工具",
+        stepsHeading: "图片压缩与格式转换 3 步指南",
+        steps: [
+          ["1. 导入图片（最多 20 张）", "拖入 PNG、JPG 或 WebP 图片，或从 4 倍放大、一键抠图结果一键转入压缩模式。"],
+          ["2. 选择格式与目标体积", "支持透明高压缩 WebP、高兼容 JPG 与智能量化 PNG，可按需锁定 ≤200KB / ≤500KB / ≤1MB。"],
+          ["3. 对比画质并下载", "通过分割滑块与 1:1 像素放大镜确认细节无损后，单张保存或一键打包下载 ZIP。"],
+        ],
+        faq: [
+          ["能将报名证件照精准压缩到 200KB 以下吗？", "可以。选择“≤ 200KB”后会自动二分搜索满足体积上限的最高清晰度，全程在浏览器本地完成。"],
+          ["透明抠图 PNG 压缩后还能保留透明背景吗？", "可以。选择 WebP 或智能轻量 PNG 均可完整保留透明通道并显著减小文件体积。"],
+        ],
+      },
+    },
+  },
 };
 
 const MOTION_GIF_SEO_TOOLS = {
@@ -672,12 +766,13 @@ const MOTION_GIF_SEO_TOOLS = {
 
 export function resolveSeoToolRoute(pathname) {
   const clean = (pathname || "/").replace(/\/+$/, "") || "/";
-  const m = clean.match(/^(?:\/(en|ja|zh))?\/(remove-bg|ai-eraser|photo-metadata|gif-to-mp4|video-to-gif|photo-to-gif)$/);
+  const m = clean.match(/^(?:\/(en|ja|zh))?\/([a-z0-9-]+)$/);
   if (!m) return null;
   const lang = m[1] || "ko";
   const slug = m[2];
-  const kind = HOME_SEO_TOOLS[slug] ? "home" : "motion-gif";
-  return { kind, slug, lang };
+  if (HOME_SEO_TOOLS[slug]) return { kind: "home", slug, lang };
+  if (MOTION_GIF_SEO_TOOLS[slug]) return { kind: "motion-gif", slug, lang };
+  return null;
 }
 
 function buildToolAlternatePaths(slug) {
@@ -881,6 +976,13 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       metaCost: "Free unlimited",
       metaMode: "JPEG EXIF · PNG AI chunks · WebP",
       metaBest: "Remove GPS before posting, inspect AI prompts",
+      compressTitle: "Image Compressor & WebP Converter",
+      compressBadge: "0.1s Local",
+      compressDesc: "Shrink PNG, JPG, and WebP files by up to 90% locally with exact ≤200KB / ≤500KB / ≤1MB target caps, full alpha preservation, and 20-image batch ZIP export.",
+      compressWhere: "On your device (no upload)",
+      compressCost: "Free unlimited",
+      compressMode: "WebP · JPG · Smart PNG · ≤200KB Cap",
+      compressBest: "Blog/store speedups, 200KB portal uploads, 4K PNG slimming",
       q4: "Does AI Eraser degrade the rest of my original photo?",
       a4: "No. It restores only the region around your brush mask locally via WebGPU and blends only the masked pixels back onto your full-resolution original. Unmasked areas remain pixel-identical.",
       q5: "What metadata can I inspect and remove?",
@@ -906,11 +1008,15 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiBatchRun: "Run Batch",
       uiBatchZip: "Download ZIP",
       uiBatchClear: "Clear Queue",
-      uiBatchHint: "Drop up to 10 images to batch-process with the selected mode (Upscale, Remove BG, Auto Corner Eraser, or Metadata Strip) and download as one ZIP.",
+      uiBatchHint: "Drop up to 20 images to batch-process with the selected mode (Upscale, Remove BG, Compress, Auto Corner Eraser, or Metadata Strip) and download as one ZIP.",
       uiSendCamera: "3D Camera",
       uiSendCameraTitle: "Send result to 3D Camera Studio",
       uiSaveCompare: "Save Before/After",
       uiSaveCompareTitle: "Export a high-resolution Before/After split comparison PNG card at the current divider position",
+      uiSendCompress: "Compress",
+      uiSendCompressTitle: "Compress result file size or convert to WebP/JPG in one click",
+      uiRunBtnCompress: "Compress Image",
+      uiRunCompress: "Compressing & optimizing image...",
       uiInstallApp: "Install App",
       uiInstallAppTitle: "Install Zero Work Studio to your home screen or desktop (0 MB extra download)",
       uiAdvertise: "Advertise · Sponsor",
@@ -938,6 +1044,13 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       metaCost: "無料無制限",
       metaMode: "JPEG EXIF · PNG AIチャンク · WebP",
       metaBest: "SNS投稿前のGPS削除、AIプロンプト確認",
+      compressTitle: "画像容量圧縮・WebP/JPG/PNG変換",
+      compressBadge: "0.1秒ローカル",
+      compressDesc: "画質を保ったまま画像容量を最大90%軽量化。透過WebPや軽量PNG、200KB/500KB/1MB上限指定、最大20枚の一括ZIP保存に対応します。",
+      compressWhere: "端末ブラウザ内（送信なし）",
+      compressCost: "無料無制限",
+      compressMode: "WebP · JPG · 軽量PNG · 200KB上限指定",
+      compressBest: "ブログ・EC高速化、Web申請200KB制限、4K PNG軽量化",
       q4: "AI消しゴムで人物や不要物だけ消すと、写真全体の画質が落ちませんか？",
       a4: "いいえ。塗った箇所の周辺だけを512×512で個別補完し、マスク内部のみ元画像へ合成します。塗っていない背景や人物は1ピクセルも劣化しません。",
       q5: "メタデータビューアでどんな情報を確認・削除できますか？",
@@ -963,11 +1076,15 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiBatchRun: "一括実行",
       uiBatchZip: "ZIP保存",
       uiBatchClear: "キューを空にする",
-      uiBatchHint: "最大10枚をまとめて読み込み、選択中のモード（高画質化・背景透過・右下消しゴム・メタデータ削除）で一括処理してZIP保存できます。",
+      uiBatchHint: "最大20枚をまとめて読み込み、選択中のモード（高画質化・背景透過・容量圧縮・右下消しゴム・メタデータ削除）で一括処理してZIP保存できます。",
       uiSendCamera: "3Dカメラ",
       uiSendCameraTitle: "結果画像を3Dカメラスタジオへ送る",
       uiSaveCompare: "比較カード保存",
       uiSaveCompareTitle: "現在の分割位置のままSNS・ブログ共有用の前後比較カードPNGを保存",
+      uiSendCompress: "容量圧縮",
+      uiSendCompressTitle: "結果画像のファイルサイズを1クリックで圧縮・WebP変換",
+      uiRunBtnCompress: "画像を圧縮・変換",
+      uiRunCompress: "画像をローカル圧縮・最適化中...",
       uiInstallApp: "アプリ追加",
       uiInstallAppTitle: "ホーム画面やデスクトップにアプリとして追加（追加容量0MB）",
       uiAdvertise: "広告・スポンサー案内",
@@ -995,6 +1112,13 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       metaCost: "免费无限制",
       metaMode: "JPEG EXIF · PNG AI 块 · WebP",
       metaBest: "发图前清除 GPS 隐私、查看 AI 提示词",
+      compressTitle: "图片体积压缩与 WebP 批量转换",
+      compressBadge: "0.1秒本地",
+      compressDesc: "在浏览器本地保持清晰画质最高缩减 90% 文件体积，支持透明 WebP、智能轻量 PNG、200KB/500KB/1MB 定量压缩及 20 张批量 ZIP。",
+      compressWhere: "本地浏览器（不上传）",
+      compressCost: "免费无限制",
+      compressMode: "WebP · JPG · 轻量 PNG · 200KB 定量",
+      compressBest: "电商/博客加载提速、报名照 200KB 限制、4K 大图瘦身",
       q4: "使用 AI 橡皮擦消除人物或杂物会让整张原图变糊吗？",
       a4: "不会。工具仅对涂抹区域周边做 512×512 独立局部修复，并将修复内容精准回填到涂抹蒙版内，未涂抹的背景与人物 1 像素都不改动。",
       q5: "元数据工具可以查看和清除哪些信息？",
@@ -1020,11 +1144,15 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiBatchRun: "开始批处理",
       uiBatchZip: "下载 ZIP",
       uiBatchClear: "清空队列",
-      uiBatchHint: "一次拖入最多 10 张图片，按当前所选模式（超清放大·抠图·右下角自动消除·元数据清除）批量处理并打包下载 ZIP。",
+      uiBatchHint: "一次拖入最多 20 张图片，按当前所选模式（超清放大·抠图·体积压缩·右下角自动消除·元数据清除）批量处理并打包下载 ZIP。",
       uiSendCamera: "3D 运镜",
       uiSendCameraTitle: "将结果发送到 3D 相机运镜工作室",
       uiSaveCompare: "保存对比图",
       uiSaveCompareTitle: "按当前分割线比例导出适合社交平台分享的前后对比 PNG 卡片",
+      uiSendCompress: "压缩体积",
+      uiSendCompressTitle: "将当前结果一键转入本地压缩与 WebP/JPG 转换",
+      uiRunBtnCompress: "执行图片压缩",
+      uiRunCompress: "正在本地压缩并优化图片体积...",
       uiInstallApp: "安装应用",
       uiInstallAppTitle: "添加到主屏幕或桌面独立窗口（0 MB 额外下载）",
       uiAdvertise: "广告合作 · 赞助说明",
@@ -1058,11 +1186,22 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
     uiBatchRun: "일괄 실행",
     uiBatchZip: "ZIP 다운로드",
     uiBatchClear: "큐 비우기",
-    uiBatchHint: "최대 10장까지 한 번에 올려 선택한 모드(업스케일 · 배경 제거 · AI 지우개 우하단 자동 · 메타데이터 삭제)로 일괄 처리 후 ZIP으로 저장할 수 있습니다",
+    uiBatchHint: "최대 20장까지 한 번에 올려 선택한 모드(업스케일 · 배경 제거 · 용량 압축 · AI 지우개 우하단 자동 · 메타데이터 삭제)로 일괄 처리 후 ZIP으로 저장할 수 있습니다",
     uiSendCamera: "3D 카메라",
     uiSendCameraTitle: "결과 이미지를 3D 카메라 스튜디오 레퍼런스로 바로 적용",
     uiSaveCompare: "전후 비교 저장",
     uiSaveCompareTitle: "현재 분할선 비율로 SNS·블로그 공유용 원본/결과 반반 비교 카드 PNG 저장",
+    uiSendCompress: "용량 압축",
+    uiSendCompressTitle: "현재 결과 이미지를 원본 해상도 그대로 1초 만에 용량 압축·WebP 변환합니다",
+    uiRunBtnCompress: "용량 압축 · 변환 실행",
+    uiRunCompress: "이미지 용량 최적화 중...",
+    compressTitle: "초고속 이미지 용량 압축 · WebP 변환",
+    compressBadge: "0.1초 즉시",
+    compressDesc: "화질 저하 없이 PNG·JPG·WebP 용량을 최대 90% 줄이고, 원서접수용 200KB 맞춤 및 최대 20장 일괄 ZIP 변환을 브라우저 안에서 즉시 처리합니다.",
+    compressWhere: "방문자 기기 내부 (미전송)",
+    compressCost: "무료 무제한",
+    compressMode: "WebP · JPG · 경량 PNG · 200KB 맞춤",
+    compressBest: "블로그·쇼핑몰 로딩 최적화, 증명사진 200KB 제한, 4K PNG 경량화",
     uiInstallApp: "앱 설치",
     uiInstallAppTitle: "홈화면에 Zero Work Studio 바로가기 앱으로 설치 (추가 용량 0MB)",
     uiAdvertise: "배너 광고 · 스폰서 안내",
@@ -1119,6 +1258,8 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       runEraserPrep: ex.uiRunEraserPrep,
       runBtnMeta: ex.uiRunBtnMeta,
       runBtnErase: ex.uiRunBtnErase,
+      runBtnCompress: ex.uiRunBtnCompress,
+      runCompress: ex.uiRunCompress,
       animeInitLabel: ex.uiAnimeInitLabel,
     },
     copy: t,
@@ -1251,12 +1392,37 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
               <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(ex.metaBest)}</dd></div>
             </dl>
           </article>`,
+    compress: `          <article class="engine-card${seoSlug === "image-compress" ? " engine-card--featured" : ""}">
+            <div class="engine-card-top">
+              <div class="engine-title-wrap">
+                <span class="bento-icon bento-icon--sage" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="4 14 10 14 10 20"></polyline>
+                    <polyline points="20 10 14 10 14 4"></polyline>
+                    <line x1="14" y1="10" x2="21" y2="3"></line>
+                    <line x1="3" y1="21" x2="10" y2="14"></line>
+                  </svg>
+                </span>
+                <h3>${escapeHtml(ex.compressTitle)}</h3>
+              </div>
+              <span class="engine-tag engine-tag--lime">${escapeHtml(ex.compressBadge)}</span>
+            </div>
+            <p>${escapeHtml(ex.compressDesc)}</p>
+            <dl class="engine-specs-list">
+              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(ex.compressWhere)}</dd></div>
+              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(ex.compressCost)}</dd></div>
+              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(ex.compressMode)}</dd></div>
+              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(ex.compressBest)}</dd></div>
+            </dl>
+          </article>`,
   };
-  const cardOrder = seoSlug === "ai-eraser"
-    ? ["eraser", "webgpu", "metadata", "kandinsky"]
-    : seoSlug === "photo-metadata"
-      ? ["metadata", "eraser", "webgpu", "kandinsky"]
-      : ["webgpu", "kandinsky", "eraser", "metadata"];
+  const cardOrder = seoSlug === "image-compress"
+    ? ["compress", "webgpu", "eraser", "metadata"]
+    : seoSlug === "ai-eraser"
+      ? ["eraser", "webgpu", "metadata", "kandinsky"]
+      : seoSlug === "photo-metadata"
+        ? ["metadata", "eraser", "webgpu", "kandinsky"]
+        : ["webgpu", "kandinsky", "eraser", "metadata"];
   const orderedEngineCardsHtml = cardOrder.map((k) => engineCardsMap[k]).join("\n\n");
   const seoStepsHtml = seoCopy?.steps?.length
     ? `    <section class="seo-steps-section" aria-label="${escapeHtml(seoCopy.stepsHeading)}">
@@ -1503,6 +1669,9 @@ ${head}
                   </svg>
                   <span>${escapeHtml(ex.uiSaveCompare)}</span>
                 </button>
+                <button type="button" class="tool-btn" id="send-to-compress-btn" disabled title="${escapeHtml(ex.uiSendCompressTitle)}">
+                  <span>${escapeHtml(ex.uiSendCompress)}</span>
+                </button>
                 <button type="button" class="tool-btn" id="send-to-camera-btn" disabled title="${escapeHtml(ex.uiSendCameraTitle)}">
                   <span>${escapeHtml(ex.uiSendCamera)}</span>
                 </button>
@@ -1531,6 +1700,7 @@ ${head}
                   <button type="button" class="mode-pill${initialMode === "upscale" ? " is-selected" : ""}" data-mode="upscale" role="radio" aria-checked="${initialMode === "upscale"}">${escapeHtml(t.modeUpscale)}</button>
                   <button type="button" class="mode-pill${initialMode === "remove-bg" ? " is-selected" : ""}" data-mode="remove-bg" role="radio" aria-checked="${initialMode === "remove-bg"}">${escapeHtml(t.modeRemoveBg)}</button>
                   <button type="button" class="mode-pill${initialMode === "erase" ? " is-selected" : ""}" data-mode="erase" role="radio" aria-checked="${initialMode === "erase"}">${escapeHtml(lang === "ko" ? "AI 지우개" : lang === "ja" ? "AI消しゴム" : lang === "zh" ? "AI消除" : "AI Eraser")}</button>
+                  <button type="button" class="mode-pill${initialMode === "compress" ? " is-selected" : ""}" data-mode="compress" role="radio" aria-checked="${initialMode === "compress"}">${escapeHtml(lang === "ko" ? "용량 압축" : lang === "ja" ? "容量圧縮" : lang === "zh" ? "图片压缩" : "Compress")}</button>
                   <button type="button" class="mode-pill${initialMode === "metadata" ? " is-selected" : ""}" data-mode="metadata" role="radio" aria-checked="${initialMode === "metadata"}">${escapeHtml(lang === "ko" ? "메타데이터" : lang === "ja" ? "メタデータ" : lang === "zh" ? "元数据" : "Metadata")}</button>
                 </div>
               </div>
@@ -1685,6 +1855,39 @@ ${head}
                   <button type="button" class="option-pill" data-cutout-aspect="3:4" role="radio" aria-checked="false">${lang === "ko" ? "3:4 증명·프로필" : lang === "ja" ? "3:4 証明・プロフィール" : lang === "zh" ? "3:4 证件/头像" : "3:4 ID / Portrait"}</button>
                   <button type="button" class="option-pill" data-cutout-aspect="4:5" role="radio" aria-checked="false">${lang === "ko" ? "4:5 인스타" : lang === "ja" ? "4:5 フィード" : lang === "zh" ? "4:5 竖版封面" : "4:5 Feed"}</button>
                   <button type="button" class="option-pill" data-cutout-aspect="9:16" role="radio" aria-checked="false">${lang === "ko" ? "9:16 쇼츠" : lang === "ja" ? "9:16 ショート" : lang === "zh" ? "9:16 竖屏" : "9:16 Story"}</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="dock-compress-row" id="compress-controls"${initialMode === "compress" ? "" : " hidden"}>
+              <div class="compress-studio-line">
+                <span class="field-label">${lang === "ko" ? "출력 포맷" : lang === "ja" ? "出力形式" : lang === "zh" ? "输出格式" : "Format"}</span>
+                <div class="option-pills" id="compress-format-pills" role="radiogroup" aria-label="${lang === "ko" ? "압축 출력 포맷" : lang === "ja" ? "圧縮出力形式" : lang === "zh" ? "压缩输出格式" : "Compression format"}">
+                  <button type="button" class="option-pill is-selected" data-compress-format="webp" role="radio" aria-checked="true">${lang === "ko" ? "WebP (고압축·투명)" : lang === "ja" ? "WebP (高圧縮・透過)" : lang === "zh" ? "WebP (高压缩·透明)" : "WebP (Smallest)"}</button>
+                  <button type="button" class="option-pill" data-compress-format="jpg" role="radio" aria-checked="false">${lang === "ko" ? "JPG (호환)" : lang === "ja" ? "JPG (高互換)" : lang === "zh" ? "JPG (通用)" : "JPG (Universal)"}</button>
+                  <button type="button" class="option-pill" data-compress-format="png" role="radio" aria-checked="false">${lang === "ko" ? "PNG (투명 경량화)" : lang === "ja" ? "PNG (透過軽量)" : lang === "zh" ? "PNG (透明轻量)" : "PNG (Quantized)"}</button>
+                </div>
+                <div class="compress-quality-wrap">
+                  <label class="field-label" for="compress-quality-input">${lang === "ko" ? "화질" : lang === "ja" ? "画質" : lang === "zh" ? "画质" : "Quality"}</label>
+                  <input id="compress-quality-input" class="range-input compress-range" type="range" min="40" max="100" step="2" value="84">
+                  <output class="num field-value" id="compress-quality-output">84%</output>
+                </div>
+                <span class="compress-savings-pill num" id="compress-savings-pill" hidden></span>
+              </div>
+              <div class="compress-studio-line">
+                <span class="field-label">${lang === "ko" ? "목표 용량" : lang === "ja" ? "目標容量" : lang === "zh" ? "目标体积" : "Target Size"}</span>
+                <div class="option-pills" id="compress-target-pills" role="radiogroup" aria-label="${lang === "ko" ? "목표 최대 용량" : lang === "ja" ? "目標最大容量" : lang === "zh" ? "目标最大体积" : "Target max file size"}">
+                  <button type="button" class="option-pill is-selected" data-compress-target="0" role="radio" aria-checked="true">${lang === "ko" ? "제한 없음" : lang === "ja" ? "上限なし" : lang === "zh" ? "不限大小" : "No Cap"}</button>
+                  <button type="button" class="option-pill" data-compress-target="1024" role="radio" aria-checked="false">${lang === "ko" ? "1MB 이하" : lang === "ja" ? "1MB以下" : lang === "zh" ? "≤ 1MB" : "≤ 1 MB"}</button>
+                  <button type="button" class="option-pill" data-compress-target="500" role="radio" aria-checked="false">${lang === "ko" ? "500KB 이하" : lang === "ja" ? "500KB以下" : lang === "zh" ? "≤ 500KB" : "≤ 500 KB"}</button>
+                  <button type="button" class="option-pill" data-compress-target="200" role="radio" aria-checked="false">${lang === "ko" ? "200KB 이하" : lang === "ja" ? "200KB以下" : lang === "zh" ? "≤ 200KB" : "≤ 200 KB"}</button>
+                </div>
+                <span class="field-label">${lang === "ko" ? "최대 크기" : lang === "ja" ? "最大解像度" : lang === "zh" ? "最大尺寸" : "Max Size"}</span>
+                <div class="option-pills" id="compress-edge-pills" role="radiogroup" aria-label="${lang === "ko" ? "최대 해상도 제한" : lang === "ja" ? "最大解像度制限" : lang === "zh" ? "最大尺寸限制" : "Max dimension"}">
+                  <button type="button" class="option-pill is-selected" data-compress-edge="0" role="radio" aria-checked="true">${lang === "ko" ? "원본 해상도" : lang === "ja" ? "元の解像度" : lang === "zh" ? "原始分辨率" : "Original"}</button>
+                  <button type="button" class="option-pill" data-compress-edge="2560" role="radio" aria-checked="false">2560px</button>
+                  <button type="button" class="option-pill" data-compress-edge="1920" role="radio" aria-checked="false">1920px</button>
+                  <button type="button" class="option-pill" data-compress-edge="1280" role="radio" aria-checked="false">1280px</button>
                 </div>
               </div>
             </div>

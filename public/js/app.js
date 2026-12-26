@@ -1,6 +1,12 @@
 import { removeBackgroundInBrowser, removeBackgroundOnServer } from "./bg-remover.js";
 import { exportCompareCardPng } from "./compare-card.js";
 import { composeCutoutStudio, isCutoutPassthrough, normalizeHexColor } from "./cutout-studio.js";
+import {
+  compressImageInBrowser,
+  computeResizeDimensions,
+  formatByteSize,
+  normalizeCompressFormat,
+} from "./image-compressor.js";
 import { restoreFacesOnBlob } from "./face-restorer.js";
 import { buildAutoCornerMaskCanvas, eraseInBrowser } from "./lama-eraser.js";
 import { inspectImageMetadata, stripImageMetadata } from "./metadata-inspector.js";
@@ -20,6 +26,12 @@ const APP_RT_I18N = {
   ko: {
     specEraser: "AI 지우개",
     specMeta: "EXIF · AI 프롬프트 검사",
+    specCompress: "로컬 용량 압축 · 포맷 변환",
+    tagCompressed: (fmt, pct) => (pct > 0 ? `${fmt.toUpperCase()} (-${pct}%)` : fmt.toUpperCase()),
+    compressSummary: (origTxt, compTxt, pct) =>
+      pct > 0 ? `${origTxt} → ${compTxt} (-${pct}% 절감)` : `${origTxt} → ${compTxt}`,
+    batchCompress: (fmt, kb) =>
+      `용량 압축 (${fmt.toUpperCase()}${kb > 0 ? ` · ≤${kb >= 1024 ? "1MB" : `${kb}KB`}` : ""})`,
     metaVerified: "메타데이터 0건 검증 완료",
     eraseRunning: "AI 지우개 처리 중...",
     erasePrep: "AI 지우개 엔진 준비 중...",
@@ -86,6 +98,12 @@ const APP_RT_I18N = {
   en: {
     specEraser: "AI Eraser",
     specMeta: "EXIF & AI Prompt Inspector",
+    specCompress: "Local Compress & Convert",
+    tagCompressed: (fmt, pct) => (pct > 0 ? `${fmt.toUpperCase()} (-${pct}%)` : fmt.toUpperCase()),
+    compressSummary: (origTxt, compTxt, pct) =>
+      pct > 0 ? `${origTxt} → ${compTxt} (-${pct}% saved)` : `${origTxt} → ${compTxt}`,
+    batchCompress: (fmt, kb) =>
+      `Compress (${fmt.toUpperCase()}${kb > 0 ? ` · ≤${kb >= 1024 ? "1MB" : `${kb}KB`}` : ""})`,
     metaVerified: "Verified 0 metadata tags",
     eraseRunning: "Erasing marked region...",
     erasePrep: "Preparing AI Eraser...",
@@ -152,6 +170,12 @@ const APP_RT_I18N = {
   ja: {
     specEraser: "AI消しゴム",
     specMeta: "EXIF・AIプロンプト解析",
+    specCompress: "ローカル容量圧縮・変換",
+    tagCompressed: (fmt, pct) => (pct > 0 ? `${fmt.toUpperCase()} (-${pct}%)` : fmt.toUpperCase()),
+    compressSummary: (origTxt, compTxt, pct) =>
+      pct > 0 ? `${origTxt} → ${compTxt} (-${pct}% 削減)` : `${origTxt} → ${compTxt}`,
+    batchCompress: (fmt, kb) =>
+      `容量圧縮（${fmt.toUpperCase()}${kb > 0 ? ` · ≤${kb >= 1024 ? "1MB" : `${kb}KB`}` : ""}）`,
     metaVerified: "メタデータ 0件を検証完了",
     eraseRunning: "AI消しゴムで処理中...",
     erasePrep: "AI消しゴムを準備中...",
@@ -218,6 +242,12 @@ const APP_RT_I18N = {
   zh: {
     specEraser: "AI 橡皮擦",
     specMeta: "EXIF · AI 提示词检测",
+    specCompress: "本地压缩与格式转换",
+    tagCompressed: (fmt, pct) => (pct > 0 ? `${fmt.toUpperCase()} (-${pct}%)` : fmt.toUpperCase()),
+    compressSummary: (origTxt, compTxt, pct) =>
+      pct > 0 ? `${origTxt} → ${compTxt} (省 ${pct}%)` : `${origTxt} → ${compTxt}`,
+    batchCompress: (fmt, kb) =>
+      `体积压缩（${fmt.toUpperCase()}${kb > 0 ? ` · ≤${kb >= 1024 ? "1MB" : `${kb}KB`}` : ""}）`,
     metaVerified: "已验证 0 条元数据标签",
     eraseRunning: "AI 橡皮擦正在处理中...",
     erasePrep: "正在准备 AI 橡皮擦...",
@@ -391,6 +421,13 @@ const el = {
   cutoutCustomColor: document.getElementById("cutout-custom-color"),
   cutoutShadowBtn: document.getElementById("cutout-shadow-btn"),
   cutoutAspectButtons: [...document.querySelectorAll("[data-cutout-aspect]")],
+  compressControls: document.getElementById("compress-controls"),
+  compressFormatButtons: [...document.querySelectorAll("[data-compress-format]")],
+  compressQualityInput: document.getElementById("compress-quality-input"),
+  compressQualityOutput: document.getElementById("compress-quality-output"),
+  compressTargetButtons: [...document.querySelectorAll("[data-compress-target]")],
+  compressEdgeButtons: [...document.querySelectorAll("[data-compress-edge]")],
+  compressSavingsPill: document.getElementById("compress-savings-pill"),
   creativityGroup: document.getElementById("creativity-group"),
   creativityInput: document.getElementById("creativity-input"),
   creativityOutput: document.getElementById("creativity-output"),
@@ -430,6 +467,7 @@ const el = {
   saveCompareBtn: document.getElementById("save-compare-btn"),
   pwaInstallBtn: document.getElementById("pwa-install-btn"),
   footerPwaInstallBtn: document.getElementById("footer-pwa-install-btn"),
+  sendToCompressBtn: document.getElementById("send-to-compress-btn"),
   sendToCameraBtn: document.getElementById("send-to-camera-btn"),
   sendToDepth3dBtn: document.getElementById("send-to-depth3d-btn"),
   sendToMotionGifBtn: document.getElementById("send-to-motion-gif-btn"),
@@ -472,7 +510,7 @@ const el = {
   loupeCanvases: [document.getElementById("loupe-ref-canvas"), document.getElementById("loupe-res-canvas")],
 };
 
-const VALID_INITIAL_MODES = new Set(["upscale", "remove-bg", "erase", "metadata"]);
+const VALID_INITIAL_MODES = new Set(["upscale", "remove-bg", "erase", "compress", "metadata"]);
 const INITIAL_MODE = VALID_INITIAL_MODES.has(CONFIG.initialMode) ? CONFIG.initialMode : "upscale";
 
 const state = {
@@ -487,6 +525,10 @@ const state = {
   cutoutCustomColor: "#dbeafe",
   cutoutShadow: false,
   cutoutAspect: "original",
+  compressFormat: "webp",
+  compressQuality: 84,
+  compressTargetKB: 0,
+  compressMaxEdge: 0,
   rawCutoutBlob: null,
   rawCutoutRefBlob: null,
   rawCutoutMeta: null,
@@ -670,6 +712,16 @@ function updateExpectedSpecs() {
     }
     return;
   }
+  if (state.mode === "compress") {
+    const dims = computeResizeDimensions(width, height, state.compressMaxEdge);
+    const origTxt = formatByteSize(state.sourceFile?.size || 0);
+    const capTxt = state.compressTargetKB > 0 ? ` · ≤${state.compressTargetKB >= 1024 ? "1 MB" : `${state.compressTargetKB} KB`}` : "";
+    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} (${origTxt}) → ${T.metaOutput} ${dims.width}×${dims.height} px (${state.compressFormat.toUpperCase()}${capTxt})`;
+    if (!el.noticeBox.classList.contains("is-error")) {
+      showNotice("");
+    }
+    return;
+  }
   const maxSide =
     state.engine === "webgpu"
       ? CONFIG.maxWebGpuInputSide
@@ -689,6 +741,7 @@ function syncEngineControls() {
   const isBg = state.mode === "remove-bg";
   const isErase = state.mode === "erase";
   const isMeta = state.mode === "metadata";
+  const isCompress = state.mode === "compress";
 
   el.modeButtons.forEach((btn) => {
     const active = btn.dataset.mode === state.mode;
@@ -703,7 +756,7 @@ function syncEngineControls() {
   });
 
   if (el.engineGroup) {
-    el.engineGroup.hidden = isErase || isMeta;
+    el.engineGroup.hidden = isErase || isMeta || isCompress;
   }
   if (el.eraserControls) {
     el.eraserControls.hidden = !isErase;
@@ -711,6 +764,27 @@ function syncEngineControls() {
   if (el.metadataControls) {
     el.metadataControls.hidden = !isMeta;
   }
+  if (el.compressControls) {
+    el.compressControls.hidden = !isCompress;
+  }
+  el.compressFormatButtons.forEach((btn) => {
+    const active = btn.dataset.compressFormat === state.compressFormat;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
+  if (el.compressQualityOutput) {
+    el.compressQualityOutput.textContent = `${state.compressQuality}%`;
+  }
+  el.compressTargetButtons.forEach((btn) => {
+    const active = Number(btn.dataset.compressTarget) === state.compressTargetKB;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
+  el.compressEdgeButtons.forEach((btn) => {
+    const active = Number(btn.dataset.compressEdge) === state.compressMaxEdge;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
 
   if (el.engineWebGpuNote) {
     el.engineWebGpuNote.textContent = isBg ? T.engineWebGpuNoteBg : T.engineWebGpuNote;
@@ -724,18 +798,20 @@ function syncEngineControls() {
   if (el.runBtnLabel) {
     el.runBtnLabel.textContent = isMeta
       ? (CONFIG.uiExtra?.runBtnMeta || "Strip All Metadata")
-      : isErase
-        ? (CONFIG.uiExtra?.runBtnErase || "Erase Marked Area")
-        : (isBg ? T.runBtnBg : T.runBtn);
+      : isCompress
+        ? (CONFIG.uiExtra?.runBtnCompress || "Compress Image")
+        : isErase
+          ? (CONFIG.uiExtra?.runBtnErase || "Erase Marked Area")
+          : (isBg ? T.runBtnBg : T.runBtn);
   }
 
   const isKandinsky = state.engine === "kandinsky";
   if (el.scaleGroup) {
-    el.scaleGroup.hidden = isBg || isErase || isMeta;
+    el.scaleGroup.hidden = isBg || isErase || isMeta || isCompress;
   }
-  el.creativityGroup.hidden = isBg || isErase || isMeta || !isKandinsky;
+  el.creativityGroup.hidden = isBg || isErase || isMeta || isCompress || !isKandinsky;
 
-  const showUpscaleLocalOpts = !isBg && !isErase && !isMeta && !isKandinsky;
+  const showUpscaleLocalOpts = !isBg && !isErase && !isMeta && !isCompress && !isKandinsky;
   const showBgLocalOpts = isBg && !isKandinsky;
   if (el.localModelOptions) {
     el.localModelOptions.hidden = !showUpscaleLocalOpts && !showBgLocalOpts;
@@ -834,7 +910,12 @@ function clearResultOnly() {
   el.loupeToggleBtn.disabled = true;
   el.downloadBtn.disabled = true;
   if (el.saveCompareBtn) el.saveCompareBtn.disabled = true;
+  if (el.sendToCompressBtn) el.sendToCompressBtn.disabled = true;
   if (el.sendToCameraBtn) el.sendToCameraBtn.disabled = true;
+  if (el.compressSavingsPill) {
+    el.compressSavingsPill.hidden = true;
+    el.compressSavingsPill.textContent = "";
+  }
   el.loupeImages.forEach((img) => img.removeAttribute("src"));
 }
 
@@ -892,6 +973,17 @@ async function createSamplePhotoFile() {
   const blob = await res.blob();
   const bmp = await createImageBitmap(blob);
 
+  if (state.mode === "compress") {
+    const canvas = document.createElement("canvas");
+    canvas.width = bmp.width;
+    canvas.height = bmp.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(bmp, 0, 0);
+    bmp.close?.();
+    const fullBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    return new File([fullBlob], "studio-portrait-hd-sample.png", { type: "image/png" });
+  }
+
   // Downscale studio demo photo to a real 256px-wide low-res input so 4x AI upscaling produces 1024px output
   const targetW = 256;
   const targetH = Math.max(1, Math.round((bmp.height / bmp.width) * targetW));
@@ -937,6 +1029,7 @@ async function runUpscale() {
   const isBg = state.mode === "remove-bg";
   const isErase = state.mode === "erase";
   const isMeta = state.mode === "metadata";
+  const isCompress = state.mode === "compress";
   if (isErase && !eraserState.hasMask) {
     showNotice(
       CONFIG.uiExtra?.errNeedMask || "Paint over the area to remove or click Auto Corner Mark first.",
@@ -944,11 +1037,11 @@ async function runUpscale() {
     );
     return;
   }
-  if (!isErase && !isMeta && state.engine === "kandinsky" && AI20_DAILY_LIMIT > 0 && getAi20Remaining() <= 0) {
+  if (!isErase && !isMeta && !isCompress && state.engine === "kandinsky" && AI20_DAILY_LIMIT > 0 && getAi20Remaining() <= 0) {
     showNotice(formatAi20Message(T.ai20BetaExhausted, 0), true);
     return;
   }
-  if (!isBg && !isErase && !isMeta && state.engine === "webgpu" && state.scale === 1) {
+  if (!isBg && !isErase && !isMeta && !isCompress && state.engine === "webgpu" && state.scale === 1) {
     showNotice(T.errWebGpuScale1, true);
     return;
   }
@@ -959,14 +1052,21 @@ async function runUpscale() {
   setProgress(
     isMeta
       ? (CONFIG.uiExtra?.runStripMeta || "Stripping all metadata...")
-      : isErase
-        ? (CONFIG.uiExtra?.runEraserPrep || "Preparing AI Eraser...")
-        : (isBg ? T.runningBgDownload : T.runningInit),
-    isMeta ? 40 : 4,
-    isMeta ? "40%" : "4%",
+      : isCompress
+        ? (CONFIG.uiExtra?.runCompress || "Compressing & optimizing image...")
+        : isErase
+          ? (CONFIG.uiExtra?.runEraserPrep || "Preparing AI Eraser...")
+          : (isBg ? T.runningBgDownload : T.runningInit),
+    isMeta || isCompress ? 40 : 4,
+    isMeta || isCompress ? "40%" : "4%",
   );
 
-  trackEvent(isMeta ? "metadata_strip" : "upscale_start", { mode: state.mode, engine: isMeta ? "local-canvas" : (isErase ? "lama-webgpu" : state.engine), scale: state.scale });
+  trackEvent(isMeta ? "metadata_strip" : isCompress ? "image_compress_start" : "upscale_start", {
+    mode: state.mode,
+    engine: isMeta || isCompress ? "local-canvas" : (isErase ? "lama-webgpu" : state.engine),
+    scale: state.scale,
+    format: isCompress ? state.compressFormat : undefined,
+  });
 
   try {
     let outcome;
@@ -975,6 +1075,17 @@ async function runUpscale() {
       outcome = await stripImageMetadata(state.sourceBitmap, fmt, state.sourceFile);
       setProgress(RT.metaVerified, 100, "100%");
       renderMetadataReport(outcome.verified, true);
+    } else if (isCompress) {
+      outcome = await compressImageInBrowser({
+        imageBitmap: state.sourceBitmap,
+        sourceFile: state.sourceFile,
+        format: state.compressFormat,
+        quality: state.compressQuality,
+        targetMaxKB: state.compressTargetKB,
+        maxEdge: state.compressMaxEdge,
+        signal: state.abortController.signal,
+      });
+      setProgress("100%", 100, "100%");
     } else if (isErase) {
       outcome = await eraseInBrowser({
         imageBitmap: state.sourceBitmap,
@@ -1121,7 +1232,10 @@ async function runUpscale() {
     state.resultUrl = URL.createObjectURL(finalResultBlob);
     state.resultBlob = finalResultBlob;
 
-    el.stageFrame.classList.toggle("is-cutout", isBg && state.cutoutBg === "transparent");
+    el.stageFrame.classList.toggle(
+      "is-cutout",
+      (isBg && state.cutoutBg === "transparent") || (isCompress && state.compressFormat !== "jpg"),
+    );
     el.compareBefore.classList.remove("compare-img--demo-blur");
     el.compareBefore.src = state.referenceUrl;
     el.compareAfter.src = state.resultUrl;
@@ -1132,9 +1246,26 @@ async function runUpscale() {
     el.compareTagLeft.textContent = T.beforeLabel;
     el.compareTagRight.textContent = isMeta
       ? RT.tagMetaClean
-      : isErase
-        ? RT.tagErased
-        : (isBg ? T.afterLabelBg : T.afterLabel);
+      : isCompress
+        ? RT.tagCompressed(outcome.format || state.compressFormat, outcome.savedPercent)
+        : isErase
+          ? RT.tagErased
+          : (isBg ? T.afterLabelBg : T.afterLabel);
+    if (isCompress) {
+      const actualFmt = normalizeCompressFormat(outcome.format || state.compressFormat);
+      if (saveFormatSelect) {
+        saveFormatSelect.value = actualFmt;
+        syncDownloadLabel();
+      }
+      if (el.compressSavingsPill) {
+        el.compressSavingsPill.textContent = RT.compressSummary(
+          outcome.originalText,
+          outcome.compressedText,
+          outcome.savedPercent,
+        );
+        el.compressSavingsPill.hidden = false;
+      }
+    }
     el.compareDemoBanner.hidden = true;
     el.stageSingle.hidden = true;
     if (el.eraserCanvas) el.eraserCanvas.hidden = true;
@@ -1150,6 +1281,7 @@ async function runUpscale() {
     el.loupeToggleBtn.disabled = false;
     el.downloadBtn.disabled = false;
     if (el.saveCompareBtn) el.saveCompareBtn.disabled = isMeta;
+    if (el.sendToCompressBtn) el.sendToCompressBtn.disabled = isCompress;
     if (el.sendToCameraBtn) el.sendToCameraBtn.disabled = false;
     el.clearBtn.disabled = false;
 
@@ -1158,7 +1290,7 @@ async function runUpscale() {
     const outH = outBmp.height;
     outBmp.close?.();
 
-    if (state.engine === "kandinsky") {
+    if (state.engine === "kandinsky" && !isCompress && !isMeta && !isErase) {
       incrementAi20UsedToday();
       if (typeof serverAi20Remaining === "number") {
         serverAi20Remaining = Math.max(0, serverAi20Remaining - 1);
@@ -1170,23 +1302,27 @@ async function runUpscale() {
     const providerLabel = rawProvider;
     trackEvent("upscale_complete", {
       mode: state.mode,
-      engine: state.engine,
+      engine: isCompress || isMeta ? "local-canvas" : state.engine,
       provider: outcome.provider || "local",
       scale: state.scale,
+      format: isCompress ? (outcome.format || state.compressFormat) : undefined,
+      savedPercent: isCompress ? outcome.savedPercent : undefined,
       sec: Number(sec),
     });
     const faceNote = outcome.facesRestored > 0
       ? RT.faceCount(outcome.facesRestored)
-      : (state.faceRestore && !isBg && !isErase && !isMeta ? RT.faceZero : "");
+      : (state.faceRestore && !isBg && !isErase && !isMeta && !isCompress ? RT.faceZero : "");
     const modelNote = isBg
       ? (state.bgModel === "birefnet" ? RT.bgPrecise : RT.bgStd)
-      : (!isErase && !isMeta && state.engine === "webgpu" && state.upscaleModel === "anime" ? RT.styleAnime : "");
+      : (!isErase && !isMeta && !isCompress && state.engine === "webgpu" && state.upscaleModel === "anime" ? RT.styleAnime : "");
     const cutoutStyleNote = isBg ? formatCutoutStyleNote() : "";
-    el.stageSpecs.textContent = isBg
-      ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${modelNote}${cutoutStyleNote}${providerLabel}, ${sec}s)`
-      : (isMeta || isErase)
-        ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (${providerLabel}, ${sec}s)`
-        : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${modelNote}${providerLabel}, ${sec}s${faceNote})`;
+    el.stageSpecs.textContent = isCompress
+      ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px · ${RT.compressSummary(outcome.originalText, outcome.compressedText, outcome.savedPercent)} (${(outcome.format || state.compressFormat).toUpperCase()}, ${sec}s)`
+      : isBg
+        ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${modelNote}${cutoutStyleNote}${providerLabel}, ${sec}s)`
+        : (isMeta || isErase)
+          ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (${providerLabel}, ${sec}s)`
+          : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${modelNote}${providerLabel}, ${sec}s${faceNote})`;
   } catch (err) {
     if (err?.name === "AbortError") {
       trackEvent("upscale_abort", { mode: state.mode, engine: state.engine });
@@ -2343,6 +2479,7 @@ function updateBatchModeChip() {
     upscale: RT.batchUp(state.scale, state.upscaleModel === "anime", state.faceRestore),
     "remove-bg": `${RT.batchBg(state.bgModel === "birefnet")}${bgExtra ? ` · ${bgExtra}` : ""}`,
     erase: RT.batchErase,
+    compress: RT.batchCompress(state.compressFormat, state.compressTargetKB),
     metadata: RT.batchMeta,
   };
   el.batchModeChip.textContent = labels[state.mode] || labels.upscale;
@@ -2424,7 +2561,7 @@ async function runBatchQueue() {
   batchState.running = true;
   state.abortController = new AbortController();
   const signal = state.abortController.signal;
-  const fmt = saveFormatSelect?.value || "png";
+  const fmt = state.mode === "compress" ? state.compressFormat : (saveFormatSelect?.value || "png");
   const ext = fmt === "jpg" ? "jpg" : fmt === "webp" ? "webp" : "png";
   const mode = state.mode;
   const total = batchState.items.length;
@@ -2453,6 +2590,16 @@ async function runBatchQueue() {
         let outcome;
         if (mode === "metadata") {
           outcome = await stripImageMetadata(bmp, fmt, item.file);
+        } else if (mode === "compress") {
+          outcome = await compressImageInBrowser({
+            imageBitmap: bmp,
+            sourceFile: item.file,
+            format: state.compressFormat,
+            quality: state.compressQuality,
+            targetMaxKB: state.compressTargetKB,
+            maxEdge: state.compressMaxEdge,
+            signal,
+          });
         } else if (mode === "erase") {
           const autoMask = buildAutoCornerMaskCanvas(bmp.width, bmp.height);
           outcome = await eraseInBrowser({
@@ -2504,14 +2651,27 @@ async function runBatchQueue() {
           });
           finalBlob = styled.resultBlob;
         }
-        if (fmt !== "png" && mode !== "metadata") {
+        if (fmt !== "png" && mode !== "metadata" && mode !== "compress") {
           const conv = await convertBlobFormat(finalBlob, fmt);
           finalBlob = conv.blob;
         }
         const baseName = item.name.replace(/\.[^.]+$/, "");
-        const suffix = mode === "metadata" ? "clean" : mode === "erase" ? "erased" : mode === "remove-bg" ? buildCutoutFilenameSuffix() : `upscale-x${state.scale === 1 ? 2 : state.scale}`;
+        const actualItemExt =
+          mode === "compress"
+            ? (finalBlob.type === "image/jpeg" ? "jpg" : finalBlob.type === "image/png" ? "png" : "webp")
+            : ext;
+        const suffix =
+          mode === "metadata"
+            ? "clean"
+            : mode === "compress"
+              ? "compressed"
+              : mode === "erase"
+                ? "erased"
+                : mode === "remove-bg"
+                  ? buildCutoutFilenameSuffix()
+                  : `upscale-x${state.scale === 1 ? 2 : state.scale}`;
         item.resultBlob = finalBlob;
-        item.outName = `${baseName}-${suffix}.${ext}`;
+        item.outName = `${baseName}-${suffix}.${actualItemExt}`;
         item.status = "done";
       } catch (err) {
         if (err?.name === "AbortError") break;
@@ -2725,9 +2885,11 @@ el.downloadBtn.addEventListener("click", async () => {
   const baseName = (state.sourceFile?.name || "photo").replace(/\.[^.]+$/, "");
   const suffix = state.lastResultMode === "metadata"
     ? "clean"
-    : state.lastResultMode === "erase"
-      ? "erased"
-      : (state.lastResultMode === "remove-bg" ? buildCutoutFilenameSuffix() : `upscale-x${state.scale}`);
+    : state.lastResultMode === "compress"
+      ? "compressed"
+      : state.lastResultMode === "erase"
+        ? "erased"
+        : (state.lastResultMode === "remove-bg" ? buildCutoutFilenameSuffix() : `upscale-x${state.scale}`);
   const targetMime = fmt === "jpg" ? "image/jpeg" : fmt === "webp" ? "image/webp" : "image/png";
   if (state.resultBlob.type === targetMime) {
     const link = document.createElement("a");
@@ -2768,14 +2930,17 @@ el.saveCompareBtn?.addEventListener("click", async () => {
       mode,
       scale: state.scale,
       showCheckerboard,
+      afterLabel: mode === "compress" ? el.compareTagRight?.textContent : undefined,
     });
     const baseName = (state.sourceFile?.name || "photo").replace(/\.[^.]+$/, "");
     const modeTag =
       mode === "remove-bg"
         ? buildCutoutFilenameSuffix()
-        : mode === "erase"
-          ? "erased"
-          : `x${state.scale}`;
+        : mode === "compress"
+          ? `compressed-${state.compressFormat}`
+          : mode === "erase"
+            ? "erased"
+            : `x${state.scale}`;
     const tempUrl = URL.createObjectURL(card.blob);
     const link = document.createElement("a");
     link.href = tempUrl;
@@ -2799,6 +2964,19 @@ el.saveCompareBtn?.addEventListener("click", async () => {
       state.isDemoShowcase || !state.resultBlob || state.lastResultMode === "metadata",
     );
   }
+});
+
+el.sendToCompressBtn?.addEventListener("click", async () => {
+  if (!state.resultBlob || state.busy) return;
+  const srcBlob = state.resultBlob;
+  const extFromType = srcBlob.type === "image/jpeg" ? "jpg" : srcBlob.type === "image/webp" ? "webp" : "png";
+  const baseName = (state.sourceFile?.name || "result").replace(/\.[^.]+$/, "");
+  const handoffFile = new File([srcBlob], `${baseName}-full.${extFromType}`, { type: srcBlob.type || "image/png" });
+  trackEvent("handoff_to_compress", { fromMode: state.lastResultMode || state.mode, bytes: srcBlob.size });
+  state.mode = "compress";
+  syncEngineControls();
+  await loadImageFile(handoffFile);
+  await runUpscale();
 });
 
 el.sendToCameraBtn?.addEventListener("click", () => {
@@ -2955,6 +3133,93 @@ el.cutoutAspectButtons.forEach((btn) => {
     if (state.busy) return;
     state.cutoutAspect = btn.dataset.cutoutAspect || "original";
     applyCutoutStudioLive();
+  });
+});
+
+let compressLiveSeq = 0;
+let compressSliderTimer = null;
+
+async function applyCompressStudioLive() {
+  syncEngineControls();
+  if (saveFormatSelect && state.mode === "compress") {
+    saveFormatSelect.value = state.compressFormat;
+    syncDownloadLabel();
+  }
+  if (state.lastResultMode !== "compress" || !state.sourceBitmap || state.busy) return;
+  const seq = ++compressLiveSeq;
+  try {
+    const outcome = await compressImageInBrowser({
+      imageBitmap: state.sourceBitmap,
+      sourceFile: state.sourceFile,
+      format: state.compressFormat,
+      quality: state.compressQuality,
+      targetMaxKB: state.compressTargetKB,
+      maxEdge: state.compressMaxEdge,
+    });
+    if (seq !== compressLiveSeq) return;
+    revokeUrl("referenceUrl");
+    revokeUrl("resultUrl");
+    state.referenceBlob = outcome.referenceBlob;
+    state.referenceUrl = URL.createObjectURL(outcome.referenceBlob);
+    state.resultUrl = URL.createObjectURL(outcome.resultBlob);
+    state.resultBlob = outcome.resultBlob;
+    const actualFmt = normalizeCompressFormat(outcome.format || state.compressFormat);
+    if (saveFormatSelect) {
+      saveFormatSelect.value = actualFmt;
+      syncDownloadLabel();
+    }
+    el.stageFrame.classList.toggle("is-cutout", actualFmt !== "jpg");
+    el.compareBefore.src = state.referenceUrl;
+    el.compareAfter.src = state.resultUrl;
+    el.compareTagRight.textContent = RT.tagCompressed(actualFmt, outcome.savedPercent);
+    el.loupeImages[0].src = state.referenceUrl;
+    el.loupeImages[1].src = state.resultUrl;
+    state.loupe.needsReset = true;
+    if (el.compressSavingsPill) {
+      el.compressSavingsPill.textContent = RT.compressSummary(
+        outcome.originalText,
+        outcome.compressedText,
+        outcome.savedPercent,
+      );
+      el.compressSavingsPill.hidden = false;
+    }
+    const sec = ((Number(outcome.elapsedMs) || 0) / 1000).toFixed(1);
+    el.stageSpecs.textContent = `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outcome.width}×${outcome.height} px · ${RT.compressSummary(outcome.originalText, outcome.compressedText, outcome.savedPercent)} (${actualFmt.toUpperCase()}, ${sec}s)`;
+  } catch (err) {
+    console.error("[compress-live-error]", err);
+  }
+}
+
+el.compressFormatButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (state.busy) return;
+    state.compressFormat = normalizeCompressFormat(btn.dataset.compressFormat);
+    applyCompressStudioLive();
+  });
+});
+
+el.compressQualityInput?.addEventListener("input", () => {
+  state.compressQuality = Number(el.compressQualityInput.value) || 84;
+  if (el.compressQualityOutput) el.compressQualityOutput.textContent = `${state.compressQuality}%`;
+  clearTimeout(compressSliderTimer);
+  compressSliderTimer = setTimeout(() => {
+    if (!state.busy) applyCompressStudioLive();
+  }, 90);
+});
+
+el.compressTargetButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (state.busy) return;
+    state.compressTargetKB = Number(btn.dataset.compressTarget) || 0;
+    applyCompressStudioLive();
+  });
+});
+
+el.compressEdgeButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (state.busy) return;
+    state.compressMaxEdge = Number(btn.dataset.compressEdge) || 0;
+    applyCompressStudioLive();
   });
 });
 
