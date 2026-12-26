@@ -226,9 +226,9 @@ export function buildAutoCornerMaskCanvas(W, H) {
   const ctx = c.getContext("2d", { willReadFrequently: true });
   const shortSide = Math.min(W, H);
   const isLarge = W > 1024 && H > 1024;
-  const wmSize = shortSide < 420 ? Math.max(18, Math.round(shortSide * 0.16)) : (isLarge ? 96 : 48);
-  const margin = shortSide < 420 ? Math.max(8, Math.round(shortSide * 0.08)) : (isLarge ? 64 : 32);
-  const pad = Math.round(wmSize * 0.16);
+  const wmSize = shortSide < 420 ? Math.max(20, Math.round(shortSide * 0.17)) : (isLarge ? 96 : 48);
+  const margin = shortSide < 420 ? Math.max(8, Math.round(shortSide * 0.075)) : (isLarge ? 64 : 32);
+  const pad = Math.max(6, Math.round(wmSize * 0.24));
   const x = Math.max(0, W - margin - wmSize - pad);
   const y = Math.max(0, H - margin - wmSize - pad);
   const w = Math.min(W - x, wmSize + pad * 2);
@@ -241,8 +241,17 @@ export function buildAutoCornerMaskCanvas(W, H) {
 function computeCropRect(bounds, imgW, imgH) {
   const bw = bounds.maxX - bounds.minX + 1;
   const bh = bounds.maxY - bounds.minY + 1;
-  // Use at least 512x512 context window for 1:1 native pixel fidelity on small marks
+  // Prefer 1:1 square context window whenever possible so 512x512 LaMa input has zero aspect-ratio distortion
   const desired = Math.max(LAMA_SIZE, Math.ceil(Math.max(bw, bh) * 2.2));
+  const minImgSide = Math.min(imgW, imgH);
+  if (Math.max(bw, bh) * 1.35 <= minImgSide) {
+    const sq = Math.min(minImgSide, desired);
+    const cx = (bounds.minX + bounds.maxX) / 2;
+    const cy = (bounds.minY + bounds.maxY) / 2;
+    const x = Math.max(0, Math.min(imgW - sq, Math.round(cx - sq / 2)));
+    const y = Math.max(0, Math.min(imgH - sq, Math.round(cy - sq / 2)));
+    return { x, y, w: sq, h: sq };
+  }
   const cropW = Math.min(imgW, desired);
   const cropH = Math.min(imgH, desired);
   const cx = (bounds.minX + bounds.maxX) / 2;
@@ -250,6 +259,30 @@ function computeCropRect(bounds, imgW, imgH) {
   const x = Math.max(0, Math.min(imgW - cropW, Math.round(cx - cropW / 2)));
   const y = Math.max(0, Math.min(imgH - cropH, Math.round(cy - cropH / 2)));
   return { x, y, w: cropW, h: cropH };
+}
+
+function dilateBinaryMask(srcAlpha, w, h, radius = 2) {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - radius);
+    const y1 = Math.min(h - 1, y + radius);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - radius);
+      const x1 = Math.min(w - 1, x + radius);
+      let hit = 0;
+      for (let ny = y0; ny <= y1 && !hit; ny++) {
+        const row = ny * w;
+        for (let nx = x0; nx <= x1; nx++) {
+          if (srcAlpha[(row + nx) * 4 + 3] > 20) {
+            hit = 1;
+            break;
+          }
+        }
+      }
+      out[y * w + x] = hit;
+    }
+  }
+  return out;
 }
 
 function canvasToBlob(canvas, type = "image/png") {
@@ -346,8 +379,43 @@ export async function eraseInBrowser({
     img512Ctx.drawImage(resultCanvas, crop.x, crop.y, crop.w, crop.h, 0, 0, LAMA_SIZE, LAMA_SIZE);
     const rgba512 = img512Ctx.getImageData(0, 0, LAMA_SIZE, LAMA_SIZE).data;
 
+    // Dilate mask in native crop pixel coordinates first so anti-aliased fringes are 100% covered regardless of crop scale
+    const nativeMaskCanvas = document.createElement("canvas");
+    nativeMaskCanvas.width = crop.w;
+    nativeMaskCanvas.height = crop.h;
+    const nmCtx = nativeMaskCanvas.getContext("2d", { willReadFrequently: true });
+    nmCtx.drawImage(normMaskCanvas, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+    const nmRgba = nmCtx.getImageData(0, 0, crop.w, crop.h).data;
+    const coreNative = dilateBinaryMask(nmRgba, crop.w, crop.h, 2);
+    const inpaintNative = dilateBinaryMask(
+      (() => {
+        const tmp = new Uint8Array(crop.w * crop.h * 4);
+        for (let i = 0; i < coreNative.length; i++) tmp[i * 4 + 3] = coreNative[i] ? 255 : 0;
+        return tmp;
+      })(),
+      crop.w,
+      crop.h,
+      2,
+    ); // Total 4px outward dilation in native pixels for clean LaMa context
+
+    const inpaintNativeCanvas = document.createElement("canvas");
+    inpaintNativeCanvas.width = crop.w;
+    inpaintNativeCanvas.height = crop.h;
+    const inCtx = inpaintNativeCanvas.getContext("2d");
+    const inImg = inCtx.createImageData(crop.w, crop.h);
+    for (let i = 0; i < inpaintNative.length; i++) {
+      if (inpaintNative[i]) {
+        const i4 = i * 4;
+        inImg.data[i4] = 255;
+        inImg.data[i4 + 1] = 255;
+        inImg.data[i4 + 2] = 255;
+        inImg.data[i4 + 3] = 255;
+      }
+    }
+    inCtx.putImageData(inImg, 0, 0);
+
     mask512Ctx.clearRect(0, 0, LAMA_SIZE, LAMA_SIZE);
-    mask512Ctx.drawImage(normMaskCanvas, crop.x, crop.y, crop.w, crop.h, 0, 0, LAMA_SIZE, LAMA_SIZE);
+    mask512Ctx.drawImage(inpaintNativeCanvas, 0, 0, crop.w, crop.h, 0, 0, LAMA_SIZE, LAMA_SIZE);
     const mRgba512 = mask512Ctx.getImageData(0, 0, LAMA_SIZE, LAMA_SIZE).data;
 
     for (let i = 0; i < area; i++) {
@@ -357,22 +425,31 @@ export async function eraseInBrowser({
       maskArr[i] = mRgba512[i * 4 + 3] > 20 ? 1.0 : 0.0;
     }
 
-    const outputs = await session.run({
-      image: new ort.Tensor("float32", imgArr, [1, 3, LAMA_SIZE, LAMA_SIZE]),
-      mask: new ort.Tensor("float32", maskArr, [1, 1, LAMA_SIZE, LAMA_SIZE]),
-    });
-
-    const outData = (outputs.output || outputs[Object.keys(outputs)[0]]).data;
+    const imgTensor = new ort.Tensor("float32", imgArr, [1, 3, LAMA_SIZE, LAMA_SIZE]);
+    const maskTensor = new ort.Tensor("float32", maskArr, [1, 1, LAMA_SIZE, LAMA_SIZE]);
+    let outputs = null;
     const oImg = octx.createImageData(LAMA_SIZE, LAMA_SIZE);
-    for (let i = 0; i < area; i++) {
-      oImg.data[i * 4] = Math.max(0, Math.min(255, Math.round(outData[i])));
-      oImg.data[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(outData[area + i])));
-      oImg.data[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(outData[2 * area + i])));
-      oImg.data[i * 4 + 3] = 255;
+    try {
+      outputs = await session.run({ image: imgTensor, mask: maskTensor });
+      const outTensor = outputs.output || outputs[Object.keys(outputs)[0]];
+      const outData = typeof outTensor.getData === "function" ? await outTensor.getData() : outTensor.data;
+      for (let i = 0; i < area; i++) {
+        oImg.data[i * 4] = Math.max(0, Math.min(255, Math.round(outData[i])));
+        oImg.data[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(outData[area + i])));
+        oImg.data[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(outData[2 * area + i])));
+        oImg.data[i * 4 + 3] = 255;
+      }
+    } finally {
+      imgTensor.dispose?.();
+      maskTensor.dispose?.();
+      for (const t of Object.values(outputs || {})) {
+        t?.dispose?.();
+      }
     }
     octx.putImageData(oImg, 0, 0);
 
-    // Resize inpainted crop back to crop.w x crop.h and blend ONLY masked pixels onto resultCanvas
+    // Resize inpainted crop back to crop.w x crop.h and blend ONLY masked pixels onto resultCanvas.
+    // Core painted stroke (+2px fringe) stays 100% opaque (a = 1.0, zero ghosting!), while outer 2..5px feathers smoothly into untouched original pixels.
     const patchCanvas = document.createElement("canvas");
     patchCanvas.width = crop.w;
     patchCanvas.height = crop.h;
@@ -386,14 +463,14 @@ export async function eraseInBrowser({
     featherCanvas.width = crop.w;
     featherCanvas.height = crop.h;
     const fctx = featherCanvas.getContext("2d", { willReadFrequently: true });
-    fctx.filter = "blur(1.5px)";
-    fctx.drawImage(normMaskCanvas, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
+    fctx.filter = "blur(2.2px)";
+    fctx.drawImage(inpaintNativeCanvas, 0, 0);
     const featherData = fctx.getImageData(0, 0, crop.w, crop.h).data;
 
     const cropOrigImg = rctx.getImageData(crop.x, crop.y, crop.w, crop.h);
     const dst = cropOrigImg.data;
     for (let i = 0; i < crop.w * crop.h; i++) {
-      const a = featherData[i * 4 + 3] / 255.0;
+      const a = coreNative[i] ? 1.0 : featherData[i * 4 + 3] / 255.0;
       if (a > 0.01) {
         const idx = i * 4;
         dst[idx] = Math.round(dst[idx] * (1 - a) + patchData[idx] * a);

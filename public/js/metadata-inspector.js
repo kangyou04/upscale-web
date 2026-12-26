@@ -426,23 +426,111 @@ export async function inspectImageMetadata(file) {
   };
 }
 
-export async function stripImageMetadata(imageBitmap, outputFormat = "png") {
+const PNG_SAFE_CHUNKS = new Set([
+  "IHDR", "PLTE", "tRNS", "IDAT", "IEND",
+  "sRGB", "iCCP", "gAMA", "cHRM", "pHYs", "sBIT", "bKGD",
+]);
+
+export function stripPngChunksLossless(bytes) {
+  if (
+    !bytes ||
+    bytes.length < 33 ||
+    bytes[0] !== 0x89 ||
+    bytes[1] !== 0x50 ||
+    bytes[2] !== 0x4e ||
+    bytes[3] !== 0x47
+  ) {
+    return null;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const keptSlices = [bytes.subarray(0, 8)];
+  let totalLen = 8;
+  let pos = 8;
+  let sawIhdr = false;
+  let sawIdat = false;
+  let sawIend = false;
+
+  while (pos + 12 <= bytes.length) {
+    const len = view.getUint32(pos, false);
+    const chunkEnd = pos + 12 + len;
+    if (chunkEnd > bytes.length) return null;
+    const type = decodeAscii(bytes, pos + 4, 4);
+    if (type === "IHDR") sawIhdr = true;
+    if (type === "IDAT") sawIdat = true;
+    if (PNG_SAFE_CHUNKS.has(type)) {
+      const slice = bytes.subarray(pos, chunkEnd);
+      keptSlices.push(slice);
+      totalLen += slice.byteLength;
+    }
+    if (type === "IEND") {
+      sawIend = true;
+      break;
+    }
+    pos = chunkEnd;
+  }
+
+  if (!sawIhdr || !sawIdat || !sawIend) return null;
+  const out = new Uint8Array(totalLen);
+  let off = 0;
+  for (const s of keptSlices) {
+    out.set(s, off);
+    off += s.byteLength;
+  }
+  return out;
+}
+
+export async function stripImageMetadata(imageBitmap, outputFormat = "png", sourceFile = null) {
   const startedAt = performance.now();
+  const fmt = String(outputFormat || "png").toLowerCase();
+
+  // 100% lossless bit-exact PNG chunk scrubber when keeping PNG format with upright orientation
+  if (fmt === "png" && sourceFile && typeof sourceFile.arrayBuffer === "function") {
+    try {
+      const srcBytes = new Uint8Array(await sourceFile.arrayBuffer());
+      if (srcBytes.length >= 33 && srcBytes[0] === 0x89 && srcBytes[1] === 0x50) {
+        const parsed = await parsePngChunks(srcBytes);
+        const orient = Number(parsed.exif?.Orientation || 1);
+        if (!orient || orient === 1) {
+          const cleanBytes = stripPngChunksLossless(srcBytes);
+          if (cleanBytes) {
+            const cleanBlob = new Blob([cleanBytes], { type: "image/png" });
+            const verified = await inspectImageMetadata(cleanBlob);
+            if (verified.totalFields === 0) {
+              return {
+                referenceBlob: cleanBlob,
+                resultBlob: cleanBlob,
+                verified,
+                provider: "local",
+                elapsedMs: Math.round(performance.now() - startedAt),
+              };
+            }
+          }
+        }
+      }
+    } catch {
+      // Fall through to canvas scrub.
+    }
+  }
+
   const W = imageBitmap.width;
   const H = imageBitmap.height;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
-  ctx.drawImage(imageBitmap, 0, 0, W, H);
 
   const mime =
-    outputFormat === "jpg" || outputFormat === "jpeg"
+    fmt === "jpg" || fmt === "jpeg"
       ? "image/jpeg"
-      : outputFormat === "webp"
+      : fmt === "webp"
         ? "image/webp"
         : "image/png";
-  const quality = mime === "image/png" ? undefined : 0.94;
+  if (mime === "image/jpeg") {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.drawImage(imageBitmap, 0, 0, W, H);
+  const quality = mime === "image/png" ? undefined : 0.96;
 
   const cleanBlob = await new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {

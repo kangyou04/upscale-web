@@ -184,20 +184,25 @@ export async function removeBackgroundInBrowser({ imageBitmap, modelUrl, wasmPat
   }
 
   let outputs;
+  let tensor = null;
   try {
     const inputName = ctxState.session.inputNames[0];
-    const tensor = new ctxState.ort.Tensor("float32", inputData, [1, 3, MODEL_SIZE, MODEL_SIZE]);
+    tensor = new ctxState.ort.Tensor("float32", inputData, [1, 3, MODEL_SIZE, MODEL_SIZE]);
     outputs = await ctxState.session.run({ [inputName]: tensor });
   } catch (err) {
+    tensor?.dispose?.();
+    tensor = null;
     if (ctxState.provider === "webgpu" && !signal?.aborted) {
       // Automatic fallback to WASM if WebGPU shader limits fail during OrtRun()
       ctxState = await getBgSession({ modelUrl, wasmPath, signal, onProgress, forceWasm: true });
       const inputName = ctxState.session.inputNames[0];
-      const tensor = new ctxState.ort.Tensor("float32", inputData, [1, 3, MODEL_SIZE, MODEL_SIZE]);
+      tensor = new ctxState.ort.Tensor("float32", inputData, [1, 3, MODEL_SIZE, MODEL_SIZE]);
       outputs = await ctxState.session.run({ [inputName]: tensor });
     } else {
       throw err;
     }
+  } finally {
+    tensor?.dispose?.();
   }
 
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -205,7 +210,14 @@ export async function removeBackgroundInBrowser({ imageBitmap, modelUrl, wasmPat
   onProgress?.({ stage: "infer", percent: 86 });
   const outputName = ctxState.session.outputNames[ctxState.session.outputNames.length - 1];
   const outTensor = outputs[outputName];
-  const rawMask = typeof outTensor.getData === "function" ? await outTensor.getData() : outTensor.data;
+  let rawMask;
+  try {
+    rawMask = typeof outTensor.getData === "function" ? await outTensor.getData() : new Float32Array(outTensor.data);
+  } finally {
+    for (const t of Object.values(outputs || {})) {
+      t?.dispose?.();
+    }
+  }
 
   const maskCanvas = document.createElement("canvas");
   maskCanvas.width = MODEL_SIZE;

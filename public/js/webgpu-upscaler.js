@@ -203,6 +203,79 @@ export async function upscaleInBrowser({
   srcCtx.imageSmoothingQuality = "high";
   srcCtx.drawImage(imageBitmap, 0, 0, fitted.width, fitted.height);
 
+  // Preserve alpha channel & extrapolate foreground edge RGB into transparent pixels to prevent black border halos
+  let alphaCanvas = null;
+  const fullSrcImg = srcCtx.getImageData(0, 0, fitted.width, fitted.height);
+  const fullSrcData = fullSrcImg.data;
+  let hasTransparency = false;
+  for (let i = 3; i < fullSrcData.length; i += 4) {
+    if (fullSrcData[i] < 250) {
+      hasTransparency = true;
+      break;
+    }
+  }
+  if (hasTransparency) {
+    alphaCanvas = document.createElement("canvas");
+    alphaCanvas.width = fitted.width;
+    alphaCanvas.height = fitted.height;
+    const alphaCtx = alphaCanvas.getContext("2d");
+    const alphaImg = alphaCtx.createImageData(fitted.width, fitted.height);
+    const ad = alphaImg.data;
+    const sw = fitted.width;
+    const sh = fitted.height;
+    const known = new Uint8Array(sw * sh);
+    for (let p = 0; p < sw * sh; p += 1) {
+      const i4 = p * 4;
+      const a = fullSrcData[i4 + 3];
+      ad[i4] = 255;
+      ad[i4 + 1] = 255;
+      ad[i4 + 2] = 255;
+      ad[i4 + 3] = a;
+      if (a >= 16) {
+        known[p] = 1;
+        fullSrcData[i4 + 3] = 255;
+      }
+    }
+    alphaCtx.putImageData(alphaImg, 0, 0);
+
+    // 6-pass 4-neighbor RGB dilation into transparent pixels eliminates dark fringe bleeding during 4x CNN tiling
+    for (let pass = 0; pass < 6; pass += 1) {
+      const newlyFilled = [];
+      for (let y = 0; y < sh; y += 1) {
+        const row = y * sw;
+        for (let x = 0; x < sw; x += 1) {
+          const p = row + x;
+          if (known[p]) continue;
+          let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
+          if (x > 0 && known[p - 1]) { const k = (p - 1) * 4; rSum += fullSrcData[k]; gSum += fullSrcData[k + 1]; bSum += fullSrcData[k + 2]; cnt++; }
+          if (x + 1 < sw && known[p + 1]) { const k = (p + 1) * 4; rSum += fullSrcData[k]; gSum += fullSrcData[k + 1]; bSum += fullSrcData[k + 2]; cnt++; }
+          if (y > 0 && known[p - sw]) { const k = (p - sw) * 4; rSum += fullSrcData[k]; gSum += fullSrcData[k + 1]; bSum += fullSrcData[k + 2]; cnt++; }
+          if (y + 1 < sh && known[p + sw]) { const k = (p + sw) * 4; rSum += fullSrcData[k]; gSum += fullSrcData[k + 1]; bSum += fullSrcData[k + 2]; cnt++; }
+          if (cnt > 0) {
+            const i4 = p * 4;
+            fullSrcData[i4] = Math.round(rSum / cnt);
+            fullSrcData[i4 + 1] = Math.round(gSum / cnt);
+            fullSrcData[i4 + 2] = Math.round(bSum / cnt);
+            fullSrcData[i4 + 3] = 255;
+            newlyFilled.push(p);
+          }
+        }
+      }
+      if (!newlyFilled.length) break;
+      for (let j = 0; j < newlyFilled.length; j += 1) known[newlyFilled[j]] = 1;
+    }
+    for (let p = 0; p < sw * sh; p += 1) {
+      if (!known[p]) {
+        const i4 = p * 4;
+        fullSrcData[i4] = 128;
+        fullSrcData[i4 + 1] = 128;
+        fullSrcData[i4 + 2] = 128;
+        fullSrcData[i4 + 3] = 255;
+      }
+    }
+    srcCtx.putImageData(fullSrcImg, 0, 0);
+  }
+
   const modelScale = 4;
   // Upgraded tile size on WebGPU (192px vs 128px) + cosine-feathered overlap blending (zero visible seams)
   const tileSize = provider === "webgpu" ? 192 : 96;
@@ -312,12 +385,30 @@ export async function upscaleInBrowser({
     rgbaOut[i4 + 3] = 255;
   }
   fullOutCtx.putImageData(outImg, 0, 0);
+  if (alphaCanvas) {
+    fullOutCtx.save();
+    fullOutCtx.imageSmoothingEnabled = true;
+    fullOutCtx.imageSmoothingQuality = "high";
+    fullOutCtx.globalCompositeOperation = "destination-in";
+    fullOutCtx.drawImage(alphaCanvas, 0, 0, fullW, fullH);
+    fullOutCtx.restore();
+  }
 
   const finalWidth = fitted.width * scale;
   const finalHeight = fitted.height * scale;
   const resultCanvas =
     scale === modelScale ? fullOutCanvas : drawResizedCanvas(fullOutCanvas, finalWidth, finalHeight);
-  const referenceCanvas = drawResizedCanvas(srcCanvas, finalWidth, finalHeight);
+  const referenceSource = alphaCanvas ? (() => {
+    const cleanOrig = document.createElement("canvas");
+    cleanOrig.width = fitted.width;
+    cleanOrig.height = fitted.height;
+    const cctx = cleanOrig.getContext("2d");
+    cctx.imageSmoothingEnabled = true;
+    cctx.imageSmoothingQuality = "high";
+    cctx.drawImage(imageBitmap, 0, 0, fitted.width, fitted.height);
+    return cleanOrig;
+  })() : srcCanvas;
+  const referenceCanvas = drawResizedCanvas(referenceSource, finalWidth, finalHeight);
 
   const [resultBlob, referenceBlob] = await Promise.all([
     canvasToBlob(resultCanvas),

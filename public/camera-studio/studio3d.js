@@ -4070,21 +4070,11 @@
       },
       async exportPrevisVideo({ aspect = "16:9", durationSec = 5, onProgress } = {}) {
         if (isRecordingVideo) return null;
-        if (typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement.prototype.captureStream !== "function") {
+        const hasWebCodecs = typeof VideoEncoder !== "undefined" && typeof VideoFrame !== "undefined";
+        const hasMediaRecorder = typeof MediaRecorder !== "undefined" && typeof HTMLCanvasElement.prototype.captureStream === "function";
+        if (!hasWebCodecs && !hasMediaRecorder) {
           throw new Error("이 브라우저는 영상 녹화를 지원하지 않습니다 (최신 Chrome/Edge 권장)");
         }
-        const candidates = [
-          "video/mp4;codecs=avc1.42E01E",
-          "video/mp4;codecs=avc1",
-          "video/mp4",
-          "video/webm;codecs=vp9",
-          "video/webm;codecs=vp8",
-          "video/webm",
-        ];
-        const mimeType = candidates.find((m) => {
-          try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
-        });
-        if (!mimeType) throw new Error("지원하는 영상 코덱을 찾지 못했습니다");
 
         const outW = aspect === "9:16" ? 720 : 1280;
         const outH = aspect === "9:16" ? 1280 : 720;
@@ -4121,25 +4111,8 @@
           canvas.height = outH;
           if (glEngine?.setRenderSize) glEngine.setRenderSize(outW, outH, 1);
 
-          const stream = outCanvas.captureStream(fps);
-          const chunks = [];
-          const recorder = new MediaRecorder(stream, {
-            mimeType,
-            videoBitsPerSecond: 8_000_000,
-          });
-          recorder.ondataavailable = (ev) => {
-            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-          };
-          const stopped = new Promise((resolve, reject) => {
-            recorder.onstop = resolve;
-            recorder.onerror = (ev) => reject(ev.error || new Error("MediaRecorder error"));
-          });
-
-          recorder.start();
-          const t0 = performance.now();
           let fxSim = 0;
-
-          for (let i = 0; i < totalFrames; i += 1) {
+          const renderPrevisStep = (i) => {
             state.exportPhaseNorm = i / Math.max(1, totalFrames - 1);
             state.t = i / totalFrames;
             state.fxTime = fxSim;
@@ -4156,21 +4129,86 @@
               outCtx.drawImage(glEngine.getCanvas(), 0, 0, outW, outH);
             }
             outCtx.drawImage(canvas, 0, 0, outW, outH);
+            return outCanvas;
+          };
 
-            if (onProgress && (i % 4 === 0 || i === totalFrames - 1)) {
-              onProgress(Math.min(100, Math.round(((i + 1) / totalFrames) * 100)));
+          let blob = null;
+          let ext = "mp4";
+
+          if (hasWebCodecs) {
+            try {
+              const { encodeCanvasFramesToMp4 } = await import("/js/fast-mp4.js");
+              const fast = await encodeCanvasFramesToMp4({
+                width: outW,
+                height: outH,
+                fps,
+                bitrate: 8_000_000,
+                totalFrames,
+                renderFrame: (i) => renderPrevisStep(i),
+                onProgress: (pct) => onProgress?.(pct),
+              });
+              if (fast?.blob) {
+                blob = fast.blob;
+                ext = "mp4";
+                onProgress?.(100);
+              }
+            } catch {
+              fxSim = 0;
             }
-            const targetTime = t0 + (i + 1) * frameIntervalMs;
-            const waitMs = Math.max(0, targetTime - performance.now());
-            await new Promise((r) => setTimeout(r, waitMs));
           }
 
-          recorder.stop();
-          await stopped;
-          stream.getTracks().forEach((tr) => tr.stop());
+          if (!blob) {
+            if (!hasMediaRecorder) {
+              throw new Error("이 브라우저는 영상 녹화를 지원하지 않습니다 (최신 Chrome/Edge 권장)");
+            }
+            const candidates = [
+              "video/mp4;codecs=avc1.42E01E",
+              "video/mp4;codecs=avc1",
+              "video/mp4",
+              "video/webm;codecs=vp9",
+              "video/webm;codecs=vp8",
+              "video/webm",
+            ];
+            const mimeType = candidates.find((m) => {
+              try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
+            });
+            if (!mimeType) throw new Error("지원하는 영상 코덱을 찾지 못했습니다");
 
-          const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
-          const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+            fxSim = 0;
+            const stream = outCanvas.captureStream(fps);
+            const chunks = [];
+            const recorder = new MediaRecorder(stream, {
+              mimeType,
+              videoBitsPerSecond: 8_000_000,
+            });
+            recorder.ondataavailable = (ev) => {
+              if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+            };
+            const stopped = new Promise((resolve, reject) => {
+              recorder.onstop = resolve;
+              recorder.onerror = (ev) => reject(ev.error || new Error("MediaRecorder error"));
+            });
+
+            recorder.start();
+            const t0 = performance.now();
+            for (let i = 0; i < totalFrames; i += 1) {
+              renderPrevisStep(i);
+              if (onProgress && (i % 4 === 0 || i === totalFrames - 1)) {
+                onProgress(Math.min(100, Math.round(((i + 1) / totalFrames) * 100)));
+              }
+              const targetTime = t0 + (i + 1) * frameIntervalMs;
+              const waitMs = Math.max(0, targetTime - performance.now());
+              await new Promise((r) => setTimeout(r, waitMs));
+            }
+
+            recorder.stop();
+            await stopped;
+            stream.getTracks().forEach((tr) => tr.stop());
+
+            blob = new Blob(chunks, { type: mimeType.split(";")[0] });
+            ext = mimeType.includes("mp4") ? "mp4" : "webm";
+          }
+
           const safeMove = state.sequence.length >= 2
             ? `longtake-${state.sequence.length}step`
             : String(state.moveId || "orbit").replace(/[^a-z0-9_-]/gi, "-");

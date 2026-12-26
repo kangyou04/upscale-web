@@ -228,7 +228,7 @@
       color: var(--accent-ink);
     }
   </style>
-  <script>(function(){if(window.self!==window.top)return;var s=document.createElement("script");s.defer=true;s.src="https://cloud.umami.is/script.js";s.dataset.websiteId="0700b38c-729c-49a8-9ea6-ea8f18407206";document.head.appendChild(s);})();</script>
+  <script>(function(){if(window.self!==window.top||location.hostname==="127.0.0.1"||location.hostname==="localhost")return;var s=document.createElement("script");s.defer=true;s.src="https://cloud.umami.is/script.js";s.dataset.websiteId="0700b38c-729c-49a8-9ea6-ea8f18407206";document.head.appendChild(s);})();</script>
 </head>
 <body>
   <div class="wrap">
@@ -658,8 +658,8 @@
             rgb = clamp(rgb + grain, 0.0, 1.0);
           }
 
-          float vigStrength = uFilm > 0.5 ? 0.44 : 0.22;
-          float vig = 1.0 - smoothstep(0.48, 1.15, length(vUv - 0.5) * 1.45) * vigStrength;
+          float vigStrength = uFilm > 0.5 ? 0.38 : 0.05;
+          float vig = 1.0 - smoothstep(0.52, 1.18, length(vUv - 0.5) * 1.45) * vigStrength;
           gl_FragColor = vec4(clamp(rgb * vig, 0.0, 1.0), 1.0);
         }
       `,
@@ -731,7 +731,6 @@
       if (uniforms.uDepth.value) uniforms.uDepth.value.dispose();
 
       const imgTex = new THREE.Texture(img);
-      imgTex.colorSpace = THREE.SRGBColorSpace;
       imgTex.minFilter = THREE.LinearFilter;
       imgTex.magFilter = THREE.LinearFilter;
       imgTex.needsUpdate = true;
@@ -997,7 +996,7 @@
       statusEl.textContent = "브라우저 AI 깊이 모델(Depth Anything V2) 준비 중...";
       try {
         if (!state.aiDepthPipe) {
-          const mod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1");
+          const mod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
           mod.env.allowLocalModels = false;
           state.aiDepthPipe = await mod.pipeline("depth-estimation", "onnx-community/depth-anything-v2-small", {
             device: navigator.gpu ? "webgpu" : "wasm",
@@ -1123,16 +1122,10 @@
       return { ox, oy, zoom };
     }
 
-    // 1-Click 3D Parallax Video Export
+    // 1-Click 3D Parallax Video Export (WebCodecs fast MP4 primary, MediaRecorder fallback)
     $("btn-export-video").addEventListener("click", async () => {
       const btn = $("btn-export-video");
       if (state.recording || !uniforms.uImage.value) return;
-      if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
-        statusEl.textContent = "이 브라우저는 영상 저장을 지원하지 않습니다 (Chrome/Edge 권장)";
-        return;
-      }
-      const mimes = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
-      const mimeType = mimes.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
 
       state.recording = true;
       btn.disabled = true;
@@ -1150,18 +1143,9 @@
         renderer.setPixelRatio(1);
         renderer.setSize(outW, outH, false);
         uniforms.uViewAspect.value = outW / outH;
-
-        const stream = canvas.captureStream(fps);
-        const chunks = [];
-        const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
-        rec.ondataavailable = (ev) => { if (ev.data?.size) chunks.push(ev.data); };
-        const done = new Promise((res) => { rec.onstop = res; });
-        rec.start();
-
-        const t0 = performance.now();
         uniforms.uSeamless.value = state.seamlessLoop ? 1.0 : 0.0;
-        // i = 0 .. totalFrames - 1 uses wrapping phase (i / totalFrames) and skips duplicate endpoint
-        for (let i = 0; i < totalFrames; i += 1) {
+
+        const renderStep = (i) => {
           const tNorm = i / totalFrames;
           const phaseSec = (tNorm * Math.PI * 2) / (state.speed * 1.15);
           const { ox, oy, zoom } = computePose(phaseSec);
@@ -1170,21 +1154,63 @@
           uniforms.uLoopPhase.value = tNorm;
           uniforms.uTime.value = tNorm * state.durationSec;
           renderer.render(scene, camera);
+          return canvas;
+        };
 
-          if (i % 6 === 0 || i === totalFrames - 1) {
-            const pct = Math.round(((i + 1) / totalFrames) * 100);
-            btn.textContent = `렌더링 ${pct}%`;
-            statusEl.textContent = `3D 입체 영상 인코딩 중... ${pct}%`;
+        let blob = null;
+        let ext = "mp4";
+        try {
+          const { encodeCanvasFramesToMp4 } = await import("/js/fast-mp4.js");
+          const fast = await encodeCanvasFramesToMp4({
+            width: outW,
+            height: outH,
+            fps,
+            bitrate: 8_000_000,
+            totalFrames,
+            renderFrame: (i) => renderStep(i),
+            onProgress: (pct) => {
+              btn.textContent = `렌더링 ${pct}%`;
+              statusEl.textContent = `3D 입체 영상 초고속 인코딩 중... ${pct}%`;
+            },
+          });
+          if (fast?.blob) {
+            blob = fast.blob;
+            ext = "mp4";
           }
-          const wait = Math.max(0, t0 + (i + 1) * (1000 / fps) - performance.now());
-          await new Promise((r) => setTimeout(r, wait));
-        }
-        rec.stop();
-        await done;
-        stream.getTracks().forEach((tr) => tr.stop());
+        } catch {}
 
-        const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
-        const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+        if (!blob) {
+          if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+            statusEl.textContent = "이 브라우저는 영상 저장을 지원하지 않습니다 (Chrome/Edge 권장)";
+            return;
+          }
+          const mimes = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+          const mimeType = mimes.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
+          const stream = canvas.captureStream(fps);
+          const chunks = [];
+          const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+          rec.ondataavailable = (ev) => { if (ev.data?.size) chunks.push(ev.data); };
+          const done = new Promise((res) => { rec.onstop = res; });
+          rec.start();
+
+          const t0 = performance.now();
+          for (let i = 0; i < totalFrames; i += 1) {
+            renderStep(i);
+            if (i % 6 === 0 || i === totalFrames - 1) {
+              const pct = Math.round(((i + 1) / totalFrames) * 100);
+              btn.textContent = `렌더링 ${pct}%`;
+              statusEl.textContent = `3D 입체 영상 인코딩 중... ${pct}%`;
+            }
+            const wait = Math.max(0, t0 + (i + 1) * (1000 / fps) - performance.now());
+            await new Promise((r) => setTimeout(r, wait));
+          }
+          rec.stop();
+          await done;
+          stream.getTracks().forEach((tr) => tr.stop());
+          blob = new Blob(chunks, { type: mimeType.split(";")[0] });
+          ext = mimeType.includes("mp4") ? "mp4" : "webm";
+        }
+
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;

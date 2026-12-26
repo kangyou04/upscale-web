@@ -653,7 +653,7 @@ async function runUpscale() {
     let outcome;
     if (isMeta) {
       const fmt = saveFormatSelect?.value || "png";
-      outcome = await stripImageMetadata(state.sourceBitmap, fmt);
+      outcome = await stripImageMetadata(state.sourceBitmap, fmt, state.sourceFile);
       setProgress(CONFIG.lang === "ko" ? "메타데이터 0건 검증 완료" : "Verified 0 metadata tags", 100, "100%");
       renderMetadataReport(outcome.verified, true);
     } else if (isErase) {
@@ -1685,9 +1685,9 @@ el.eraserAutoCornerBtn?.addEventListener("click", () => {
   const H = state.sourceBitmap.height;
   const shortSide = Math.min(W, H);
   const isLarge = W > 1024 && H > 1024;
-  const wmSize = shortSide < 420 ? Math.max(18, Math.round(shortSide * 0.16)) : (isLarge ? 96 : 48);
-  const margin = shortSide < 420 ? Math.max(8, Math.round(shortSide * 0.08)) : (isLarge ? 64 : 32);
-  const pad = Math.round(wmSize * 0.16);
+  const wmSize = shortSide < 420 ? Math.max(20, Math.round(shortSide * 0.17)) : (isLarge ? 96 : 48);
+  const margin = shortSide < 420 ? Math.max(8, Math.round(shortSide * 0.075)) : (isLarge ? 64 : 32);
+  const pad = Math.max(6, Math.round(wmSize * 0.24));
   const x = Math.max(0, W - margin - wmSize - pad);
   const y = Math.max(0, H - margin - wmSize - pad);
   const w = Math.min(W - x, wmSize + pad * 2);
@@ -2056,7 +2056,7 @@ async function runBatchQueue() {
         bmp = await createImageBitmap(item.file);
         let outcome;
         if (mode === "metadata") {
-          outcome = await stripImageMetadata(bmp, fmt);
+          outcome = await stripImageMetadata(bmp, fmt, item.file);
         } else if (mode === "erase") {
           const autoMask = buildAutoCornerMaskCanvas(bmp.width, bmp.height);
           outcome = await eraseInBrowser({
@@ -2322,10 +2322,11 @@ el.downloadBtn.addEventListener("click", async () => {
     : state.lastResultMode === "erase"
       ? "erased"
       : (state.lastResultMode === "remove-bg" ? "nobg" : `upscale-x${state.scale}`);
-  if (fmt === "png") {
+  const targetMime = fmt === "jpg" ? "image/jpeg" : fmt === "webp" ? "image/webp" : "image/png";
+  if (state.resultBlob.type === targetMime) {
     const link = document.createElement("a");
     link.href = state.resultUrl;
-    link.download = `${baseName}-${suffix}.png`;
+    link.download = `${baseName}-${suffix}.${fmt}`;
     document.body.appendChild(link);
     link.click();
     link.remove();
