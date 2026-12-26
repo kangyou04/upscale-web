@@ -52,8 +52,9 @@ async function fetchModelInput(modelUrl, signal, onProgress) {
     return bytes;
   }
   const reader = res.body.getReader();
-  const chunks = [];
+  let bytes = new Uint8Array(total);
   let loaded = 0;
+  const totalMb = (total / 1048576).toFixed(1);
   while (true) {
     if (signal?.aborted) {
       await reader.cancel();
@@ -61,15 +62,24 @@ async function fetchModelInput(modelUrl, signal, onProgress) {
     }
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
+    if (loaded + value.byteLength > bytes.length) {
+      const grown = new Uint8Array(Math.max(loaded + value.byteLength, bytes.length * 2));
+      grown.set(bytes.subarray(0, loaded), 0);
+      bytes = grown;
+    }
+    bytes.set(value, loaded);
     loaded += value.byteLength;
-    onProgress?.({ stage: "download", percent: Math.min(18, Math.max(2, Math.round((loaded / total) * 18))), loaded, total });
+    onProgress?.({
+      stage: "download",
+      percent: Math.min(18, Math.max(2, Math.round((loaded / total) * 18))),
+      loaded,
+      total,
+      loadedMb: (loaded / 1048576).toFixed(1),
+      totalMb,
+    });
   }
-  const bytes = new Uint8Array(loaded);
-  let offset = 0;
-  for (const ch of chunks) {
-    bytes.set(ch, offset);
-    offset += ch.byteLength;
+  if (loaded < bytes.length) {
+    bytes = bytes.subarray(0, loaded);
   }
   try { await cache?.put(modelUrl, new Response(bytes, { headers: { "content-type": "application/octet-stream" } })); } catch {}
   return bytes;

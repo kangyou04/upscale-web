@@ -62,8 +62,9 @@ async function fetchLamaBytesWithCache(modelUrl, signal, onProgress) {
   }
 
   const reader = response.body.getReader();
-  const chunks = [];
+  let bytes = new Uint8Array(total);
   let loaded = 0;
+  const totalMb = (total / 1048576).toFixed(0);
 
   while (true) {
     if (signal?.aborted) {
@@ -72,17 +73,19 @@ async function fetchLamaBytesWithCache(modelUrl, signal, onProgress) {
     }
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
+    if (loaded + value.byteLength > bytes.length) {
+      const grown = new Uint8Array(Math.max(loaded + value.byteLength, bytes.length * 2));
+      grown.set(bytes.subarray(0, loaded), 0);
+      bytes = grown;
+    }
+    bytes.set(value, loaded);
     loaded += value.byteLength;
     const pct = Math.min(42, Math.max(4, Math.round((loaded / total) * 42)));
-    onProgress?.({ stage: "download", percent: pct, loadedMb: (loaded / 1048576).toFixed(0), totalMb: (total / 1048576).toFixed(0) });
+    onProgress?.({ stage: "download", percent: pct, loadedMb: (loaded / 1048576).toFixed(0), totalMb });
   }
 
-  const bytes = new Uint8Array(loaded);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
+  if (loaded < bytes.length) {
+    bytes = bytes.subarray(0, loaded);
   }
 
   lamaBytesCache = { url: modelUrl, bytes };

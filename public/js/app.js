@@ -325,8 +325,12 @@ function showDemoShowcase() {
   el.compareAfter.src = CONFIG.demoImageUrl;
   const isSeoToolDemo = Boolean(CONFIG.seoMeta) && state.mode === INITIAL_MODE && state.mode !== "upscale";
   el.compareBefore.classList.toggle("compare-img--demo-blur", !isSeoToolDemo);
+  el.compareTagLeft.hidden = isSeoToolDemo;
+  el.compareTagRight.hidden = isSeoToolDemo;
+  el.compareDivider.hidden = isSeoToolDemo;
+  el.compareSlider.hidden = isSeoToolDemo;
   el.compareTagLeft.textContent = isSeoToolDemo ? T.beforeLabel : T.demoBeforeLabel;
-  el.compareTagRight.textContent = isSeoToolDemo ? T.afterLabel : T.demoAfterLabel;
+  el.compareTagRight.textContent = isSeoToolDemo ? T.afterLabelBg : T.demoAfterLabel;
   el.compareDemoBanner.textContent = isSeoToolDemo ? CONFIG.seoMeta.demoBanner : T.demoBanner;
   el.compareDemoBanner.hidden = false;
   el.stageSpecs.textContent = isSeoToolDemo ? CONFIG.seoMeta.demoSpecs : T.demoSpecs;
@@ -340,8 +344,12 @@ function updateExpectedSpecs() {
       el.stageSpecs.textContent = isSeoToolDemo ? CONFIG.seoMeta.demoSpecs : T.demoSpecs;
       el.compareDemoBanner.textContent = isSeoToolDemo ? CONFIG.seoMeta.demoBanner : T.demoBanner;
       el.compareBefore.classList.toggle("compare-img--demo-blur", !isSeoToolDemo);
+      el.compareTagLeft.hidden = isSeoToolDemo;
+      el.compareTagRight.hidden = isSeoToolDemo;
+      el.compareDivider.hidden = isSeoToolDemo;
+      el.compareSlider.hidden = isSeoToolDemo;
       el.compareTagLeft.textContent = isSeoToolDemo ? T.beforeLabel : T.demoBeforeLabel;
-      el.compareTagRight.textContent = isSeoToolDemo ? T.afterLabel : T.demoAfterLabel;
+      el.compareTagRight.textContent = isSeoToolDemo ? T.afterLabelBg : T.demoAfterLabel;
     }
     return;
   }
@@ -657,9 +665,7 @@ async function runUpscale() {
         onProgress: ({ stage, percent, loadedMb, totalMb, provider, regionDone, regionTotal }) => {
           let label = CONFIG.lang === "ko" ? "AI 지우개 처리 중..." : "Erasing marked region...";
           if (stage === "download") {
-            label = loadedMb && totalMb
-              ? (CONFIG.lang === "ko" ? `AI 지우개 모델 다운로드 (${loadedMb}/${totalMb} MB · 1회 캐시)` : `Downloading AI Eraser model (${loadedMb}/${totalMb} MB)`)
-              : (CONFIG.lang === "ko" ? "AI 지우개 모델 로드 중..." : "Loading AI Eraser model...");
+            label = CONFIG.lang === "ko" ? "AI 지우개 엔진 준비 중..." : "Preparing AI Eraser...";
           } else if (stage === "init") {
             label = CONFIG.lang === "ko" ? "WebGPU 세션 초기화 중..." : "Initializing WebGPU session...";
           } else if (stage === "infer") {
@@ -684,11 +690,7 @@ async function runUpscale() {
           wasmPath: CONFIG.ortWasmPath,
           signal: state.abortController.signal,
           onProgress: ({ stage, percent }) => {
-            const label = stage === "download"
-              ? (state.bgModel === "birefnet" && CONFIG.lang === "ko"
-                ? "ORMBG 정밀 누끼 모델 다운로드 중 (최초 1회 캐시)..."
-                : T.runningBgDownload)
-              : T.runningBgLocal;
+            const label = stage === "download" ? T.runningBgDownload : T.runningBgLocal;
             setProgress(label, percent, `${percent}%`);
           },
         });
@@ -714,9 +716,9 @@ async function runUpscale() {
         signal: state.abortController.signal,
         onProgress: ({ stage, percent, done, total, provider }) => {
           const scaledPct = state.faceRestore ? Math.min(68, Math.round(percent * 0.68)) : percent;
-          if (stage === "init") {
-            const initLabel = state.upscaleModel === "anime" && CONFIG.lang === "ko"
-              ? "애니·일러스트 6B 모델 로드 중..."
+          if (stage === "download" || stage === "init") {
+            const initLabel = state.upscaleModel === "anime" && CONFIG.uiExtra?.animeInitLabel
+              ? CONFIG.uiExtra.animeInitLabel
               : T.runningInit;
             setProgress(initLabel, scaledPct, `${scaledPct}%`);
           } else if (stage === "tile") {
@@ -736,10 +738,9 @@ async function runUpscale() {
             const overallPct = Math.min(99, 68 + Math.round(percent * 0.31));
             let label = CONFIG.lang === "ko" ? "GFPGAN 인물 얼굴 복원 중..." : "Restoring faces (GFPGAN)...";
             if (stage === "download") {
-              const mb = loadedMb && totalMb ? ` (${loadedMb}/${totalMb} MB · 1회 캐시)` : "";
               label = CONFIG.lang === "ko"
-                ? `${modelName || "GFPGAN"} 모델 다운로드 중${mb}`
-                : `Downloading ${modelName || "GFPGAN"}${mb}`;
+                ? "인물 얼굴 복원 엔진 준비 중..."
+                : "Preparing face restoration...";
             } else if (stage === "detect") {
               label = CONFIG.lang === "ko" ? "얼굴 위치 탐지 중 (YOLOFace)..." : "Detecting faces...";
             } else if (stage === "restore") {
@@ -782,6 +783,10 @@ async function runUpscale() {
     el.compareBefore.classList.remove("compare-img--demo-blur");
     el.compareBefore.src = state.referenceUrl;
     el.compareAfter.src = state.resultUrl;
+    el.compareTagLeft.hidden = false;
+    el.compareTagRight.hidden = false;
+    el.compareDivider.hidden = false;
+    el.compareSlider.hidden = false;
     el.compareTagLeft.textContent = T.beforeLabel;
     el.compareTagRight.textContent = isMeta
       ? (CONFIG.lang === "ko" ? "메타데이터 삭제됨 (안전)" : "Metadata Stripped")

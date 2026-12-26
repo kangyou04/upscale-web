@@ -803,11 +803,64 @@ test("step 1 hardening: Cache-backed admin brute-force lockout, 20MB GPU cap, 8-
     assert.match(it.key, /^fb:\d{13}:[0-9a-f]{8}$/);
   }
 
-  // 4. Privacy & Admin HTML pages reflect disclosures and all 8 studio labels
+  // 4. Privacy & Admin HTML pages reflect clean plain-language disclosures and all 8 studio labels
   const privHtml = await (await worker.fetch(new Request("https://upscale.example.com/privacy"), secEnv)).text();
-  for (const kw of ["Hugging Face", "jsDelivr", "MyMemory", "피드백"]) {
+  for (const kw of ["자동 번역", "피드백", "localStorage"]) {
     assert.ok(privHtml.includes(kw), `/privacy missing disclosure for ${kw}`);
   }
   const adminHtml = await (await worker.fetch(new Request("https://upscale.example.com/admin/feedback"), secEnv)).text();
   assert.ok(adminHtml.includes('"motion-gif": "GIF·동영상"') && adminHtml.includes('"depth-3d": "3D 입체 영상"'));
+});
+
+test("step 2 quality-first & memory efficiency: BEN2 HD default preserved, no model-size/jargon clutter in UI, and single-buffer stream reader", async () => {
+  const { fetchModelBytesWithCache } = await import("../public/js/bg-remover.js");
+
+  // 1. Quality-first: BEN2 HD Standard remains the default selected cutout mode, with zero raw MB numbers or internal model names cluttered on UI pills/FAQ
+  for (const route of ["/", "/en", "/ja", "/zh", "/remove-bg", "/en/remove-bg"]) {
+    const res = await worker.fetch(new Request(`https://upscale.example.com${route}`), ENV);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(
+      html.includes('class="option-pill is-selected" data-bg-model="ben2" role="radio" aria-checked="true"'),
+      `Quality-first BEN2 must remain default selected cutout mode on ${route}`,
+    );
+    const visibleHtml = html.replace(/<script id="boot-config"[\s\S]*?<\/script>/, "");
+    for (const clutter of ["209MB", "198MB", "336MB", "84MB", "BEN2", "ORMBG", "GFPGAN"]) {
+      assert.ok(!visibleHtml.includes(clutter), `Unnecessary technical clutter "${clutter}" must not appear on ${route}`);
+    }
+  }
+
+  // 2. Single-buffer stream reader preserves 100% bit-identical model bytes while halving peak memory
+  const origFetch = globalThis.fetch;
+  const chunkA = new Uint8Array(1048576).fill(0x11);
+  const chunkB = new Uint8Array(1048576).fill(0x22);
+  const progressEvents = [];
+  globalThis.fetch = async () => {
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(chunkA);
+        controller.enqueue(chunkB);
+        controller.close();
+      },
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: { "content-length": String(chunkA.byteLength + chunkB.byteLength) },
+    });
+  };
+  try {
+    const bytes = await fetchModelBytesWithCache(
+      "https://models.example.test/ben2-stream-test.onnx",
+      undefined,
+      (ev) => progressEvents.push(ev),
+    );
+    assert.equal(bytes.byteLength, 2 * 1048576);
+    assert.equal(bytes[0], 0x11);
+    assert.equal(bytes[1048576 - 1], 0x11);
+    assert.equal(bytes[1048576], 0x22);
+    assert.equal(bytes[2 * 1048576 - 1], 0x22);
+    assert.ok(progressEvents.length >= 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

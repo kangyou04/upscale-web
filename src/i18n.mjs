@@ -102,7 +102,7 @@ export const COPY = {
     colBestFor: "추천 용도",
     rowWebGpuEngine: "브라우저 WebGPU",
     rowWebGpuDesc:
-      "방문자 기기의 GPU에서 직접 계산해 서버 전송 걱정이 없으며, 실사 표준·애니 6B 업스케일, GFPGAN 인물 얼굴 복원, BEN2·ORMBG 정밀 누끼, 최대 20장 일괄 ZIP 처리를 모두 무료 무제한 지원합니다",
+      "방문자 기기의 GPU에서 직접 계산해 서버 전송 걱정이 없으며, 실사·애니메이션 고화질 업스케일, 인물 얼굴 선명 복원, 정밀 배경 제거, 최대 20장 일괄 ZIP 처리를 모두 무료 무제한 지원합니다",
     rowWebGpuWhere: "방문자 기기 내부 (미전송)",
     rowWebGpuCost: "무료 무제한 (최대 20장 일괄)",
     rowWebGpuScales: "×2, ×4 · 얼굴복원 · 정밀누끼",
