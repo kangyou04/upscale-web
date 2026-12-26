@@ -14,6 +14,7 @@ import { buildZipBlob } from "./zip-builder.js";
 import { upscaleWithKandinsky } from "./kandinsky-client.js";
 import { fitDimensions, probeBrowserAccelerator, upscaleInBrowser } from "./webgpu-upscaler.js";
 import { initAnalytics, trackEvent } from "./analytics.js";
+import { consumeStudioHandoffBlob } from "../motion-gif/frame-extractor.js";
 
 const configEl = document.getElementById("boot-config");
 if (!configEl) {
@@ -3227,6 +3228,19 @@ el.compressEdgeButtons.forEach((btn) => {
 syncEngineControls();
 syncServerAi20Quota();
 showDemoShowcase();
+consumeStudioHandoffBlob()
+  .then(async (handoff) => {
+    if (!handoff?.blob) return;
+    if (handoff.targetMode && VALID_INITIAL_MODES.has(handoff.targetMode)) {
+      state.mode = handoff.targetMode;
+      syncEngineControls();
+    }
+    const file = new File([handoff.blob], handoff.name || "extracted-frame.png", {
+      type: handoff.blob.type || "image/png",
+    });
+    await loadImageFile(file);
+  })
+  .catch(() => {});
 probeBrowserAccelerator().then((mode) => {
   el.runtimeState.textContent = mode === "webgpu" ? T.statusWebGpu : T.statusWasm;
   el.runtimePill.classList.toggle("is-webgpu", mode === "webgpu");

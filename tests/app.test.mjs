@@ -35,6 +35,17 @@ import {
 import { buildConstantFpsTicks, computeQualityBitrate, toEvenDim } from "../public/js/fast-mp4.js";
 import { clampDelaySec, summarizeMultiTiming } from "../public/motion-gif/timing.js";
 import { decodeGifBytesFallback } from "../public/motion-gif/gif-decoder.js";
+import {
+  DEFAULT_VIDEO_FPS,
+  FRAME_EXPORT_FORMATS,
+  buildExtractedFrameFilename,
+  clampFrameTimestamp,
+  computeSafeLastFrameTime,
+  formatFrameTimecode,
+  frameFormatToMime,
+  normalizeFrameFormat,
+  stepFrameTimestamp,
+} from "../public/motion-gif/frame-extractor.js";
 import { I18N as MOTION_GIF_I18N, SEO_LANDING_COPY } from "../public/motion-gif/i18n.js";
 
 const ENV = {
@@ -1398,5 +1409,86 @@ test("step 8 local image compressor & WebP/JPG/PNG converter: quantized PNG-8 RG
   const smXml = await smRes.text();
   for (const prefix of ["", "/en", "/ja", "/zh"]) {
     assert.ok(smXml.includes(`<loc>https://upscale.example.com${prefix}/image-compress</loc>`));
+  }
+});
+
+test("step 9 lossless video frame & last-frame extractor: safe pre-EOF seek math, frame stepping, filename builder, and 4-lang /video-frame-extractor SEO routes", async () => {
+  const pubDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
+  const motionHtml = fs.readFileSync(path.join(pubDir, "motion-gif", "index.html"), "utf8");
+  const mockEnv = {
+    ...ENV,
+    ASSETS: {
+      async fetch(req) {
+        const u = new URL(req.url);
+        if (u.pathname === "/motion-gif/index.html") {
+          return new Response(motionHtml, {
+            status: 200,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    },
+  };
+
+  // 1. Safe last-frame pre-EOF math, 1-frame stepping, and timecode/filename formatting
+  assert.equal(DEFAULT_VIDEO_FPS, 30);
+  assert.deepEqual(FRAME_EXPORT_FORMATS, ["png", "webp", "jpg"]);
+  assert.equal(normalizeFrameFormat("JPEG"), "jpg");
+  assert.equal(normalizeFrameFormat("webp"), "webp");
+  assert.equal(normalizeFrameFormat("anything"), "png");
+  assert.equal(frameFormatToMime("png"), "image/png");
+  assert.equal(frameFormatToMime("webp"), "image/webp");
+  assert.equal(frameFormatToMime("jpg"), "image/jpeg");
+
+  const last5s = computeSafeLastFrameTime(5.0, 30);
+  assert.ok(last5s >= 4.95 && last5s < 5.0, `Expected pre-EOF last frame in [4.95, 5.0), got ${last5s}`);
+  assert.equal(computeSafeLastFrameTime(0, 30), 0);
+  assert.equal(clampFrameTimestamp(99, 5.0, 30), last5s);
+  assert.equal(clampFrameTimestamp(-2, 5.0, 30), 0);
+
+  const stepFwd = stepFrameTimestamp(1.0, 1, 5.0, 30);
+  assert.equal(stepFwd, 1.033);
+  const stepBack = stepFrameTimestamp(1.033, -1, 5.0, 30);
+  assert.equal(stepBack, 1.0);
+  assert.equal(formatFrameTimecode(4.965), "00:04.965");
+  assert.equal(formatFrameTimecode(65.04), "01:05.040");
+
+  const lastFname = buildExtractedFrameFilename({
+    baseName: "my:clip?.mp4",
+    timeSec: 4.965,
+    width: 1920,
+    height: 1080,
+    isLastFrame: true,
+    format: "png",
+  });
+  assert.ok(lastFname.includes("last-frame") && lastFname.includes("1920x1080") && lastFname.endsWith(".png"));
+
+  // 2. 4-language /video-frame-extractor SSR SEO routes, data-initial-mode="frame", FAQPage JSON-LD, and sitemap
+  for (const [route, langAttr, expectedKeyword] of [
+    ["/video-frame-extractor", "ko", "마지막 프레임"],
+    ["/en/video-frame-extractor", "en", "Last Frame"],
+    ["/ja/video-frame-extractor", "ja", "最終フレーム"],
+    ["/zh/video-frame-extractor", "zh-CN", "最后一帧"],
+  ]) {
+    const res = await worker.fetch(new Request(`https://upscale.example.com${route}`), mockEnv);
+    assert.equal(res.status, 200, `${route} expected 200`);
+    const html = await res.text();
+    assert.ok(html.includes(`lang="${langAttr}"`), `${route} missing lang=${langAttr}`);
+    assert.ok(html.includes('data-initial-mode="frame"'), `${route} missing data-initial-mode="frame"`);
+    assert.ok(html.includes(expectedKeyword), `${route} missing keyword '${expectedKeyword}'`);
+    assert.ok(html.includes('id="frame-controls"'), `${route} missing #frame-controls`);
+  }
+
+  // Motion-GIF SEO_LANDING_COPY 4-lang key parity for video-frame-extractor
+  const koKeys = Object.keys(SEO_LANDING_COPY["video-frame-extractor"].ko).sort();
+  for (const lang of ["en", "ja", "zh"]) {
+    assert.deepEqual(Object.keys(SEO_LANDING_COPY["video-frame-extractor"][lang]).sort(), koKeys);
+  }
+
+  const smRes = await worker.fetch(new Request("https://upscale.example.com/sitemap.xml"), mockEnv);
+  const smXml = await smRes.text();
+  for (const prefix of ["", "/en", "/ja", "/zh"]) {
+    assert.ok(smXml.includes(`<loc>https://upscale.example.com${prefix}/video-frame-extractor</loc>`));
   }
 });

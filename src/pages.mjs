@@ -762,6 +762,72 @@ const MOTION_GIF_SEO_TOOLS = {
       },
     },
   },
+  "video-frame-extractor": {
+    mode: "frame",
+    ogImage: "/assets/og-motion-gif.jpg",
+    copy: {
+      ko: {
+        title: "무료 동영상 프레임 추출 · 동영상 캡처 & AI 영상 마지막 프레임 저장 | Zero Work Studio",
+        desc: "MP4·WebM·MOV 동영상에서 화질 저하 없는 원본 해상도(1080p·4K) 무손실 PNG 프레임과 AI 영상 이어붙이기용 마지막 프레임을 서버 업로드 없이 즉시 추출하세요.",
+        keywords: "동영상 프레임 추출, 동영상 마지막 프레임 추출, 동영상 고화질 캡처, AI 영상 이어붙이기, 영상 사진 추출 무료",
+        badge: "무료 무제한 · 원본 해상도 100% 무손실 PNG · AI 영상 마지막 프레임",
+        h1Pre: "동영상 원하는 순간 · ",
+        h1Accent: "마지막 프레임을 무손실 PNG",
+        h1Post: "로 추출",
+        lead: "MP4·WebM·MOV 영상을 서버 전송 없이 브라우저에서 즉시 열어 1프레임(0.03초) 단위로 탐색하고, AI 영상(I2V) 이어붙이기용 마지막 프레임이나 명장면을 원본 화질 그대로 저장하거나 4배 업스케일로 바로 넘기세요.",
+        navLabel: "동영상 프레임 추출",
+        faq: [
+          ["AI 영상(Kling·Hailuo·Runway·Veo) 이어붙이기용 마지막 프레임을 검은 화면 없이 정확히 뽑을 수 있나요?", "네. '⚡ 마지막 프레임 (I2V)' 버튼을 누르면 동영상 종료 직전의 실제 마지막 유효 프레임 위치로 자동 이동하며, ◀ -1프레임 버튼으로 0.03초 단위 미세 조정도 가능합니다."],
+          ["프레임을 추출하면 화면 크기가 줄어들거나 화질이 깨지지 않나요?", "전혀 줄어들지 않습니다. 1080p·4K 등 원본 동영상의 가로·세로 픽셀 해상도 100% 그대로 무손실 24비트 PNG(또는 WebP/JPG)로 저장되며, 버튼 한 번으로 4배 AI 업스케일이나 배경 제거 스튜디오로 바로 보낼 수 있습니다."],
+        ],
+      },
+      en: {
+        title: "Free Video Frame Extractor · Lossless Last-Frame PNG for AI Video | Zero Work Studio",
+        desc: "Extract full-resolution 1080p/4K lossless PNG frames or grab the exact last frame of any MP4, WebM, or MOV video for AI I2V chaining locally in your browser.",
+        keywords: "video frame extractor, extract last frame of video, video to png lossless, ai video i2v last frame, grab frame from mp4",
+        badge: "Free Unlimited · 100% Native Resolution PNG · 1-Click AI Last Frame",
+        h1Pre: "Extract Any Video Moment or ",
+        h1Accent: "Exact Last Frame as Lossless PNG",
+        h1Post: "",
+        lead: "Open any MP4, WebM, or MOV locally with zero upload wait, step frame-by-frame (0.03s), grab the exact final frame for AI Image-to-Video chaining, or send straight to 4× AI Upscale.",
+        navLabel: "Video Frame Extractor",
+        faq: [
+          ["How does the 1-click Last Frame button avoid blank EOF frames for AI video chaining?", "Clicking '⚡ Last Frame (I2V)' seeks precisely to the final decoded video frame just before stream EOF, and you can fine-tune with ◀ -1 Frame / +1 Frame ▶ micro-steps."],
+          ["Are extracted frames saved at full 1080p or 4K video resolution?", "Yes. Frames are captured directly from the native video decoder at 100% original pixel dimensions as lossless PNG (or WebP/JPG) with zero downscaling."],
+        ],
+      },
+      ja: {
+        title: "無料動画フレーム抽出・AI動画用最終フレーム無劣化PNG保存 | Zero Work Studio",
+        desc: "MP4・WebM・MOV動画から元の解像度（1080p・4K）のまま無劣化PNG静止画やAI動画延長（I2V）用の最終フレームをサーバー送信なしで即抽出できます。",
+        keywords: "動画 フレーム抽出 無料, 動画 最終フレーム 保存, 動画 静止画 切り出し 高画質, AI動画 延長 最終フレーム",
+        badge: "無料無制限 · 元解像度100%無劣化PNG · AI動画用最終フレーム1クリック",
+        h1Pre: "動画のベスト瞬間・",
+        h1Accent: "最終フレームを無劣化PNG",
+        h1Post: "で即抽出",
+        lead: "MP4・WebM・MOVをサーバーへ送信せず即座に開き、1フレーム単位（0.03秒）のコマ送りでAI動画（I2V）延長用の最終フレームや静止画を元の解像度そのまま保存・4倍高画質化へ連携できます。",
+        navLabel: "動画フレーム抽出",
+        faq: [
+          ["AI動画（Kling・Hailuo・Runway等）の延長用に最後のフレームを真っ黒にならず抽出できますか？", "はい。「⚡ 最終フレーム (I2V)」ボタンで終了直前の有効な最終フレームへ正確にジャンプし、◀ -1フレームで微調整もできます。"],
+          ["4KやフルHD動画の解像度はそのまま保存されますか？", "はい。縮小なしで元動画のピクセル解像度100%のまま無劣化PNG（またはWebP/JPG）として保存され、そのまま4倍AIアップスケールや背景透過へ1クリック転送も可能です。"],
+        ],
+      },
+      zh: {
+        title: "免费视频提取帧工具 · AI 视频尾帧无损 PNG 截取 | Zero Work Studio",
+        desc: "无需上传服务器，直接在浏览器本地从 MP4、WebM、MOV 视频中按 100% 原始分辨率（1080p/4K）无损提取任意画面或 AI 视频续接（图生视频）所需的最后一帧。",
+        keywords: "视频提取帧, 提取视频最后一帧, 视频截图高清无损, AI视频尾帧提取, MP4转PNG序列帧",
+        badge: "免费无限制 · 100% 原始分辨率无损 PNG · 一键提取 AI 视频尾帧",
+        h1Pre: "按原始画质无损提取视频画面与 ",
+        h1Accent: "AI 续接最后一帧 PNG",
+        h1Post: "",
+        lead: "免上传秒开 MP4·WebM·MOV 视频，支持逐帧（0.03秒）微调与一键定位最后一帧（适配 Kling/Hailuo/Runway/Wan 图生视频续接），支持无损保存或一键送入 4 倍超清放大。",
+        navLabel: "视频提取高清帧",
+        faq: [
+          ["一键提取“最后一帧”会出现黑屏或空白帧吗？", "不会。“⚡ 最后一帧 (I2V)”会自动定位到视频结束前最后一个有效解码画面，并支持 ◀ -1帧 逐帧微调，非常适合 AI 图生视频无缝续接。"],
+          ["导出的图片会保持 1080p 或 4K 原始分辨率吗？", "完全保持。直接按视频原始像素尺寸 1:1 导出无损 PNG（或 WebP/JPG），还可一键无损转入 4 倍超清放大或 AI 抠图。"],
+        ],
+      },
+    },
+  },
 };
 
 export function resolveSeoToolRoute(pathname) {
@@ -919,6 +985,16 @@ export function rewriteMotionGifSeoHtml({ html, slug, lang = "ko", origin }) {
     out,
     /<a href="\/photo-metadata" data-seo-link="photo-metadata"[^>]*>[\s\S]*?<\/a>/i,
     `<a href="${langPrefix}/photo-metadata" data-seo-link="photo-metadata" data-i18n="linkPhotoMeta">${escapeHtml(HOME_SEO_TOOLS["photo-metadata"].copy[safeLang].navLabel)}</a>`,
+  );
+  out = replaceSafe(
+    out,
+    /<a href="\/image-compress" data-seo-link="image-compress"[^>]*>[\s\S]*?<\/a>/i,
+    `<a href="${langPrefix}/image-compress" data-seo-link="image-compress" data-i18n="linkImgCompress">${escapeHtml(HOME_SEO_TOOLS["image-compress"].copy[safeLang].navLabel)}</a>`,
+  );
+  out = replaceSafe(
+    out,
+    /<a href="\/video-frame-extractor" data-seo-link="video-frame-extractor"[^>]*>[\s\S]*?<\/a>/i,
+    `<a href="${langPrefix}/video-frame-extractor" data-seo-link="video-frame-extractor" data-i18n="linkFrameExtract">${escapeHtml(MOTION_GIF_SEO_TOOLS["video-frame-extractor"].copy[safeLang].navLabel)}</a>`,
   );
   out = replaceSafe(
     out,
