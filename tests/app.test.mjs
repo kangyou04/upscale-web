@@ -8,6 +8,12 @@ import worker from "../worker.mjs";
 import { COPY, detectPreferredLang, resolveLangFromPath } from "../src/i18n.mjs";
 import { inspectImageMetadata, stripPngChunksLossless } from "../public/js/metadata-inspector.js";
 import {
+  computeCompareSplitX,
+  getCompareCardLabels,
+  normalizeCompareSplitPercent,
+  resolveCompareCardDimensions,
+} from "../public/js/compare-card.js";
+import {
   CUTOUT_ASPECTS,
   CUTOUT_BACKGROUNDS,
   computeCutoutPlacement,
@@ -1207,5 +1213,103 @@ test("step 6 cutout studio: passthrough fidelity, alpha bbox portrait vs product
     const html = await res.text();
     assert.ok(html.includes('id="cutout-studio-controls"'), `${route} missing #cutout-studio-controls`);
     assert.ok(html.includes(expectedText), `${route} missing localized Step 6 label '${expectedText}'`);
+  }
+});
+
+test("step 7 PWA installability & before/after comparison card: 4-lang manifest, zero-ONNX service worker, and split card math", async () => {
+  const pubDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
+
+  // 1. 4-language /manifest.webmanifest responses & valid PWA fields
+  for (const [lang, expectedStartUrl, expectedNameFragment] of [
+    ["ko", "/", "AI 사진 업스케일"],
+    ["en", "/en", "Zero Work Studio"],
+    ["ja", "/ja", "AI写真アップスケール"],
+    ["zh", "/zh", "AI 图片超清放大"],
+  ]) {
+    const mRes = await worker.fetch(
+      new Request(`https://upscale.example.com/manifest.webmanifest?lang=${lang}`),
+      ENV,
+    );
+    assert.equal(mRes.status, 200);
+    assert.ok((mRes.headers.get("content-type") || "").includes("application/manifest+json"));
+    const manifest = await mRes.json();
+    assert.equal(manifest.start_url, expectedStartUrl);
+    assert.equal(manifest.display, "standalone");
+    assert.equal(manifest.scope, "/");
+    assert.ok(manifest.name.includes(expectedNameFragment), `manifest (${lang}) name missing ${expectedNameFragment}`);
+    assert.equal(manifest.icons.length, 3);
+    assert.ok(manifest.icons.some((ic) => ic.sizes === "192x192" && ic.purpose === "any"));
+    assert.ok(manifest.icons.some((ic) => ic.sizes === "512x512" && ic.purpose === "any"));
+    assert.ok(manifest.icons.some((ic) => ic.sizes === "512x512" && ic.purpose === "maskable"));
+    assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length === 4);
+  }
+
+  // POST to /manifest.webmanifest returns 405
+  const postManifest = await worker.fetch(
+    new Request("https://upscale.example.com/manifest.webmanifest", { method: "POST" }),
+    ENV,
+  );
+  assert.equal(postManifest.status, 405);
+
+  // 2. PWA PNG icon binaries exist and have valid PNG signatures + exact IHDR dimensions
+  for (const [relFile, expW, expH] of [
+    ["assets/icon-192.png", 192, 192],
+    ["assets/icon-512.png", 512, 512],
+    ["assets/icon-maskable-512.png", 512, 512],
+    ["assets/apple-touch-icon.png", 180, 180],
+  ]) {
+    const buf = fs.readFileSync(path.join(pubDir, relFile));
+    assert.equal(buf[0], 0x89);
+    assert.equal(buf.toString("ascii", 1, 4), "PNG");
+    assert.equal(buf.toString("ascii", 12, 16), "IHDR");
+    assert.equal(buf.readUInt32BE(16), expW, `${relFile} width mismatch`);
+    assert.equal(buf.readUInt32BE(20), expH, `${relFile} height mismatch`);
+  }
+
+  // 3. Service Worker (public/sw.js) never pre-caches or intercepts .onnx / .wasm / /api/ or wipes model caches
+  const swJs = fs.readFileSync(path.join(pubDir, "sw.js"), "utf8");
+  assert.ok(swJs.includes("zw-studio-shell-v1"), "sw.js must define zw-studio-shell-v1 cache");
+  assert.ok(swJs.includes("onnx") && swJs.includes("wasm"), "sw.js must explicitly exclude .onnx and .wasm from interception");
+  assert.ok(swJs.includes('"/api/"'), "sw.js must bypass /api/ routes");
+  assert.equal(swJs.includes("realesr-general"), false, "sw.js must never pre-cache ONNX weights");
+  assert.ok(swJs.includes('startsWith("zw-studio-shell-")'), "sw.js activate cleanup must only delete zw-studio-shell-* caches and preserve user ONNX model caches");
+
+  // 4. Before/After Split Comparison Card math & 4-language labels
+  assert.equal(normalizeCompareSplitPercent(50), 50);
+  assert.equal(normalizeCompareSplitPercent(0), 50, "0% inspection slider snaps to 50% card split");
+  assert.equal(normalizeCompareSplitPercent(100), 50, "100% inspection slider snaps to 50% card split");
+  assert.equal(normalizeCompareSplitPercent(35), 35, "35% cutout split is preserved verbatim");
+  assert.equal(normalizeCompareSplitPercent(6), 10, "6% clamps to 10% minimum visible split");
+  assert.equal(normalizeCompareSplitPercent(94), 90, "94% clamps to 90% maximum visible split");
+
+  const nativeDims = resolveCompareCardDimensions(1920, 1080, 2560);
+  assert.deepEqual(nativeDims, { width: 1920, height: 1080, scale: 1 });
+  const tinyDims = resolveCompareCardDimensions(256, 143, 2560);
+  assert.equal(tinyDims.width, 960, "Tiny 256px thumbnail cards upscale to 960px SNS floor so badges/divider stay crisp");
+  assert.equal(tinyDims.height, 536);
+  const cappedDims = resolveCompareCardDimensions(5120, 2880, 2560);
+  assert.equal(cappedDims.width, 2560);
+  assert.equal(cappedDims.height, 1440);
+  assert.equal(computeCompareSplitX(1200, 35), 420);
+
+  assert.deepEqual(getCompareCardLabels({ lang: "ko", mode: "upscale", scale: 4 }), { before: "원본", after: "4× 업스케일" });
+  assert.deepEqual(getCompareCardLabels({ lang: "en", mode: "remove-bg", scale: 1 }), { before: "BEFORE", after: "CUTOUT" });
+  assert.deepEqual(getCompareCardLabels({ lang: "ja", mode: "erase", scale: 1 }), { before: "元画像", after: "AI消しゴム" });
+  assert.deepEqual(getCompareCardLabels({ lang: "zh", mode: "upscale", scale: 2 }), { before: "原图", after: "2× 超清" });
+
+  // 5. All 4 SSR homepages include manifest link, #save-compare-btn, and hidden #pwa-install-btn
+  for (const [route, expectedCompareText, expectedManifestHref] of [
+    ["/", "전후 비교 저장", "/manifest.webmanifest?lang=ko"],
+    ["/en", "Save Before/After", "/manifest.webmanifest?lang=en"],
+    ["/ja", "比較カード保存", "/manifest.webmanifest?lang=ja"],
+    ["/zh", "保存对比图", "/manifest.webmanifest?lang=zh"],
+  ]) {
+    const res = await worker.fetch(new Request(`https://upscale.example.com${route}`), ENV);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes(expectedManifestHref), `${route} missing ${expectedManifestHref}`);
+    assert.ok(html.includes('id="save-compare-btn"'), `${route} missing #save-compare-btn`);
+    assert.ok(html.includes('id="pwa-install-btn" hidden'), `${route} missing hidden #pwa-install-btn`);
+    assert.ok(html.includes(expectedCompareText), `${route} missing '${expectedCompareText}'`);
   }
 });

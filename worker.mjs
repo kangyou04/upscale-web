@@ -1,5 +1,5 @@
 import { resolveLangFromPath } from "./src/i18n.mjs";
-import { renderAdvertisePage, renderFeedbackAdminPage, renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml, resolveSeoToolRoute, rewriteMotionGifSeoHtml } from "./src/pages.mjs";
+import { renderAdvertisePage, renderFeedbackAdminPage, renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml, renderWebManifest, resolveSeoToolRoute, rewriteMotionGifSeoHtml } from "./src/pages.mjs";
 
 const AI20_DAILY_LIMIT = 0; // 0 = unlimited (override via env.AI20_DAILY_LIMIT)
 const FEEDBACK_DAILY_LIMIT = 5;
@@ -275,6 +275,20 @@ export default {
     if (pathname === "/sitemap.xml") {
       return new Response(renderSitemapXml(origin), {
         headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" },
+      });
+    }
+
+    if (pathname === "/manifest.webmanifest" || pathname === "/site.webmanifest") {
+      if (!isReadMethod(request)) {
+        return Response.json({ error: "Method Not Allowed" }, { status: 405 });
+      }
+      const reqLang = (url.searchParams.get("lang") || "ko").trim().toLowerCase();
+      return new Response(renderWebManifest({ lang: reqLang }), {
+        headers: {
+          ...SECURITY_HEADERS,
+          "content-type": "application/manifest+json; charset=utf-8",
+          "cache-control": "public, max-age=3600",
+        },
       });
     }
 
@@ -579,6 +593,18 @@ export default {
 
     if (env?.ASSETS) {
       const assetRes = await env.ASSETS.fetch(request);
+      if (pathname === "/sw.js" && assetRes.ok) {
+        const headers = new Headers(assetRes.headers);
+        headers.set("content-type", "application/javascript; charset=utf-8");
+        headers.set("cache-control", "no-cache");
+        headers.set("service-worker-allowed", "/");
+        headers.set("x-content-type-options", "nosniff");
+        return new Response(assetRes.body, {
+          status: assetRes.status,
+          statusText: assetRes.statusText,
+          headers,
+        });
+      }
       const ct = assetRes.headers.get("content-type") || "";
       if (ct.includes("text/html")) {
         const headers = new Headers(assetRes.headers);

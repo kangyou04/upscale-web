@@ -110,6 +110,12 @@ function buildHead({
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${escapeHtml(`${origin}${ogImagePath}`)}">
   <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest?lang=${escapeHtml(lang)}">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -903,6 +909,10 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiBatchHint: "Drop up to 10 images to batch-process with the selected mode (Upscale, Remove BG, Auto Corner Eraser, or Metadata Strip) and download as one ZIP.",
       uiSendCamera: "3D Camera",
       uiSendCameraTitle: "Send result to 3D Camera Studio",
+      uiSaveCompare: "Save Before/After",
+      uiSaveCompareTitle: "Export a high-resolution Before/After split comparison PNG card at the current divider position",
+      uiInstallApp: "Install App",
+      uiInstallAppTitle: "Install Zero Work Studio to your home screen or desktop (0 MB extra download)",
       uiAdvertise: "Advertise · Sponsor",
       uiFooterToolsAria: "Direct tool links",
       uiErrNeedMask: "Paint over the area to remove or click Auto Corner Mark first.",
@@ -956,6 +966,10 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiBatchHint: "最大10枚をまとめて読み込み、選択中のモード（高画質化・背景透過・右下消しゴム・メタデータ削除）で一括処理してZIP保存できます。",
       uiSendCamera: "3Dカメラ",
       uiSendCameraTitle: "結果画像を3Dカメラスタジオへ送る",
+      uiSaveCompare: "比較カード保存",
+      uiSaveCompareTitle: "現在の分割位置のままSNS・ブログ共有用の前後比較カードPNGを保存",
+      uiInstallApp: "アプリ追加",
+      uiInstallAppTitle: "ホーム画面やデスクトップにアプリとして追加（追加容量0MB）",
       uiAdvertise: "広告・スポンサー案内",
       uiFooterToolsAria: "機能別ショートカット",
       uiErrNeedMask: "消したい領域をブラシで塗るか、先に「✦ 右下マーク自動選択」を押してください。",
@@ -1009,6 +1023,10 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiBatchHint: "一次拖入最多 10 张图片，按当前所选模式（超清放大·抠图·右下角自动消除·元数据清除）批量处理并打包下载 ZIP。",
       uiSendCamera: "3D 运镜",
       uiSendCameraTitle: "将结果发送到 3D 相机运镜工作室",
+      uiSaveCompare: "保存对比图",
+      uiSaveCompareTitle: "按当前分割线比例导出适合社交平台分享的前后对比 PNG 卡片",
+      uiInstallApp: "安装应用",
+      uiInstallAppTitle: "添加到主屏幕或桌面独立窗口（0 MB 额外下载）",
       uiAdvertise: "广告合作 · 赞助说明",
       uiFooterToolsAria: "功能直达链接",
       uiErrNeedMask: "请先用画笔涂抹需要消除的区域，或点击“✦ 右下角自动选区”。",
@@ -1043,6 +1061,10 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
     uiBatchHint: "최대 10장까지 한 번에 올려 선택한 모드(업스케일 · 배경 제거 · AI 지우개 우하단 자동 · 메타데이터 삭제)로 일괄 처리 후 ZIP으로 저장할 수 있습니다",
     uiSendCamera: "3D 카메라",
     uiSendCameraTitle: "결과 이미지를 3D 카메라 스튜디오 레퍼런스로 바로 적용",
+    uiSaveCompare: "전후 비교 저장",
+    uiSaveCompareTitle: "현재 분할선 비율로 SNS·블로그 공유용 원본/결과 반반 비교 카드 PNG 저장",
+    uiInstallApp: "앱 설치",
+    uiInstallAppTitle: "홈화면에 Zero Work Studio 바로가기 앱으로 설치 (추가 용량 0MB)",
     uiAdvertise: "배너 광고 · 스폰서 안내",
     uiFooterToolsAria: "기능별 바로가기",
     uiErrNeedMask: "지울 영역을 사진 위에서 빨간 브러시로 칠하거나 '✦ 우하단 마크 자동 선택'을 먼저 눌러주세요.",
@@ -1366,6 +1388,13 @@ ${head}
             <div class="hero-badges">
               <span class="lime-pill">${escapeHtml(t.engineWebGpuBadge)}</span>
               <span class="soft-pill">${escapeHtml(ex.heroModesPill)}</span>
+              <button type="button" class="pwa-install-pill" id="pwa-install-btn" hidden title="${escapeHtml(ex.uiInstallAppTitle)}">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                  <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                </svg>
+                <span>${escapeHtml(ex.uiInstallApp)}</span>
+              </button>
             </div>
             <h1>${escapeHtml(seoCopy ? seoCopy.h1 : t.heroTitle)}</h1>
             <p class="lead">${escapeHtml(seoCopy ? seoCopy.lead : t.heroLead)}</p>
@@ -1465,6 +1494,15 @@ ${head}
                     <span id="download-btn-label">${escapeHtml(t.btnDownload)}</span>
                   </button>
                 </div>
+                <button type="button" class="tool-btn tool-btn--compare" id="save-compare-btn" disabled title="${escapeHtml(ex.uiSaveCompareTitle)}">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                    <line x1="12" y1="3" x2="12" y2="21"></line>
+                    <polyline points="8 10 6 12 8 14"></polyline>
+                    <polyline points="16 10 18 12 16 14"></polyline>
+                  </svg>
+                  <span>${escapeHtml(ex.uiSaveCompare)}</span>
+                </button>
                 <button type="button" class="tool-btn" id="send-to-camera-btn" disabled title="${escapeHtml(ex.uiSendCameraTitle)}">
                   <span>${escapeHtml(ex.uiSendCamera)}</span>
                 </button>
@@ -1836,6 +1874,7 @@ ${orderedEngineCardsHtml}
         </p>
       </div>
       <div class="footer-links">
+        <button type="button" class="footer-link-btn" id="footer-pwa-install-btn" hidden title="${escapeHtml(ex.uiInstallAppTitle)}">${escapeHtml(ex.uiInstallApp)}</button>
         <a href="/advertise">${escapeHtml(ex.uiAdvertise)}</a>
         <a href="/privacy">${escapeHtml(t.footerPrivacy)}</a>
         <a href="/licenses">${escapeHtml(t.footerLicenses)}</a>
@@ -2311,4 +2350,95 @@ ${head}
   </main>
 </body>
 </html>`;
+}
+
+export function renderWebManifest({ lang = "ko" } = {}) {
+  const safeLang = SUPPORTED_LANGS.includes(lang) ? lang : "ko";
+  const prefix = safeLang === "ko" ? "" : `/${safeLang}`;
+  const startUrl = safeLang === "ko" ? "/" : `/${safeLang}`;
+  const metaMap = {
+    ko: {
+      name: "AI 사진 업스케일 · Zero Work Studio",
+      shortName: "Zero Work",
+      shortcuts: [
+        { name: "AI 사진 4배 업스케일", short_name: "업스케일", url: "/" },
+        { name: "배경 제거 · 스튜디오 누끼", short_name: "배경 제거", url: "/remove-bg" },
+        { name: "AI 이미지 지우개", short_name: "AI 지우개", url: "/ai-eraser" },
+        { name: "GIF 모션 · 동영상 변환", short_name: "GIF 모션", url: "/motion-gif/?lang=ko" },
+      ],
+    },
+    en: {
+      name: "Zero Work Studio — AI Photo Upscale & Cutout",
+      shortName: "Zero Work",
+      shortcuts: [
+        { name: "AI 4x Photo Upscale", short_name: "Upscale", url: "/en" },
+        { name: "Remove Background & Studio Cutout", short_name: "Remove BG", url: "/en/remove-bg" },
+        { name: "AI Image Eraser", short_name: "AI Eraser", url: "/en/ai-eraser" },
+        { name: "GIF Motion & Video Converter", short_name: "GIF Motion", url: "/motion-gif/?lang=en" },
+      ],
+    },
+    ja: {
+      name: "AI写真アップスケール · Zero Work Studio",
+      shortName: "Zero Work",
+      shortcuts: [
+        { name: "AI写真4倍アップスケール", short_name: "高画質化", url: "/ja" },
+        { name: "背景透過・証明写真背景", short_name: "背景透過", url: "/ja/remove-bg" },
+        { name: "AI画像消しゴム", short_name: "AI消しゴム", url: "/ja/ai-eraser" },
+        { name: "GIFモーション・動画変換", short_name: "GIF作成", url: "/motion-gif/?lang=ja" },
+      ],
+    },
+    zh: {
+      name: "AI 图片超清放大 · Zero Work Studio",
+      shortName: "Zero Work",
+      shortcuts: [
+        { name: "AI 图片 4 倍超清放大", short_name: "超清放大", url: "/zh" },
+        { name: "一键抠图与证件底色", short_name: "抠图去背", url: "/zh/remove-bg" },
+        { name: "AI 图片橡皮擦", short_name: "AI 橡皮擦", url: "/zh/ai-eraser" },
+        { name: "GIF 动图与视频转换", short_name: "GIF 动图", url: "/motion-gif/?lang=zh" },
+      ],
+    },
+  };
+  const info = metaMap[safeLang] || metaMap.ko;
+  const manifest = {
+    id: startUrl,
+    name: info.name,
+    short_name: info.shortName,
+    description: (COPY[safeLang] || COPY.ko).metaDescription,
+    lang: HTML_LANG[safeLang] || "ko-KR",
+    dir: "ltr",
+    start_url: startUrl,
+    scope: "/",
+    display: "standalone",
+    orientation: "any",
+    background_color: "#0b0c0f",
+    theme_color: "#0b0c0f",
+    categories: ["photo", "graphics", "utilities"],
+    icons: [
+      {
+        src: "/assets/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/assets/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/assets/icon-maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      },
+    ],
+    shortcuts: info.shortcuts.map((sc) => ({
+      name: sc.name,
+      short_name: sc.short_name,
+      url: sc.url || `${prefix}/`,
+      icons: [{ src: "/assets/icon-192.png", sizes: "192x192", type: "image/png" }],
+    })),
+  };
+  return JSON.stringify(manifest, null, 2);
 }
