@@ -1588,11 +1588,65 @@ ${head}
                   <span>${lang === "ko" ? "인물 얼굴 선명 복원" : lang === "ja" ? "顔くっきり補正" : lang === "zh" ? "人脸清晰修复" : "Face Restore"}</span>
                 </button>
               </div>
-              <div class="option-group" id="bg-model-group" hidden>
+              <div class="option-group" id="bg-model-group"${initialMode === "remove-bg" ? "" : " hidden"}>
                 <span class="field-label">${lang === "ko" ? "누끼 모드" : lang === "ja" ? "切り抜きモード" : lang === "zh" ? "抠图模式" : "Cutout Mode"}</span>
                 <div class="option-pills" role="radiogroup" aria-label="${lang === "ko" ? "배경 제거 모드" : "Cutout mode"}">
                   <button type="button" class="option-pill is-selected" data-bg-model="ben2" role="radio" aria-checked="true">${lang === "ko" ? "고화질 표준" : lang === "ja" ? "高画質標準" : lang === "zh" ? "高清标准" : "HD Standard"}</button>
                   <button type="button" class="option-pill" data-bg-model="birefnet" role="radio" aria-checked="false">${lang === "ko" ? "머리카락·테두리 정밀" : lang === "ja" ? "毛先・輪郭精密" : lang === "zh" ? "发丝边缘精细" : "Hair & Edge"}</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="dock-cutout-row" id="cutout-studio-controls"${initialMode === "remove-bg" ? "" : " hidden"}>
+              <div class="cutout-studio-line">
+                <span class="field-label">${lang === "ko" ? "배경 채우기" : lang === "ja" ? "背景カラー" : lang === "zh" ? "背景填充" : "Background"}</span>
+                <div class="cutout-bg-pills" id="cutout-bg-pills" role="radiogroup" aria-label="${lang === "ko" ? "배경 채우기 선택" : lang === "ja" ? "背景カラー選択" : lang === "zh" ? "选择背景填充" : "Background fill"}">
+                  <button type="button" class="cutout-swatch-btn is-selected" data-cutout-bg="transparent" role="radio" aria-checked="true">
+                    <span class="cutout-swatch cutout-swatch--checker" aria-hidden="true"></span>
+                    <span>${lang === "ko" ? "투명" : lang === "ja" ? "透過" : lang === "zh" ? "透明" : "Transparent"}</span>
+                  </button>
+                  <button type="button" class="cutout-swatch-btn" data-cutout-bg="white" role="radio" aria-checked="false">
+                    <span class="cutout-swatch" style="background:#ffffff" aria-hidden="true"></span>
+                    <span>${lang === "ko" ? "순백" : lang === "ja" ? "純白" : lang === "zh" ? "纯白" : "White"}</span>
+                  </button>
+                  <button type="button" class="cutout-swatch-btn" data-cutout-bg="studio-gray" role="radio" aria-checked="false">
+                    <span class="cutout-swatch" style="background:linear-gradient(135deg,#f8fafc,#cbd5e1)" aria-hidden="true"></span>
+                    <span>${lang === "ko" ? "스튜디오" : lang === "ja" ? "スタジオ灰" : lang === "zh" ? "影棚灰" : "Studio"}</span>
+                  </button>
+                  <button type="button" class="cutout-swatch-btn" data-cutout-bg="id-blue" role="radio" aria-checked="false">
+                    <span class="cutout-swatch" style="background:linear-gradient(135deg,#e0f2fe,#7dd3fc)" aria-hidden="true"></span>
+                    <span>${lang === "ko" ? "증명 블루" : lang === "ja" ? "証明ブルー" : lang === "zh" ? "证件蓝" : "ID Blue"}</span>
+                  </button>
+                  <button type="button" class="cutout-swatch-btn" data-cutout-bg="warm-cream" role="radio" aria-checked="false">
+                    <span class="cutout-swatch" style="background:linear-gradient(135deg,#fffdf9,#e6decb)" aria-hidden="true"></span>
+                    <span>${lang === "ko" ? "웜 크림" : lang === "ja" ? "クリーム" : lang === "zh" ? "暖奶油" : "Cream"}</span>
+                  </button>
+                  <button type="button" class="cutout-swatch-btn" data-cutout-bg="peach-glow" role="radio" aria-checked="false">
+                    <span class="cutout-swatch" style="background:linear-gradient(135deg,#fff1f2,#fdba74)" aria-hidden="true"></span>
+                    <span>${lang === "ko" ? "피치" : lang === "ja" ? "ピーチ" : lang === "zh" ? "蜜桃渐变" : "Peach"}</span>
+                  </button>
+                  <button type="button" class="cutout-swatch-btn" data-cutout-bg="noir-dark" role="radio" aria-checked="false">
+                    <span class="cutout-swatch" style="background:linear-gradient(135deg,#2d3342,#0f1117)" aria-hidden="true"></span>
+                    <span>${lang === "ko" ? "다크" : lang === "ja" ? "ダーク" : lang === "zh" ? "暗黑" : "Dark"}</span>
+                  </button>
+                  <label class="cutout-swatch-btn cutout-swatch-btn--custom" data-cutout-bg="custom" role="radio" aria-checked="false">
+                    <input type="color" id="cutout-custom-color" class="cutout-color-input" value="#dbeafe" aria-label="${lang === "ko" ? "배경 색상 직접 선택" : lang === "ja" ? "カスタム背景色" : lang === "zh" ? "自定义背景色" : "Custom background color"}">
+                    <span>${lang === "ko" ? "직접 선택" : lang === "ja" ? "カスタム" : lang === "zh" ? "自定义" : "Custom"}</span>
+                  </label>
+                </div>
+                <button type="button" class="option-toggle" id="cutout-shadow-btn" aria-pressed="false" title="${lang === "ko" ? "피사체 아래에 자연스러운 스튜디오 바닥·배경 그림자를 추가합니다" : lang === "ja" ? "被写体の下に自然なスタジオ影を追加します" : lang === "zh" ? "为主体添加自然的影棚柔和阴影" : "Add a natural soft studio floor and backdrop shadow"}">
+                  <span class="option-toggle-dot" aria-hidden="true"></span>
+                  <span>${lang === "ko" ? "자연 그림자" : lang === "ja" ? "自然な影" : lang === "zh" ? "自然阴影" : "Soft Shadow"}</span>
+                </button>
+              </div>
+              <div class="cutout-studio-line">
+                <span class="field-label">${lang === "ko" ? "비율 · 규격" : lang === "ja" ? "比率・サイズ" : lang === "zh" ? "画幅规格" : "Canvas Size"}</span>
+                <div class="option-pills cutout-aspect-pills" id="cutout-aspect-pills" role="radiogroup" aria-label="${lang === "ko" ? "출력 비율 프리셋" : lang === "ja" ? "出力比率プリセット" : lang === "zh" ? "输出比例预设" : "Output aspect preset"}">
+                  <button type="button" class="option-pill is-selected" data-cutout-aspect="original" role="radio" aria-checked="true">${lang === "ko" ? "원본 크기" : lang === "ja" ? "元の比率" : lang === "zh" ? "原图尺寸" : "Original"}</button>
+                  <button type="button" class="option-pill" data-cutout-aspect="1:1" role="radio" aria-checked="false">${lang === "ko" ? "1:1 쇼핑몰" : lang === "ja" ? "1:1 EC商品" : lang === "zh" ? "1:1 电商主图" : "1:1 Product"}</button>
+                  <button type="button" class="option-pill" data-cutout-aspect="3:4" role="radio" aria-checked="false">${lang === "ko" ? "3:4 증명·프로필" : lang === "ja" ? "3:4 証明・プロフィール" : lang === "zh" ? "3:4 证件/头像" : "3:4 ID / Portrait"}</button>
+                  <button type="button" class="option-pill" data-cutout-aspect="4:5" role="radio" aria-checked="false">${lang === "ko" ? "4:5 인스타" : lang === "ja" ? "4:5 フィード" : lang === "zh" ? "4:5 竖版封面" : "4:5 Feed"}</button>
+                  <button type="button" class="option-pill" data-cutout-aspect="9:16" role="radio" aria-checked="false">${lang === "ko" ? "9:16 쇼츠" : lang === "ja" ? "9:16 ショート" : lang === "zh" ? "9:16 竖屏" : "9:16 Story"}</button>
                 </div>
               </div>
             </div>
