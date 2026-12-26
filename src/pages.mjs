@@ -1897,11 +1897,15 @@ export function renderLegalPage({ kind, origin, env }) {
         </article>
         <article class="legal-card">
           <h3>3. 브라우저 로컬 캐시(Cache API) 및 저장소(localStorage)</h3>
-          <p>언어·테마 설정은 브라우저 localStorage에 저장되며, 브라우저에서 실행하는 AI 모델 파일(Real-ESRGAN, GFPGAN, BEN2, ORMBG 등)은 별도 설치 없이 최초 1회 실행 시에만 브라우저 내부 Cache API에 저장됩니다. 사용자는 브라우저의 사이트 데이터 삭제로 언제든 캐시를 비울 수 있으며, 개인을 식별하는 광고 쿠키는 사용하지 않습니다.</p>
+          <p>언어·테마·프리셋 설정은 브라우저 localStorage에 저장되며, 브라우저에서 실행하는 AI 모델 및 런타임 파일은 별도 설치 없이 사용자가 기능을 최초 1회 실행할 때만 공식 오픈소스 CDN(Hugging Face, jsDelivr)에서 직접 받아 브라우저 내부 Cache API에 저장됩니다. 사용자는 브라우저의 사이트 데이터 삭제로 언제든 캐시를 비울 수 있으며, 개인을 식별하는 광고 쿠키는 사용하지 않습니다.</p>
         </article>
         <article class="legal-card">
           <h3>4. 쿠키 없는 익명 접속 통계</h3>
           <p>서비스 품질 개선을 위해 쿠키를 사용하지 않는 개인정보 보호형 통계 도구(Cloudflare Web Analytics, Umami)로 페이지 방문 수와 기능 사용 횟수만 익명 집계합니다.</p>
+        </article>
+        <article class="legal-card">
+          <h3>5. 선택적 외부 번역 연동 및 비공개 피드백</h3>
+          <p>3D 카메라 스튜디오에서 한글 장면 설명 자동 번역을 사용하는 경우에만 입력한 문구가 외부 번역 API(MyMemory)로 전송됩니다. 또한 사용자가 직접 상단 피드백 창을 통해 의견을 보낼 때만 작성한 내용과 회신 연락처(선택 입력)가 비공개 저장소에 보관되며, 운영자 확인 후 삭제할 수 있습니다.</p>
         </article>
       </div>`
     : `
@@ -2013,7 +2017,7 @@ ${head}
       const listEl = document.getElementById("admin-list");
       const STORE_KEY = "zws.feedback.adminKey";
       const catNames = { bug: "불편·오류", idea: "기능 제안", other: "기타 문의" };
-      const appNames = { upscale: "AI 업스케일", lyric: "리릭 뮤직", voice: "AI 성우·자막", "3d": "3D 텍스트", camera: "3D 카메라" };
+      const appNames = { upscale: "AI 업스케일", lyric: "리릭 뮤직", voice: "AI 성우·자막", "3d": "3D 텍스트", camera: "3D 카메라", ideogram: "Ideogram 4.6", "motion-gif": "GIF·동영상", "depth-3d": "3D 입체 영상" };
       let cachedItems = [];
       let activeFilter = "all";
       let activeKey = "";

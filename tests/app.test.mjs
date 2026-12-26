@@ -683,3 +683,131 @@ test("dedicated SEO tool routes serve unique localized metadata, initial modes, 
 
   assert.ok(motionHtml.includes('location.hostname==="127.0.0.1"'), "motion-gif Umami script must skip localhost");
 });
+
+test("step 1 hardening: Cache-backed admin brute-force lockout, 20MB GPU cap, 8-app feedback tags, and privacy disclosures", async () => {
+  const secEnv = {
+    ...ENV,
+    KANDINSKY_BACKEND: "cloudrun",
+    KANDINSKY_CLOUDRUN_URL: "https://gpu.example.com",
+    KANDINSKY_API_KEY: "test-secret-key",
+    FEEDBACK_ADMIN_KEY: "admin-cache-key-999",
+  };
+
+  // 1. 21 MiB (> 20 MiB aligned backend limit) GPU upload is blocked at Worker edge with 413
+  let upstreamHit = false;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    upstreamHit = true;
+    return new Response("ok");
+  };
+  try {
+    const over20Mb = await worker.fetch(
+      new Request("https://upscale.example.com/api/kandinsky/enhance", {
+        method: "POST",
+        headers: {
+          origin: "https://upscale.example.com",
+          "content-type": "image/png",
+          "content-length": String(21 * 1024 * 1024),
+        },
+        body: new Uint8Array([1]),
+      }),
+      secEnv,
+    );
+    assert.equal(over20Mb.status, 413);
+    assert.equal(upstreamHit, false, "Worker must block >20MB upload before calling GPU upstream");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // 2. Cache API persistence for admin brute-force lockout & unlock on valid login
+  const edgeCacheMap = new Map();
+  const prevCaches = globalThis.caches;
+  globalThis.caches = {
+    default: {
+      async match(req) {
+        const hit = edgeCacheMap.get(req.url);
+        return hit ? hit.clone() : undefined;
+      },
+      async put(req, res) {
+        edgeCacheMap.set(req.url, res.clone());
+      },
+      async delete(req) {
+        return edgeCacheMap.delete(req.url);
+      },
+    },
+  };
+  try {
+    for (let i = 0; i < 10; i += 1) {
+      const r = await worker.fetch(
+        new Request("https://upscale.example.com/api/admin/feedback", {
+          headers: { "cf-connecting-ip": "198.51.100.201", authorization: "Bearer wrong" },
+        }),
+        secEnv,
+      );
+      assert.equal(r.status, 401);
+    }
+    assert.equal(edgeCacheMap.size, 1, "Admin fail counter must persist in Edge Cache API");
+    const locked = await worker.fetch(
+      new Request("https://upscale.example.com/api/admin/feedback", {
+        headers: { "cf-connecting-ip": "198.51.100.201", authorization: "Bearer admin-cache-key-999" },
+      }),
+      secEnv,
+    );
+    assert.equal(locked.status, 429, "11th attempt must remain locked even with valid key");
+
+    // Different IP logs in cleanly after 2 failed tries and clears its fail counter in Edge Cache
+    for (let i = 0; i < 2; i += 1) {
+      const r = await worker.fetch(
+        new Request("https://upscale.example.com/api/admin/feedback", {
+          headers: { "cf-connecting-ip": "198.51.100.202", authorization: "Bearer wrong" },
+        }),
+        secEnv,
+      );
+      assert.equal(r.status, 401);
+    }
+    assert.equal(edgeCacheMap.size, 2);
+    const okLogin = await worker.fetch(
+      new Request("https://upscale.example.com/api/admin/feedback", {
+        headers: { "cf-connecting-ip": "198.51.100.202", authorization: "Bearer admin-cache-key-999" },
+      }),
+      secEnv,
+    );
+    assert.equal(okLogin.status, 200);
+    assert.equal(edgeCacheMap.size, 1, "Successful login must clear IP fail counter from Edge Cache");
+  } finally {
+    globalThis.caches = prevCaches;
+  }
+
+  // 3. Feedback accepts motion-gif & depth-3d app tags and uses 8-char hex UUID suffix
+  for (const appId of ["motion-gif", "depth-3d"]) {
+    const fbRes = await worker.fetch(
+      new Request("https://upscale.example.com/api/feedback", {
+        method: "POST",
+        headers: { "content-type": "application/json", "cf-connecting-ip": "198.51.100.210" },
+        body: JSON.stringify({ category: "idea", app: appId, lang: "ko", message: `${appId} 피드백 테스트입니다` }),
+      }),
+      secEnv,
+    );
+    assert.equal(fbRes.status, 201);
+  }
+  const adminListRes = await worker.fetch(
+    new Request("https://upscale.example.com/api/admin/feedback", {
+      headers: { "cf-connecting-ip": "198.51.100.211", authorization: "Bearer admin-cache-key-999" },
+    }),
+    secEnv,
+  );
+  const adminList = await adminListRes.json();
+  const savedApps = adminList.items.map((it) => it.app);
+  assert.ok(savedApps.includes("motion-gif") && savedApps.includes("depth-3d"));
+  for (const it of adminList.items.filter((x) => x.app === "motion-gif" || x.app === "depth-3d")) {
+    assert.match(it.key, /^fb:\d{13}:[0-9a-f]{8}$/);
+  }
+
+  // 4. Privacy & Admin HTML pages reflect disclosures and all 8 studio labels
+  const privHtml = await (await worker.fetch(new Request("https://upscale.example.com/privacy"), secEnv)).text();
+  for (const kw of ["Hugging Face", "jsDelivr", "MyMemory", "피드백"]) {
+    assert.ok(privHtml.includes(kw), `/privacy missing disclosure for ${kw}`);
+  }
+  const adminHtml = await (await worker.fetch(new Request("https://upscale.example.com/admin/feedback"), secEnv)).text();
+  assert.ok(adminHtml.includes('"motion-gif": "GIF·동영상"') && adminHtml.includes('"depth-3d": "3D 입체 영상"'));
+});

@@ -18,10 +18,12 @@ APP_NAME = "upscale-ai20-gpu"
 MODEL_ID = "kandinskylab/Kandinsky-ImageSR-2.0"
 MODEL_REVISION = "44f95143faaac940723baba66e82ad01e8f0cba7"
 BIREFNET_MODEL_ID = "ZhengPeng7/BiRefNet"
+BIREFNET_REVISION = "ee8863f3d5a45cee9a24359528309b5b8b8ced06"
 CACHE_DIR = "/models/hf-cache"
 MAX_OUTPUT_SIDE = 8192
 MAX_RMBG_SIDE = 4096
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+MAX_IMAGE_PIXELS = 36_000_000
 
 app = modal.App(APP_NAME)
 model_volume = modal.Volume.from_name("upscale-ai20-model-cache", create_if_missing=True)
@@ -115,6 +117,7 @@ class UpscalerService:
 
             model = AutoModelForImageSegmentation.from_pretrained(
                 BIREFNET_MODEL_ID,
+                revision=BIREFNET_REVISION,
                 cache_dir=CACHE_DIR,
                 trust_remote_code=True,
             )
@@ -134,6 +137,7 @@ class UpscalerService:
         from PIL import Image
         from torchvision import transforms
 
+        Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
         api = FastAPI(title="AI 2.0 Studio API", docs_url=None, redoc_url=None)
         expected_key = os.getenv("KANDINSKY_API_KEY", "").strip()
         rmbg_transform = transforms.Compose(
@@ -146,7 +150,7 @@ class UpscalerService:
 
         def check_auth(request: Request) -> None:
             if not expected_key:
-                return
+                raise HTTPException(status_code=503, detail="Server authentication key not configured")
             authorization = request.headers.get("authorization")
             if not authorization or not authorization.startswith("Bearer "):
                 raise HTTPException(status_code=401, detail="Unauthorized")
@@ -185,8 +189,11 @@ class UpscalerService:
                 raise HTTPException(status_code=413, detail="File too large")
 
             started = time.perf_counter()
-            with Image.open(io.BytesIO(raw_bytes)) as opened:
-                img = to_srgb(opened)
+            try:
+                with Image.open(io.BytesIO(raw_bytes)) as opened:
+                    img = to_srgb(opened)
+            except Image.DecompressionBombError as exc:
+                raise HTTPException(status_code=413, detail="Image dimensions exceed safety limit") from exc
             fitted = _fit_input_size(img.size, scale)
             if fitted != img.size:
                 img = img.resize(fitted, resample=Image.Resampling.LANCZOS)
@@ -230,8 +237,11 @@ class UpscalerService:
                 raise HTTPException(status_code=413, detail="File too large")
 
             started = time.perf_counter()
-            with Image.open(io.BytesIO(raw_bytes)) as opened:
-                img = to_srgb(opened)
+            try:
+                with Image.open(io.BytesIO(raw_bytes)) as opened:
+                    img = to_srgb(opened)
+            except Image.DecompressionBombError as exc:
+                raise HTTPException(status_code=413, detail="Image dimensions exceed safety limit") from exc
             fitted = _fit_max_side(img.size, MAX_RMBG_SIDE)
             if fitted != img.size:
                 img = img.resize(fitted, resample=Image.Resampling.LANCZOS)
