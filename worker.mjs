@@ -1,5 +1,5 @@
 import { resolveLangFromPath } from "./src/i18n.mjs";
-import { renderAdvertisePage, renderFeedbackAdminPage, renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml } from "./src/pages.mjs";
+import { renderAdvertisePage, renderFeedbackAdminPage, renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml, resolveSeoToolRoute, rewriteMotionGifSeoHtml } from "./src/pages.mjs";
 
 const AI20_DAILY_LIMIT = 0; // 0 = unlimited (override via env.AI20_DAILY_LIMIT)
 const FEEDBACK_DAILY_LIMIT = 5;
@@ -64,6 +64,21 @@ const SECURITY_HEADERS = {
   "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
   "content-security-policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
 };
+
+function methodNotAllowedHtml() {
+  return new Response("Method Not Allowed", {
+    status: 405,
+    headers: {
+      allow: "GET, HEAD",
+      "content-type": "text/plain; charset=utf-8",
+      ...SECURITY_HEADERS,
+    },
+  });
+}
+
+function isReadMethod(request) {
+  return request.method === "GET" || request.method === "HEAD";
+}
 
 function htmlResponse(html, status = 200, extraHeaders = {}) {
   return new Response(html, {
@@ -229,18 +244,22 @@ export default {
     }
 
     if (pathname === "/privacy") {
+      if (!isReadMethod(request)) return methodNotAllowedHtml();
       return htmlResponse(renderLegalPage({ kind: "privacy", origin, env }));
     }
 
     if (pathname === "/licenses") {
+      if (!isReadMethod(request)) return methodNotAllowedHtml();
       return htmlResponse(renderLegalPage({ kind: "licenses", origin, env }));
     }
 
     if (pathname === "/advertise") {
+      if (!isReadMethod(request)) return methodNotAllowedHtml();
       return htmlResponse(renderAdvertisePage({ origin, env }));
     }
 
     if (pathname === "/admin" || pathname === "/admin/feedback") {
+      if (!isReadMethod(request)) return methodNotAllowedHtml();
       return htmlResponse(renderFeedbackAdminPage({ origin, env }), 200, {
         "cache-control": "no-store",
         "x-robots-tag": "noindex, nofollow",
@@ -496,9 +515,32 @@ export default {
     }
 
     if (pathname === "/" || pathname === "/en" || pathname === "/ja" || pathname === "/zh") {
+      if (!isReadMethod(request)) return methodNotAllowedHtml();
       const lang = resolveLangFromPath(pathname);
       const appParam = url.searchParams.get("app") || "";
       return htmlResponse(renderHomePage({ lang, origin, env, appParam }));
+    }
+
+    const seoRoute = resolveSeoToolRoute(pathname);
+    if (seoRoute) {
+      if (!isReadMethod(request)) return methodNotAllowedHtml();
+      if (seoRoute.kind === "home") {
+        return htmlResponse(renderHomePage({ lang: seoRoute.lang, origin, env, seoSlug: seoRoute.slug }));
+      }
+      if (seoRoute.kind === "motion-gif" && env?.ASSETS) {
+        const assetReq = new Request(new URL("/motion-gif/index.html", request.url), { method: "GET" });
+        const assetRes = await env.ASSETS.fetch(assetReq);
+        if (assetRes.ok) {
+          const rawHtml = await assetRes.text();
+          const rewritten = rewriteMotionGifSeoHtml({
+            html: rawHtml,
+            slug: seoRoute.slug,
+            lang: seoRoute.lang,
+            origin,
+          });
+          return htmlResponse(rewritten);
+        }
+      }
     }
 
     if (env?.ASSETS) {

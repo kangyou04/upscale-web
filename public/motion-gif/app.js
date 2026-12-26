@@ -1,5 +1,5 @@
 import { GIFEncoder, quantize, applyPalette } from "https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js";
-import { I18N, SUPPORTED_LANGS, detectLang } from "./i18n.js";
+import { I18N, SEO_LANDING_COPY, SUPPORTED_LANGS, detectLang } from "./i18n.js";
 import {
   MIN_FRAME_DELAY_SEC,
   MAX_FRAME_DELAY_SEC,
@@ -10,8 +10,12 @@ import {
 import { decodeAnimatedGifToCanvases } from "./gif-decoder.js";
 
 const $ = (id) => document.getElementById(id);
+const SEO_SLUG = document.documentElement?.dataset?.seoSlug || "";
+const INITIAL_MODE_ATTR = document.documentElement?.dataset?.initialMode || "";
 let activeLang = detectLang();
 const t = (key) => {
+  const seoDict = SEO_SLUG ? (SEO_LANDING_COPY[SEO_SLUG]?.[activeLang] || SEO_LANDING_COPY[SEO_SLUG]?.ko) : null;
+  if (seoDict && seoDict[key] !== undefined) return seoDict[key];
   const dict = I18N[activeLang] || I18N.ko;
   return dict[key] !== undefined ? dict[key] : (I18N.ko[key] !== undefined ? I18N.ko[key] : key);
 };
@@ -651,7 +655,6 @@ function syncGif2VidUi() {
 }
 
 function syncMeta() {
-  const bgTag = state.bgMode === "transparent" ? "투명 GIF" : "배경 포함";
   if (state.mode === "gif2vid") {
     $("active-preset-name").textContent = state.gif2vidFrames.length
       ? `${t("gif2vidTitle")} (${state.gif2vidWidth}×${state.gif2vidHeight})`
@@ -667,8 +670,8 @@ function syncMeta() {
     }
   } else if (state.mode === "video") {
     $("active-preset-name").textContent = state.videoReady
-      ? `동영상 → GIF (${state.videoWidth}×${state.videoHeight})`
-      : "동영상 → GIF 변환";
+      ? `${t("videoPresetTitle")} (${state.videoWidth}×${state.videoHeight})`
+      : t("videoPresetTitle");
     const outH = state.videoReady
       ? Math.max(16, Math.round(state.size * (state.videoHeight / state.videoWidth)))
       : state.size;
@@ -765,6 +768,33 @@ function applyLanguage(lang) {
   });
 
   if ($("inp-caption")) $("inp-caption").placeholder = t("capPlaceholder");
+  const homeHref = lang === "ko" ? "/" : `/${lang}`;
+  const langPrefix = lang === "ko" ? "" : `/${lang}`;
+  document.querySelectorAll('a[data-i18n="backStudio"], a[data-i18n="footerHome"]').forEach((a) => {
+    a.setAttribute("href", homeHref);
+  });
+  document.querySelectorAll("a[data-seo-link]").forEach((a) => {
+    const slug = a.getAttribute("data-seo-link");
+    if (slug) a.setAttribute("href", `${langPrefix}/${slug}`);
+  });
+  if (SEO_SLUG) {
+    const seoFaq = SEO_LANDING_COPY[SEO_SLUG]?.[lang]?.faq || SEO_LANDING_COPY[SEO_SLUG]?.ko?.faq;
+    if (Array.isArray(seoFaq)) {
+      document.querySelectorAll('[data-seo-faq="1"]').forEach((item, idx) => {
+        const pair = seoFaq[idx];
+        if (!pair) return;
+        const sumEl = item.querySelector("summary");
+        const pEl = item.querySelector("p");
+        if (sumEl) sumEl.textContent = pair[0];
+        if (pEl) pEl.textContent = pair[1];
+      });
+    }
+    const targetUrl = `${location.origin}${langPrefix}/${SEO_SLUG}`;
+    const canonicalEl = document.querySelector('link[rel="canonical"]');
+    if (canonicalEl) canonicalEl.setAttribute("href", targetUrl);
+    const ogUrlEl = document.querySelector('meta[property="og:url"]');
+    if (ogUrlEl) ogUrlEl.setAttribute("content", targetUrl);
+  }
   const isLight = document.documentElement.dataset.theme === "light";
   if ($("theme-toggle-btn")) $("theme-toggle-btn").textContent = isLight ? t("themeDark") : t("themeLight");
   if ($("btn-play-toggle")) $("btn-play-toggle").textContent = state.playing ? t("playPause") : t("playResume");
@@ -908,7 +938,7 @@ function addMultiFiles(files) {
         syncMultiTimingUi();
         renderFilmstrip();
         syncMeta();
-        showToast(`${toLoad.length}장 프레임 추가 완료`);
+        showToast(formatTpl("toastMultiAdded", { n: toLoad.length }));
       }
     };
     img.src = url;
@@ -963,15 +993,19 @@ function loadVideoFile(file) {
     startInp.value = "0";
     durInp.max = String(Math.min(10, Number(state.videoDuration.toFixed(1))));
     durInp.value = String(Number(state.vDur.toFixed(1)));
-    $("val-vstart").textContent = "0.0초";
-    $("val-vdur").textContent = `${state.vDur.toFixed(1)}초`;
-    $("video-info-badge").textContent = `원본 ${state.videoWidth}×${state.videoHeight} · ${state.videoDuration.toFixed(1)}초`;
+    $("val-vstart").textContent = "0.0s";
+    $("val-vdur").textContent = `${state.vDur.toFixed(1)}s`;
+    $("video-info-badge").textContent = formatTpl("videoSourceBadge", {
+      w: state.videoWidth,
+      h: state.videoHeight,
+      sec: state.videoDuration.toFixed(1),
+    });
 
     if (state.mode !== "video") setMode("video");
     v.currentTime = 0;
     if (state.playing) v.play().catch(() => {});
     syncMeta();
-    showToast("동영상 로드 완료! 구간을 선택하고 GIF로 변환하세요");
+    showToast(t("toastVideoLoaded"));
   };
   v.src = state.videoUrl;
   v.load();
@@ -989,11 +1023,11 @@ async function loadGifBuffer(arrayBuffer, name = "animated") {
     if (state.mode !== "gif2vid") setMode("gif2vid");
     syncGif2VidUi();
     syncMeta();
-    const truncNote = decoded.truncated ? " (최대 400프레임까지 로드)" : "";
-    showToast(`GIF 로드 완료 (${decoded.frames.length}프레임 · ${decoded.width}×${decoded.height})${truncNote}`);
+    const truncNote = decoded.truncated ? t("toastGifTrunc") : "";
+    showToast(formatTpl("toastGifLoaded", { n: decoded.frames.length, w: decoded.width, h: decoded.height }) + truncNote);
   } catch (err) {
     console.error("[gif2vid-decode]", err);
-    showToast("GIF 파일을 읽지 못했습니다. 올바른 .gif 파일인지 확인해 주세요");
+    showToast(t("toastGifError"));
   }
 }
 
@@ -1038,7 +1072,7 @@ async function exportGifToVideo() {
   }
   const picked = selectGif2VidMime(state.gif2vidFormat);
   if (!picked) {
-    showToast("이 브라우저는 동영상 변환(MediaRecorder)을 지원하지 않습니다");
+    showToast(t("toastNoMediaRec"));
     return;
   }
 
@@ -1050,7 +1084,7 @@ async function exportGifToVideo() {
 
   btn.disabled = true;
   prog.hidden = false;
-  lbl.textContent = `${picked.ext.toUpperCase()} 동영상 변환 중...`;
+  lbl.textContent = formatTpl("progGif2VidEncoding", { fmt: picked.ext.toUpperCase() });
   fill.style.width = "3%";
   pctEl.textContent = "3%";
 
@@ -1135,11 +1169,11 @@ async function exportGifToVideo() {
       });
     } catch {}
 
-    const fbNote = picked.fellBack ? " (MP4 미지원 브라우저라 WebM으로 저장됨)" : "";
-    showToast(`${picked.ext.toUpperCase()} 동영상 저장 완료 (${kb} KB)${fbNote}`);
+    const fbNote = picked.fellBack ? t("toastVideoFallback") : "";
+    showToast(formatTpl("toastVideoSaved", { fmt: picked.ext.toUpperCase(), kb }) + fbNote);
   } catch (err) {
     console.error("[gif2vid-export]", err);
-    showToast("동영상 변환 중 오류가 발생했습니다");
+    showToast(t("toastVideoError"));
   } finally {
     btn.disabled = false;
     prog.hidden = true;
@@ -1149,11 +1183,11 @@ async function exportGifToVideo() {
 // Export animated GIF via gifenc (Single Motion, Multi-Photo, and Video-to-GIF!)
 async function exportGif() {
   if (state.mode === "multi" && state.multiFrames.length < 2) {
-    showToast("여러 장 움짤은 최소 2장 이상의 사진이 필요합니다");
+    showToast(t("toastNeedMulti"));
     return;
   }
   if (state.mode === "video" && (!state.videoReady || !state.videoEl)) {
-    showToast("먼저 변환할 동영상(MP4·WebM·MOV)을 올려주세요");
+    showToast(t("toastNeedVideo"));
     return;
   }
   const btn = $("btn-export-gif");
@@ -1164,7 +1198,7 @@ async function exportGif() {
 
   btn.disabled = true;
   prog.hidden = false;
-  lbl.textContent = state.mode === "video" ? "동영상 프레임 추출 및 GIF 인코딩 중..." : "GIF 프레임 인코딩 중 (gifenc)...";
+  lbl.textContent = state.mode === "video" ? t("progVideoGifEncoding") : t("progGifEncoding");
   fill.style.width = "4%";
   pctEl.textContent = "4%";
 
@@ -1286,10 +1320,10 @@ async function exportGif() {
         frames: frameCount,
       });
     } catch {}
-    showToast(`GIF 저장 완료 (${kb} KB)`);
+    showToast(formatTpl("toastGifSaved", { kb }));
   } catch (err) {
     console.error("[motion-gif-export]", err);
-    showToast("GIF 생성 중 오류가 발생했습니다");
+    showToast(t("toastGifSaveErr"));
   } finally {
     btn.disabled = false;
     prog.hidden = true;
@@ -1298,7 +1332,7 @@ async function exportGif() {
 
 async function exportWebm() {
   if (typeof MediaRecorder === "undefined") {
-    showToast("이 브라우저는 WebM 녹화를 지원하지 않습니다");
+    showToast(t("toastNoMediaRec"));
     return;
   }
   const btn = $("btn-export-webm");
@@ -1352,7 +1386,7 @@ async function exportWebm() {
       size: state.size,
     });
   } catch {}
-  showToast(`WebM 영상 저장 완료 (${(blob.size / 1024).toFixed(0)} KB)`);
+  showToast(formatTpl("toastWebmSaved", { kb: (blob.size / 1024).toFixed(0) }));
 }
 
 function handleIncomingFiles(fileList) {
@@ -1399,7 +1433,7 @@ function checkSessionHandoff() {
     const img = new Image();
     img.onload = () => {
       setSingleImage(img);
-      showToast("배경 제거·업스케일 이미지를 바로 불러왔습니다!");
+      showToast(t("toastHandoffLoaded"));
     };
     img.src = parsed.dataUrl;
     return true;
@@ -1497,7 +1531,7 @@ $("btn-play-toggle").addEventListener("click", (e) => {
   state.playing = !state.playing;
   e.currentTarget.classList.toggle("is-active", state.playing);
   e.currentTarget.setAttribute("aria-pressed", String(state.playing));
-  e.currentTarget.textContent = state.playing ? "⏸ 멈춤" : "▶ 재생";
+  e.currentTarget.textContent = state.playing ? t("playPause") : t("playResume");
   if (state.mode === "video" && state.videoEl && state.videoReady) {
     if (state.playing) state.videoEl.play().catch(() => {});
     else state.videoEl.pause();
@@ -1596,7 +1630,14 @@ $("btn-export-gif2vid")?.addEventListener("click", exportGifToVideo);
 $("result-close-btn").addEventListener("click", () => { $("result-card").hidden = true; });
 
 $("lang-pills")?.querySelectorAll("[data-lang]").forEach((btn) => {
-  btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
+  btn.addEventListener("click", () => {
+    const nextLang = btn.dataset.lang;
+    applyLanguage(nextLang);
+    if (SEO_SLUG && SUPPORTED_LANGS.includes(nextLang)) {
+      const targetPath = nextLang === "ko" ? `/${SEO_SLUG}` : `/${nextLang}/${SEO_SLUG}`;
+      try { history.replaceState(null, "", targetPath); } catch {}
+    }
+  });
 });
 
 $("theme-toggle-btn").addEventListener("click", () => {
@@ -1609,11 +1650,15 @@ $("theme-toggle-btn").addEventListener("click", () => {
 let startTs = performance.now();
 let lastMultiSwitch = performance.now();
 let lastGif2VidSwitch = performance.now();
-if (!checkSessionHandoff()) {
+const hasHandoff = checkSessionHandoff();
+if (!hasHandoff) {
   state.rawCanvas = createSampleSticker(0);
   rebuildSpriteCaches();
 }
 applyLanguage(activeLang);
+if (!hasHandoff && ["multi", "video", "gif2vid"].includes(INITIAL_MODE_ATTR)) {
+  setMode(INITIAL_MODE_ATTR);
+}
 function tick(now) {
   if (state.playing) {
     if (state.mode === "gif2vid") {
@@ -1648,7 +1693,7 @@ function tick(now) {
         ctx.font = "700 20px Pretendard, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("🎥 MP4 · WebM · MOV 동영상을 올려주세요", canvas.width / 2, canvas.height / 2);
+        ctx.fillText(t("videoCanvasPrompt"), canvas.width / 2, canvas.height / 2);
       }
     } else if (state.mode === "multi") {
       if (state.multiFrames.length > 0) {
