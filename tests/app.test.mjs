@@ -1608,4 +1608,17 @@ test("step 10 final full-site integrity: all 46 sitemap URLs, zero non-KO SSR Ha
     const bRes = await bundledMod.default.fetch(new Request(`https://upscale.example.com${route}`), fullEnv);
     assert.equal(bRes.status, 200, `Bundled _worker.js failed on ${route} with HTTP ${bRes.status}`);
   }
+
+  // 8. Red-Team UI & cross-tab handoff guards: /advertise semantic Light/Dark tokens, non-wrapping .tool-btn, 7-iframe footer/height parity, sourceFile handoff fallback, and zero raw "LOCAL" specs
+  const advHtml = await (await worker.fetch(new Request("https://upscale.example.com/advertise"), fullEnv)).text();
+  assert.ok(!advHtml.includes("var(--surface"), "/advertise must use semantic tokens.css classes (.legal-card), not dark-only --surface");
+  assert.ok(!advHtml.includes("btn-ghost"), "/advertise must not use nonexistent .btn-ghost class");
+  assert.ok(appCss.includes("white-space: nowrap;") && appCss.includes(":root:not([data-theme=\"dark\"]) .cutout-swatch-btn.is-selected"));
+  assert.ok(appJs.includes('event.data?.type === "ideogram-height"') && appJs.includes('event.data?.type === "zws-track"'));
+  assert.ok(appJs.includes("state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null)"));
+  assert.ok(appJs.includes('providerLabel === "LOCAL" ? (isMeta ? RT.tagMetaClean : RT.specEraser)'));
+  const camCss = fs.readFileSync(path.join(pubDir, "camera-studio", "styles.css"), "utf8");
+  assert.ok(camCss.includes('html[data-embed="1"] .site-footer'));
+  const ideoHtml = fs.readFileSync(path.join(pubDir, "ideogram-studio", "index.html"), "utf8");
+  assert.ok(ideoHtml.includes('"ideogram-height"') && ideoHtml.includes('html[data-embed="1"] .studio-footer'));
 });

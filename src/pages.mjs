@@ -2635,74 +2635,72 @@ ${head}
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a class="brand" href="/"><span>Zero Work Studio</span></a>
-      <a class="btn btn-ghost" href="/">← 스튜디오로 돌아가기</a>
+      <a class="brand brand-tab is-active" href="/"><span class="brand-icon" aria-hidden="true">Z</span><span>Zero Work Studio</span></a>
+      <a class="btn btn--secondary" href="/">스튜디오로 돌아가기</a>
     </div>
   </header>
   <main class="container" style="max-width:880px;padding:36px 20px 64px;">
-    <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(212,255,63,0.14);color:#d4ff3f;font-size:12px;font-weight:700;margin-bottom:12px;">DIRECT SPONSOR · MEDIA KIT</span>
-    <h1 style="margin:0 0 10px;font-size:clamp(26px,4vw,34px);letter-spacing:-0.02em;">배너 광고 · 스폰서 협업 안내 / Advertise with Us</h1>
-    <p style="margin:0 0 28px;color:var(--muted,#9aa3b2);font-size:15px;line-height:1.65;">
+    <span class="lime-pill" style="margin-bottom:12px;">DIRECT SPONSOR · MEDIA KIT</span>
+    <h1 style="margin:0 0 10px;font-size:clamp(26px,4vw,34px);letter-spacing:-0.02em;max-width:100%;">배너 광고 · 스폰서 협업 안내 / Advertise with Us</h1>
+    <p style="margin:0 0 28px;color:var(--color-ink-2);font-size:15px;line-height:1.65;max-width:100%;">
       Zero Work Studio는 <strong>AI 영상·이미지 크리에이터</strong>가 매일 사용하는 무료 브라우저 제작 스튜디오입니다.
       AI 영상 생성 플랫폼(Kling, Hailuo, Runway, Vidu, Pollo, Higgsfield 등), GPU 클라우드, 크리에이터 툴의 <strong>직접 배너 스폰서 및 제휴 파트너십</strong>을 받습니다.
     </p>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:24px;">
-      <div style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:18px;">
-        <h3 style="margin:0 0 6px;font-size:15px;">100% AI 크리에이터 타깃</h3>
-        <p style="margin:0;font-size:13px;color:var(--muted,#9aa3b2);line-height:1.6;">AI 업스케일·배경제거·AI 지우개, 3D 카메라(ControlNet Depth/OpenPose), 3D 입체 영상, 3D 텍스트, AI 성우·자막, 리릭 뮤직, Ideogram 4.6 사용자</p>
+      <div class="legal-card" style="padding:18px;">
+        <h3 style="margin:0 0 6px;font-size:15px;color:var(--color-ink);">100% AI 크리에이터 타깃</h3>
+        <p style="margin:0;font-size:13px;color:var(--color-ink-2);line-height:1.6;">AI 업스케일·배경제거·AI 지우개, 3D 카메라(ControlNet Depth/OpenPose), 3D 입체 영상, 3D 텍스트, AI 성우·자막, 리릭 뮤직, Ideogram 4.6 사용자</p>
       </div>
-      <div style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:18px;">
-        <h3 style="margin:0 0 6px;font-size:15px;">글로벌 4개국어 유입</h3>
-        <p style="margin:0;font-size:13px;color:var(--muted,#9aa3b2);line-height:1.6;">한국어 · English · 日本語 · 简体中文 네이티브 UI 지원. X(Twitter) 중심 한국·미국·일본·동아시아 크리에이터 유입</p>
+      <div class="legal-card" style="padding:18px;">
+        <h3 style="margin:0 0 6px;font-size:15px;color:var(--color-ink);">글로벌 4개국어 유입</h3>
+        <p style="margin:0;font-size:13px;color:var(--color-ink-2);line-height:1.6;">한국어 · English · 日本語 · 简体中文 네이티브 UI 지원. X(Twitter) 중심 한국·미국·일본·동아시아 크리에이터 유입</p>
       </div>
-      <div style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:18px;">
-        <h3 style="margin:0 0 6px;font-size:15px;">투명한 실시간 클릭 리포트</h3>
-        <p style="margin:0;font-size:13px;color:var(--muted,#9aa3b2);line-height:1.6;">모든 스폰서 배너에 Umami 실시간 클릭 이벤트(<code>sponsor_click</code>)를 연동해 주간·월간 클릭 성과를 투명하게 공유합니다.</p>
+      <div class="legal-card" style="padding:18px;">
+        <h3 style="margin:0 0 6px;font-size:15px;color:var(--color-ink);">투명한 실시간 클릭 리포트</h3>
+        <p style="margin:0;font-size:13px;color:var(--color-ink-2);line-height:1.6;">모든 스폰서 배너에 Umami 실시간 클릭 이벤트(<code>sponsor_click</code>)를 연동해 주간·월간 클릭 성과를 투명하게 공유합니다.</p>
       </div>
     </div>
 
-    <section style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:20px 22px;margin-bottom:20px;">
+    <section class="legal-card" style="padding:20px 22px;margin-bottom:20px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
         <div>
-          <h2 style="margin:0 0 4px;font-size:17px;">실제 배너 노출 예시 (Live Placement Preview)</h2>
-          <p style="margin:0;font-size:13px;color:var(--muted,#9aa3b2);">상단 슬림 띠 배너 · 우측 사이드 세로 스카이스크래퍼(160×560) · 하단 와이드 배너가 작업 영역을 단 1px도 가리지 않고 노출됩니다.</p>
+          <h2 style="margin:0 0 4px;font-size:17px;color:var(--color-ink);">실제 배너 노출 예시 (Live Placement Preview)</h2>
+          <p style="margin:0;font-size:13px;color:var(--color-ink-2);">상단 슬림 띠 배너 · 우측 사이드 세로 스카이스크래퍼(160×560) · 하단 와이드 배너가 작업 영역을 단 1px도 가리지 않고 노출됩니다.</p>
         </div>
-        <a href="/?sponsor_preview=1" target="_blank" rel="noopener noreferrer"
-           style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;background:rgba(212,255,63,0.14);border:1px solid rgba(212,255,63,0.45);color:#d4ff3f;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap;">
+        <a class="btn btn--secondary" href="/?sponsor_preview=1" target="_blank" rel="noopener noreferrer" style="min-height:38px;font-size:13px;">
           실제 화면에서 미리보기 ↗
         </a>
       </div>
       <figure style="margin:0;">
-        <a href="/?sponsor_preview=1" target="_blank" rel="noopener noreferrer" style="display:block;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.12);background:#0b0c0f;">
+        <a href="/?sponsor_preview=1" target="_blank" rel="noopener noreferrer" style="display:block;border-radius:12px;overflow:hidden;border:1px solid var(--color-rim);background:#0b0c0f;">
           <img src="/assets/advertise-banner-preview.jpg" alt="Zero Work Studio 상단 슬림 배너 및 우측 세로 160x560 사이드 배너 실제 노출 예시" loading="lazy"
                style="display:block;width:100%;height:auto;" />
         </a>
-        <figcaption style="margin-top:10px;font-size:12.5px;color:var(--muted,#9aa3b2);line-height:1.6;">
+        <figcaption style="margin-top:10px;font-size:12.5px;color:var(--color-ink-2);line-height:1.6;">
           예시 화면: 상단 슬림 배너(헤더 바로 아래) + 우측 고정 세로 배너(160×560, 1180px 이상 데스크톱 자동 표시) + 스크롤 하단 와이드 배너. 모든 배너에는 <code>Sponsored</code> 배지가 표시됩니다.
         </figcaption>
       </figure>
     </section>
 
-    <section style="background:var(--surface,#13151b);border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:20px 22px;margin-bottom:20px;">
-      <h2 style="margin:0 0 12px;font-size:17px;">배너 노출 지면 (Banner Placements)</h2>
-      <ul style="margin:0;padding-left:20px;color:var(--muted,#9aa3b2);font-size:13.5px;line-height:1.85;">
-        <li><strong style="color:var(--ink,#f4f5f7);">Slot A · 상단 슬림 띠 배너 (Top Slim):</strong> 첫 화면 헤더 바로 아래 배치되어 방문 즉시 100% 시야에 들어오는 최고 노출 지면</li>
-        <li><strong style="color:var(--ink,#f4f5f7);">Slot B · 우측 사이드 세로 배너 (160×560 Skyscraper):</strong> 데스크톱(1180px+) 우측 끝에 스크롤을 따라 고정 노출되는 대형 이미지+CTA 배너 (작업 영역 겹침 0px)</li>
-        <li><strong style="color:var(--ink,#f4f5f7);">Slot C · 3D 카메라 프롬프트 하단 (최고 전환 지면):</strong> 사용자가 3D 카메라 영문 프롬프트·Depth/OpenPose를 복사한 직후 바로 AI 영상 사이트로 이동하는 위치</li>
-        <li><strong style="color:var(--ink,#f4f5f7);">Slot D · 하단 와이드 반응형 배너 (전 도구 공통):</strong> 작업 완료·저장 후 자연스럽게 노출되는 와이드 카드형 배너 (데스크톱/모바일 자동 최적화)</li>
+    <section class="legal-card" style="padding:20px 22px;margin-bottom:20px;">
+      <h2 style="margin:0 0 12px;font-size:17px;color:var(--color-ink);">배너 노출 지면 (Banner Placements)</h2>
+      <ul style="margin:0;padding-left:20px;color:var(--color-ink-2);font-size:13.5px;line-height:1.85;">
+        <li><strong style="color:var(--color-ink);">Slot A · 상단 슬림 띠 배너 (Top Slim):</strong> 첫 화면 헤더 바로 아래 배치되어 방문 즉시 100% 시야에 들어오는 최고 노출 지면</li>
+        <li><strong style="color:var(--color-ink);">Slot B · 우측 사이드 세로 배너 (160×560 Skyscraper):</strong> 데스크톱(1180px+) 우측 끝에 스크롤을 따라 고정 노출되는 대형 이미지+CTA 배너 (작업 영역 겹침 0px)</li>
+        <li><strong style="color:var(--color-ink);">Slot C · 3D 카메라 프롬프트 하단 (최고 전환 지면):</strong> 사용자가 3D 카메라 영문 프롬프트·Depth/OpenPose를 복사한 직후 바로 AI 영상 사이트로 이동하는 위치</li>
+        <li><strong style="color:var(--color-ink);">Slot D · 하단 와이드 반응형 배너 (전 도구 공통):</strong> 작업 완료·저장 후 자연스럽게 노출되는 와이드 카드형 배너 (데스크톱/모바일 자동 최적화)</li>
       </ul>
     </section>
 
-    <section style="background:var(--surface,#13151b);border:1px solid rgba(212,255,63,0.3);border-radius:14px;padding:22px;">
-      <h2 style="margin:0 0 8px;font-size:17px;">스폰서 · 제휴 문의 (Contact for Sponsorship)</h2>
-      <p style="margin:0 0 16px;color:var(--muted,#9aa3b2);font-size:13.5px;line-height:1.65;">
+    <section class="legal-card" style="border-color:var(--color-rim-strong);padding:22px;">
+      <h2 style="margin:0 0 8px;font-size:17px;color:var(--color-ink);">스폰서 · 제휴 문의 (Contact for Sponsorship)</h2>
+      <p style="margin:0 0 16px;color:var(--color-ink-2);font-size:13.5px;line-height:1.65;max-width:100%;">
         월 고정 배너 스폰서, 제휴(Affiliate) 파트너십, 신기능 콜라보레이션 모두 환영합니다. 아래 이메일로 브랜드명과 희망 기간을 보내주시면 24시간 내에 회신드립니다.<br>
         <em>For monthly banner sponsorships, affiliate partnerships, or creator tool collaborations, please email us directly.</em>
       </p>
-      <a href="mailto:kangyou04@naver.com?subject=%5BZero%20Work%20Studio%5D%20Banner%20Sponsor%20%2F%20Partnership%20Inquiry"
-         style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;background:#d4ff3f;color:#0b0c0f;font-size:14px;font-weight:700;text-decoration:none;">
-        kangyou04@naver.com 으로 광고 문의하기 ↗
+      <a class="btn btn--primary" href="mailto:kangyou04@naver.com?subject=%5BZero%20Work%20Studio%5D%20Banner%20Sponsor%20%2F%20Partnership%20Inquiry">
+        kangyou04@naver.com 으로 광고 문의하기
       </a>
     </section>
   </main>

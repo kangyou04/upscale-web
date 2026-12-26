@@ -421,7 +421,10 @@
       font-weight: 600;
     }
     .studio-footer-links a:hover { color: var(--ink); text-decoration: underline; }
-    html[data-embed="1"] .standalone-only { display: none !important; }
+    html[data-embed="1"] .standalone-only,
+    html[data-embed="1"] .studio-footer { display: none !important; }
+    html[data-embed="1"], html[data-embed="1"] body { min-height: 0 !important; height: auto !important; overflow-y: hidden; }
+    html[data-embed="1"] .shell { min-height: 0 !important; height: auto !important; }
   </style>
 </head>
 <body>
@@ -1130,6 +1133,21 @@
       downloadMainBtn.addEventListener("click", function () { trackEvent("ideogram_download_click", { pos: "main" }); });
 
       checkAndConnect();
+
+      if (window.self !== window.top && typeof ResizeObserver !== "undefined") {
+        var targetEl = document.querySelector(".shell") || document.body;
+        var lastSentHeight = 0;
+        var postIdeogramHeight = function () {
+          var rectH = Math.ceil(targetEl.getBoundingClientRect().height);
+          var h = Math.min(12000, Math.max(780, rectH));
+          if (Math.abs(h - lastSentHeight) < 4) return;
+          lastSentHeight = h;
+          window.parent.postMessage({ type: "ideogram-height", height: h }, window.location.origin);
+        };
+        new ResizeObserver(postIdeogramHeight).observe(targetEl);
+        window.addEventListener("load", postIdeogramHeight, { once: true });
+        setTimeout(postIdeogramHeight, 120);
+      }
     })();
   </script>
 </body>

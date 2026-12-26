@@ -280,6 +280,7 @@
     html[data-embed="1"] #lang-bar,
     html[data-embed="1"] #theme-toggle-btn,
     html[data-embed="1"] .studio-footer { display: none !important; }
+    html[data-embed="1"], html[data-embed="1"] body { min-height: 0 !important; height: auto !important; overflow-y: hidden; }
   </style>
   <script>(function(){if(window.self!==window.top||location.hostname==="127.0.0.1"||location.hostname==="localhost")return;var s=document.createElement("script");s.defer=true;s.src="https://cloud.umami.is/script.js";s.dataset.websiteId="0700b38c-729c-49a8-9ea6-ea8f18407206";document.head.appendChild(s);})();</script>
 </head>
@@ -1414,11 +1415,16 @@
     });
 
     if (window.self !== window.top && typeof ResizeObserver !== "undefined") {
+      const targetEl = document.querySelector(".wrap") || document.body;
+      let lastSentHeight = 0;
       const postDepthHeight = () => {
-        const h = Math.max(760, document.documentElement.scrollHeight || document.body.scrollHeight || 760);
+        const rectH = Math.ceil(targetEl.getBoundingClientRect().height);
+        const h = Math.min(10000, Math.max(760, rectH));
+        if (Math.abs(h - lastSentHeight) < 4) return;
+        lastSentHeight = h;
         window.parent?.postMessage({ type: "depth3d-height", height: h }, window.location.origin);
       };
-      new ResizeObserver(postDepthHeight).observe(document.body);
+      new ResizeObserver(postDepthHeight).observe(targetEl);
       window.addEventListener("load", postDepthHeight, { once: true });
     }
 

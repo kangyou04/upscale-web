@@ -974,6 +974,8 @@ async function loadImageFile(file) {
   el.compareStage.hidden = true;
   el.stageSingle.hidden = false;
   el.clearBtn.disabled = false;
+  if (el.sendToCompressBtn) el.sendToCompressBtn.disabled = state.mode === "compress";
+  if (el.sendToCameraBtn) el.sendToCameraBtn.disabled = false;
   if (el.eraserContinueBtn) el.eraserContinueBtn.hidden = true;
   initEraserMaskForBitmap(bitmap);
   refreshMetadataView(file);
@@ -1289,6 +1291,18 @@ async function runUpscale() {
 
     el.loupeImages[0].src = state.referenceUrl;
     el.loupeImages[1].src = state.resultUrl;
+    const loupeResCapEl = el.loupePanel?.querySelector(".loupe-col:last-child .loupe-caption");
+    if (loupeResCapEl) {
+      loupeResCapEl.textContent = isCompress
+        ? RT.tagCompressed(outcome.format || state.compressFormat, outcome.savedPercent)
+        : isBg
+          ? T.afterLabelBg
+          : isErase
+            ? RT.tagErased
+            : isMeta
+              ? RT.tagMetaClean
+              : T.loupeResCaption;
+    }
     state.loupe.needsReset = true;
 
     el.loupeToggleBtn.disabled = false;
@@ -1329,12 +1343,13 @@ async function runUpscale() {
       ? (state.bgModel === "birefnet" ? RT.bgPrecise : RT.bgStd)
       : (!isErase && !isMeta && !isCompress && state.engine === "webgpu" && state.upscaleModel === "anime" ? RT.styleAnime : "");
     const cutoutStyleNote = isBg ? formatCutoutStyleNote() : "";
+    const cleanProvider = providerLabel === "LOCAL" ? (isMeta ? RT.tagMetaClean : RT.specEraser) : providerLabel;
     el.stageSpecs.textContent = isCompress
       ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px · ${RT.compressSummary(outcome.originalText, outcome.compressedText, outcome.savedPercent)} (${(outcome.format || state.compressFormat).toUpperCase()}, ${sec}s)`
       : isBg
         ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${modelNote}${cutoutStyleNote}${providerLabel}, ${sec}s)`
         : (isMeta || isErase)
-          ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (${providerLabel}, ${sec}s)`
+          ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (${cleanProvider}, ${sec}s)`
           : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${modelNote}${providerLabel}, ${sec}s${faceNote})`;
   } catch (err) {
     if (err?.name === "AbortError") {
@@ -1690,11 +1705,17 @@ window.addEventListener("message", (event) => {
   if (event.data?.type === "camera-height" && cameraFrame && typeof event.data.height === "number") {
     cameraFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
   }
+  if (event.data?.type === "ideogram-height" && ideogramFrame && typeof event.data.height === "number") {
+    ideogramFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
+  }
   if (event.data?.type === "motion-gif-height" && motionGifFrame && typeof event.data.height === "number") {
     motionGifFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
   }
   if (event.data?.type === "depth3d-height" && depth3dFrame && typeof event.data.height === "number") {
     depth3dFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
+  }
+  if (event.data?.type === "zws-track" && typeof event.data.event === "string") {
+    trackEvent(event.data.event, event.data.props || {});
   }
   if (event.data?.type === "handoff-from-frame" && event.data.blob) {
     const targetMode = VALID_INITIAL_MODES.has(event.data.targetMode) ? event.data.targetMode : "upscale";
@@ -3086,8 +3107,8 @@ el.saveCompareBtn?.addEventListener("click", async () => {
 });
 
 el.sendToCompressBtn?.addEventListener("click", async () => {
-  if (!state.resultBlob || state.busy) return;
-  const srcBlob = state.resultBlob;
+  const srcBlob = state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null);
+  if (!srcBlob || state.busy) return;
   const extFromType = srcBlob.type === "image/jpeg" ? "jpg" : srcBlob.type === "image/webp" ? "webp" : "png";
   const baseName = (state.sourceFile?.name || "result").replace(/\.[^.]+$/, "");
   const handoffFile = new File([srcBlob], `${baseName}-full.${extFromType}`, { type: srcBlob.type || "image/png" });
@@ -3099,7 +3120,8 @@ el.sendToCompressBtn?.addEventListener("click", async () => {
 });
 
 el.sendToCameraBtn?.addEventListener("click", () => {
-  if (!state.resultBlob) return;
+  const srcBlob = state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null);
+  if (!srcBlob) return;
   trackEvent("upscale_to_camera_ref", { mode: state.lastResultMode || state.mode, scale: state.scale });
   const reader = new FileReader();
   reader.onload = () => {
@@ -3114,17 +3136,18 @@ el.sendToCameraBtn?.addEventListener("click", () => {
       pendingCameraRefPayload = payload;
     }
   };
-  reader.readAsDataURL(state.resultBlob);
+  reader.readAsDataURL(srcBlob);
 });
 
 el.sendToDepth3dBtn?.addEventListener("click", async (event) => {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   let payload = null;
-  if (state.resultBlob) {
+  const srcBlob = state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null);
+  if (srcBlob) {
     trackEvent("upscale_to_depth3d", { mode: state.lastResultMode || state.mode, scale: state.scale });
     try {
-      const bmp = await createImageBitmap(state.resultBlob);
+      const bmp = await createImageBitmap(srcBlob);
       const maxSide = 1600;
       const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
       const w = Math.max(1, Math.round(bmp.width * scale));
@@ -3156,10 +3179,11 @@ el.sendToMotionGifBtn?.addEventListener("click", async (event) => {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   let payload = null;
-  if (state.resultBlob) {
+  const srcBlob = state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null);
+  if (srcBlob) {
     trackEvent("upscale_to_motion_gif", { mode: state.lastResultMode || state.mode, scale: state.scale });
     try {
-      const bmp = await createImageBitmap(state.resultBlob);
+      const bmp = await createImageBitmap(srcBlob);
       const maxSide = 720;
       const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
       const w = Math.max(1, Math.round(bmp.width * scale));
@@ -3184,6 +3208,8 @@ el.sendToMotionGifBtn?.addEventListener("click", async (event) => {
     } else {
       pendingMotionGifPayload = payload;
     }
+  } else if (wasLoaded && motionGifFrame?.contentWindow) {
+    motionGifFrame.contentWindow.postMessage({ type: "set-motion-mode", mode: "single" }, window.location.origin);
   }
 });
 
@@ -3317,6 +3343,18 @@ async function applyCompressStudioLive() {
     el.compareTagRight.textContent = RT.tagCompressed(actualFmt, outcome.savedPercent);
     el.loupeImages[0].src = state.referenceUrl;
     el.loupeImages[1].src = state.resultUrl;
+    const loupeResCapEl = el.loupePanel?.querySelector(".loupe-col:last-child .loupe-caption");
+    if (loupeResCapEl) {
+      loupeResCapEl.textContent = isCompress
+        ? RT.tagCompressed(outcome.format || state.compressFormat, outcome.savedPercent)
+        : isBg
+          ? T.afterLabelBg
+          : isErase
+            ? RT.tagErased
+            : isMeta
+              ? RT.tagMetaClean
+              : T.loupeResCaption;
+    }
     state.loupe.needsReset = true;
     if (el.compressSavingsPill) {
       el.compressSavingsPill.textContent = RT.compressSummary(

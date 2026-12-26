@@ -941,6 +941,10 @@ input[type="range"] {
   gap: 12px;
 }
 
+html[data-embed="1"] .site-footer {
+  display: none !important;
+}
+
 html[data-embed="1"],
 html[data-embed="1"] body {
   overflow-x: hidden;
