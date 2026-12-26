@@ -61,7 +61,7 @@
       <p data-i18n="heroDesc">1장 이미지에 모션·모양 크롭·테두리·자막을 입히거나, 여러 장의 사진·동영상을 초고속 GIF로 바로 저장하세요</p>
     </section>
 
-    <div class="mode-switch-bar" role="tablist" aria-label="작업 모드 선택">
+    <div class="mode-switch-bar" role="tablist" aria-label="Studio modes">
       <button type="button" class="mode-tab is-active" data-gif-mode="single" role="tab" aria-selected="true">
         <span data-i18n="tabSingle">✨ 1장 스티커 모션</span>
         <small data-i18n="tabSingleSub">12종 루프 모션 · 모양 크롭 · 테두리</small>
@@ -77,6 +77,10 @@
       <button type="button" class="mode-tab" data-gif-mode="gif2vid" role="tab" aria-selected="false">
         <span data-i18n="tabGif2Vid">🔄 GIF → 동영상 변환</span>
         <small data-i18n="tabGif2VidSub">움짤을 MP4·WebM으로 · 반복·배속</small>
+      </button>
+      <button type="button" class="mode-tab" data-gif-mode="frame" role="tab" aria-selected="false">
+        <span data-i18n="tabFrame">📸 고화질 프레임 추출</span>
+        <small data-i18n="tabFrameSub">마지막 프레임 · 1프레임 탐색 · 무손실 PNG</small>
       </button>
     </div>
 
@@ -105,6 +109,7 @@
           <input type="file" id="gif-file-input" accept="image/gif,.gif" hidden />
           <button type="button" id="btn-upload" class="btn btn--secondary" data-i18n="btnUploadImg">📁 이미지 / 투명 PNG 올리기</button>
           <button type="button" id="btn-upload-video" class="btn btn--secondary" hidden data-i18n="btnUploadVid">🎥 동영상 올리기 (MP4 · WebM · MOV)</button>
+          <button type="button" id="btn-video-sample" class="mini-btn" hidden data-i18n="btnVidSample">✨ 샘플 HD 영상 넣기</button>
           <button type="button" id="btn-upload-gif" class="btn btn--secondary" hidden data-i18n="btnUploadGif">🎞 움직이는 GIF 올리기 (.gif)</button>
           <button type="button" id="btn-gif2vid-sample" class="mini-btn" hidden data-i18n="btnGifSample">✨ 샘플 GIF 넣기</button>
           <span class="upload-hint" id="upload-hint" data-i18n="uploadHint">드래그 &amp; 드롭 또는 Ctrl+V · 여러 장·동영상·GIF 자동 인식</span>
@@ -133,6 +138,12 @@
           <button type="button" id="btn-export-gif2vid" class="btn btn--primary btn--full" hidden>
             <span id="export-gif2vid-label" data-i18n="btnExportGif2Vid">🎬 동영상(MP4/WebM)으로 저장</span>
           </button>
+          <button type="button" id="btn-export-frame" class="btn btn--primary" hidden>
+            <span id="export-frame-label" data-i18n="btnExportFrame">📸 현재 프레임 무손실 저장</span>
+          </button>
+          <button type="button" id="btn-export-last-frame" class="btn btn--secondary btn--lime-outline" hidden>
+            <span id="export-last-frame-label" data-i18n="btnExportLastFrame">⚡ 마지막 프레임 즉시 저장</span>
+          </button>
         </div>
 
         <div class="progress-wrap" id="progress-wrap" hidden>
@@ -153,6 +164,8 @@
             <span id="result-meta" class="mono"></span>
             <div class="result-btns">
               <a id="result-download-link" class="mini-btn is-lime" download="motion-sticker.gif" data-i18n="resultDownload">다시 다운로드 ↓</a>
+              <button type="button" id="result-send-upscale-btn" class="mini-btn" hidden data-i18n="btnSendUpscale">✨ 4× AI 업스케일로 보내기</button>
+              <button type="button" id="result-send-cutout-btn" class="mini-btn" hidden data-i18n="btnSendCutout">✂ 배경 제거(누끼)로 보내기</button>
               <button type="button" id="result-close-btn" class="mini-btn" data-i18n="btnClose">닫기</button>
             </div>
           </div>
@@ -292,8 +305,46 @@
           </div>
         </div>
 
+        <!-- VIDEO FRAME EXTRACTOR MODE CONTROLS -->
+        <div id="frame-controls" hidden>
+          <div class="ctrl-block">
+            <div class="ctrl-head">
+              <h3 data-i18n="secFrame">1. 프레임 정밀 탐색 &amp; AI 영상 이어붙이기</h3>
+              <span class="ctrl-sub mono" id="frame-info-badge" data-i18n="frameWaiting">MP4 · WebM · MOV 동영상을 올려주세요</span>
+            </div>
+
+            <div class="frame-nav-grid">
+              <button type="button" class="mini-btn" id="btn-frame-first" disabled data-i18n="btnJumpFirst">⏮ 첫 프레임</button>
+              <button type="button" class="mini-btn" id="btn-frame-prev" disabled data-i18n="btnStepPrev">◀ -1프레임</button>
+              <button type="button" class="mini-btn" id="btn-frame-next" disabled data-i18n="btnStepNext">+1프레임 ▶</button>
+              <button type="button" class="mini-btn is-lime" id="btn-frame-last" disabled data-i18n="btnJumpLast">⚡ 마지막 프레임 (I2V)</button>
+            </div>
+
+            <div class="slider-row">
+              <label><span data-i18n="lblFrameTime">추출 시점 (0.001초 정밀 탐색)</span> <strong id="val-frame-time" class="mono">00:00.000</strong></label>
+              <input id="inp-frame-time" type="range" min="0" max="10" step="0.001" value="0" disabled />
+            </div>
+
+            <div class="opt-inline-group">
+              <span class="sub-label" data-i18n="lblFrameFormat">저장 이미지 포맷 (원본 해상도 100% 유지)</span>
+              <div class="bg-pills" id="frame-format-pills" role="radiogroup" aria-label="Frame output format">
+                <button type="button" class="pill is-active" data-fformat="png" data-i18n="fmtFramePng">PNG (100% 무손실 추천)</button>
+                <button type="button" class="pill" data-fformat="webp" data-i18n="fmtFrameWebp">WebP (고화질 경량)</button>
+                <button type="button" class="pill" data-fformat="jpg" data-i18n="fmtFrameJpg">JPG (범용 호환)</button>
+              </div>
+            </div>
+
+            <div class="frame-handoff-row">
+              <button type="button" class="btn btn--secondary" id="btn-frame-to-upscale" disabled data-i18n="btnSendUpscale">✨ 4× AI 업스케일로 보내기</button>
+              <button type="button" class="btn btn--secondary" id="btn-frame-to-cutout" disabled data-i18n="btnSendCutout">✂ 배경 제거(누끼)로 보내기</button>
+            </div>
+
+            <p class="video-tip" data-i18n="frameTip">원본 동영상 해상도(1080p·4K) 그대로 1픽셀도 줄이지 않고 저장합니다. AI 영상 이어붙이기(I2V)용은 '⚡ 마지막 프레임'을 누르세요.</p>
+          </div>
+        </div>
+
         <!-- SHARED: BACKGROUND & CAPTION -->
-        <div class="ctrl-block">
+        <div class="ctrl-block" id="shared-bg-cap-block">
           <div class="ctrl-head">
             <h3 data-i18n="secBgCap">배경 &amp; 자막</h3>
           </div>
@@ -328,7 +379,7 @@
         </div>
 
         <!-- SHARED: EXPORT QUALITY & COMPRESSION -->
-        <div class="ctrl-block">
+        <div class="ctrl-block" id="shared-export-block">
           <div class="ctrl-head">
             <h3 data-i18n="secExport">출력 해상도 · FPS · 용량 압축</h3>
           </div>
@@ -429,12 +480,14 @@
           <a href="/remove-bg" data-seo-link="remove-bg" data-i18n="linkRemoveBg">무료 배경 제거</a>
           <a href="/ai-eraser" data-seo-link="ai-eraser" data-i18n="linkAiEraser">AI 이미지 지우개</a>
           <a href="/photo-metadata" data-seo-link="photo-metadata" data-i18n="linkPhotoMeta">메타데이터 삭제</a>
+          <a href="/image-compress" data-seo-link="image-compress" data-i18n="linkImgCompress">이미지 용량 압축</a>
           <a href="/gif-to-mp4" data-seo-link="gif-to-mp4" data-i18n="linkGifToMp4">GIF → MP4 변환</a>
           <a href="/video-to-gif" data-seo-link="video-to-gif" data-i18n="linkVideoToGif">동영상 → GIF</a>
           <a href="/photo-to-gif" data-seo-link="photo-to-gif" data-i18n="linkPhotoToGif">여러 장 사진 → GIF</a>
-          <a href="/depth-3d/">3D 입체 사진</a>
-          <a href="/camera-studio/">3D 카메라</a>
-          <a href="/3d-studio/">3D 텍스트</a>
+          <a href="/video-frame-extractor" data-seo-link="video-frame-extractor" data-i18n="linkFrameExtract">동영상 프레임 추출</a>
+          <a href="/depth-3d/" data-substudio-link="/depth-3d/" data-i18n="linkDepth3d">3D 입체 사진</a>
+          <a href="/camera-studio/" data-substudio-link="/camera-studio/" data-i18n="linkCamera3d">3D 카메라</a>
+          <a href="/3d-studio/" data-substudio-link="/3d-studio/" data-i18n="linkText3d">3D 텍스트</a>
           <a href="/privacy" data-i18n="footerPrivacy">개인정보처리방침</a>
           <a href="/licenses" data-i18n="footerLicenses">오픈소스 라이선스</a>
         </div>
