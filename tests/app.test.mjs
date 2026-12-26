@@ -1046,3 +1046,63 @@ test("step 4 unified 8-studio navigation, dark/light theme sync, and sub-studio 
   const motionJs = fs.readFileSync(path.join(pubDir, "motion-gif", "app.js"), "utf8");
   assert.ok(motionJs.includes('localStorage.setItem("ai-photo-upscale.theme"'), "motion-gif app.js must persist theme to localStorage");
 });
+
+test("step 5 4-language (KO/EN/JA/ZH) polish, zero '화면서' typos, localized sponsors, and zero runtime technical jargon", () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.join(testDir, "..");
+  const pubDir = path.join(rootDir, "public");
+
+  // 1. Zero '화면서' typos anywhere in camera-studio or src/public
+  for (const rel of [
+    "public/camera-studio/index.html",
+    "public/camera-studio/i18n.js",
+    "public/camera-studio/app.js",
+    "public/js/app.js",
+    "src/i18n.mjs",
+  ]) {
+    const content = fs.readFileSync(path.join(rootDir, rel), "utf8");
+    assert.equal(content.includes("화면서"), false, `${rel} must not contain typo '화면서'`);
+  }
+  const camHtml = fs.readFileSync(path.join(pubDir, "camera-studio", "index.html"), "utf8");
+  assert.ok(camHtml.includes("화면에서 위치 이동") && camHtml.includes("화면에서 방향 회전"));
+
+  // 2. Runtime UI in public/js/app.js and public/depth-3d/index.html strips model/vendor jargon
+  const hubAppJs = fs.readFileSync(path.join(pubDir, "js", "app.js"), "utf8");
+  const rtDeclIdx = hubAppJs.indexOf("const RT = APP_RT_I18N[");
+  const runUpscaleIdx = hubAppJs.indexOf("async function runUpscale()");
+  assert.ok(rtDeclIdx > 0 && rtDeclIdx < runUpscaleIdx, "RT must be declared at module top-level before runUpscale/updateBatchModeChip");
+  for (const jargon of ["GFPGAN 1.4", "YOLOFace", "애니6B", "Anime 6B", "BEN2 정밀", "ORMBG 고속"]) {
+    assert.equal(hubAppJs.includes(jargon), false, `public/js/app.js must not expose runtime jargon '${jargon}'`);
+  }
+
+  const depthHtml = fs.readFileSync(path.join(pubDir, "depth-3d", "index.html"), "utf8");
+  assert.equal(depthHtml.includes("Depth Anything V2"), false, "depth-3d UI must not expose 'Depth Anything V2'");
+  assert.equal(depthHtml.includes("Three.js WebGL"), false, "depth-3d badge must not expose 'Three.js WebGL' jargon");
+  assert.ok(depthHtml.includes('id="footer-nav"'), "depth-3d must localize #footer-nav across 4 languages");
+
+  // 3. sponsors.js supports 4-language localization (ko/en/ja/zh)
+  const sponsorsJs = fs.readFileSync(path.join(pubDir, "js", "sponsors.js"), "utf8");
+  for (const fnOrLang of ["detectSponsorLang", "localizeSlot", "en:", "ja:", "zh:"]) {
+    assert.ok(sponsorsJs.includes(fnOrLang), `sponsors.js missing 4-language support marker: ${fnOrLang}`);
+  }
+
+  // 4. Sub-studios (srt-studio, 3d-studio, camera-studio, motion-gif, lyric-music, ideogram-studio) support 4-language UI & footers
+  const srtHtml = fs.readFileSync(path.join(pubDir, "srt-studio", "index.html"), "utf8");
+  const srtJs = fs.readFileSync(path.join(pubDir, "srt-studio", "app.js"), "utf8");
+  for (const key of ["ttsScriptLabel", "ttsVoiceLabel", "vF1", "vM5", "runTtsBtn", "uploadFileTitle", "runAiBtn"]) {
+    assert.ok(srtHtml.includes(`data-i18n="${key}"`), `srt-studio/index.html missing data-i18n="${key}"`);
+    assert.ok(srtJs.includes(`${key}:`), `srt-studio/app.js missing translation key ${key}`);
+  }
+
+  const s3dHtml = fs.readFileSync(path.join(pubDir, "3d-studio", "index.html"), "utf8");
+  const s3dJs = fs.readFileSync(path.join(pubDir, "3d-studio", "app.js"), "utf8");
+  for (const key of ["brandTitle", "size2k", "fontBlackhan", "matGold", "matChrome", "matPrism", "matNeon"]) {
+    assert.ok(s3dHtml.includes(`data-i18n="${key}"`), `3d-studio/index.html missing data-i18n="${key}"`);
+    assert.ok(s3dJs.includes(`${key}:`), `3d-studio/app.js missing translation key ${key}`);
+  }
+
+  const camI18n = fs.readFileSync(path.join(pubDir, "camera-studio", "i18n.js"), "utf8");
+  for (const key of ["cmodeCamera", "cmodeMove", "cmodeRotate", "userPresetLbl", "longtakeLbl", "btnExportPrevis", "footerLinks"]) {
+    assert.ok(camI18n.includes(`${key}:`), `camera-studio/i18n.js missing 4-lang key ${key}`);
+  }
+});

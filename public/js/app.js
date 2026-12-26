@@ -14,6 +14,229 @@ if (!configEl) {
 
 const CONFIG = JSON.parse(configEl.textContent);
 const T = CONFIG.copy;
+const APP_RT_I18N = {
+  ko: {
+    specEraser: "AI 지우개",
+    specMeta: "EXIF · AI 프롬프트 검사",
+    metaVerified: "메타데이터 0건 검증 완료",
+    eraseRunning: "AI 지우개 처리 중...",
+    erasePrep: "AI 지우개 엔진 준비 중...",
+    eraseInit: "브라우저 가속 세션 초기화 중...",
+    eraseInfer: (p, d, tot) => `주변 픽셀 복원 중 (${p}${tot > 1 ? ` · 영역 ${d}/${tot}` : ""})...`,
+    eraseComp: "원본 무손실 합성 중...",
+    faceRunning: "인물 얼굴 선명 복원 중...",
+    facePrep: "인물 얼굴 복원 엔진 준비 중...",
+    faceDetect: "얼굴 위치 탐지 중...",
+    faceStep: (d, tot) => `얼굴 선명 복원 중 (${d}/${tot})...`,
+    tagMetaClean: "메타데이터 삭제됨 (안전)",
+    tagErased: "AI 지우개 결과",
+    faceCount: (n) => ` · 얼굴 ${n}명 복원`,
+    faceZero: " · 얼굴 미탐지",
+    styleAnime: "애니·일러스트, ",
+    bgPrecise: "머리카락 정밀, ",
+    bgStd: "고화질 표준, ",
+    metaStrippedSafe: "✓ EXIF · GPS · AI 메타데이터 완전 삭제됨 (0건 · 안전) — 저장 버튼으로 다운로드하세요",
+    metaGpsWarn: "⚠ GPS 위치정보(위도·경도) 포함됨! SNS 업로드 전 삭제를 권장합니다",
+    metaFound: (n) => `ℹ 메타데이터 ${n}개 항목 감지됨 (기기·촬영정보 또는 AI 프롬프트)`,
+    metaClean: "✓ 개인정보·EXIF·AI 프롬프트가 없는 깨끗한 이미지입니다 (0건)",
+    metaGpsKey: "GPS 위치",
+    metaMapLink: "지도 보기 ↗",
+    metaDevice: "기기/카메라",
+    metaLens: "렌즈",
+    metaDate: "촬영 일시",
+    metaExposure: "촬영 설정",
+    metaSoftware: "소프트웨어",
+    metaStatus: "상태",
+    metaNone: "감지된 촬영·GPS 정보 없음",
+    copied: "✓ 복사됨",
+    batchUp: (s, ani, face) => `업스케일 ×${s}${ani ? " · 애니" : ""}${face ? " · 얼굴복원" : ""}`,
+    batchBg: (prec) => `배경 제거 (${prec ? "정밀" : "고화질 표준"})`,
+    batchErase: "AI 지우개 (우하단 자동)",
+    batchMeta: "메타데이터 완전 삭제",
+    batchZipBtn: (n) => `⬇ ZIP 다운로드 (${n}장)`,
+    batchStatusRun: "처리 중...",
+    batchStatusDone: "✓ 완료",
+    batchStatusErr: "오류",
+    batchStatusWait: "대기 중",
+    batchCapNotice: (max) => `일괄 처리는 한 번에 최대 ${max}장까지 지원합니다 (앞 ${max}장 등록됨).`,
+    batchProg: (i, tot, name) => `일괄 처리 중 (${i} / ${tot}): ${name}`,
+    batchFail: "처리 실패",
+    batchDone: (ok, tot) => `일괄 처리 완료 (${ok} / ${tot}장) — ZIP으로 저장하세요`,
+    shareTabs: {
+      lyric: ["리릭 뮤직 공유하기", "음원과 SRT 가사로 리릭비디오를 무료 제작하는 도구를 공유해 보세요"],
+      voice: ["AI 성우·자막 공유하기", "브라우저에서 무료 AI 성우 음성과 오타 0% SRT 자막을 만드는 도구를 공유해 보세요"],
+      "3d": ["3D 텍스트·로고 공유하기", "브라우저에서 3D 입체 글자·로고 PNG와 회전 영상을 무료로 만드는 도구를 공유해 보세요"],
+      camera: ["3D 카메라 프롬프트 공유하기", "100종 3D 카메라 무빙과 16종 날씨 FX로 AI 영상 프롬프트를 1초 만에 복사하는 도구를 공유해 보세요"],
+      ideogram: ["Ideogram 4.6 스튜디오 공유하기", "로컬 PC ComfyUI 위에서 4K 이미지 생성과 정밀 편집을 무료로 실행하는 스튜디오를 공유해 보세요"],
+    },
+  },
+  en: {
+    specEraser: "AI Eraser",
+    specMeta: "EXIF & AI Prompt Inspector",
+    metaVerified: "Verified 0 metadata tags",
+    eraseRunning: "Erasing marked region...",
+    erasePrep: "Preparing AI Eraser...",
+    eraseInit: "Initializing browser accelerator...",
+    eraseInfer: (p, d, tot) => `Inpainting pixels (${p}${tot > 1 ? ` · ${d}/${tot}` : ""})...`,
+    eraseComp: "Compositing lossless result...",
+    faceRunning: "Restoring facial details...",
+    facePrep: "Preparing face restoration...",
+    faceDetect: "Detecting faces...",
+    faceStep: (d, tot) => `Restoring face (${d}/${tot})...`,
+    tagMetaClean: "Metadata Stripped",
+    tagErased: "AI Erased",
+    faceCount: (n) => ` · ${n} face(s) restored`,
+    faceZero: " · 0 faces",
+    styleAnime: "Anime & Art, ",
+    bgPrecise: "Hair & Edge, ",
+    bgStd: "HD Standard, ",
+    metaStrippedSafe: "✓ All EXIF, GPS & AI metadata stripped (0 tags) — ready to download",
+    metaGpsWarn: "⚠ GPS coordinates detected! Strip metadata before sharing online",
+    metaFound: (n) => `ℹ ${n} metadata tag(s) found (device info or AI prompt)`,
+    metaClean: "✓ Clean image — no EXIF, GPS, or AI prompt metadata found (0 tags)",
+    metaGpsKey: "GPS",
+    metaMapLink: "View Map ↗",
+    metaDevice: "Camera",
+    metaLens: "Lens",
+    metaDate: "Date",
+    metaExposure: "Exposure",
+    metaSoftware: "Software",
+    metaStatus: "Status",
+    metaNone: "No camera or GPS tags found",
+    copied: "✓ Copied",
+    batchUp: (s, ani, face) => `Upscale ×${s}${ani ? " · Anime" : ""}${face ? " · Face" : ""}`,
+    batchBg: (prec) => `Remove BG (${prec ? "Hair & Edge" : "HD Standard"})`,
+    batchErase: "AI Eraser (Auto Corner)",
+    batchMeta: "Strip Metadata",
+    batchZipBtn: (n) => `⬇ Download ZIP (${n})`,
+    batchStatusRun: "Processing...",
+    batchStatusDone: "✓ Done",
+    batchStatusErr: "Error",
+    batchStatusWait: "Pending",
+    batchCapNotice: (max) => `Batch queue supports up to ${max} images at once (first ${max} added).`,
+    batchProg: (i, tot, name) => `Batch (${i} / ${tot}): ${name}`,
+    batchFail: "Failed",
+    batchDone: (ok, tot) => `Batch complete (${ok} / ${tot}) — save as ZIP`,
+    shareTabs: {
+      lyric: ["Share Lyric Music", "Share this free browser tool for creating lyric videos from audio and SRT subtitles"],
+      voice: ["Share AI Voice & SRT", "Share this free local AI voiceover and exact-sync SRT subtitle studio"],
+      "3d": ["Share 3D Text & Logo", "Share this free browser 3D typography, transparent 4K PNG, and spin video maker"],
+      camera: ["Share 3D Camera Studio", "Share 100 3D camera moves and 16 live weather FX for instant AI video prompts"],
+      ideogram: ["Share Ideogram 4.6 Local Studio", "Share free local 4K text-to-image and multi-turn precision editing on ComfyUI"],
+    },
+  },
+  ja: {
+    specEraser: "AI消しゴム",
+    specMeta: "EXIF・AIプロンプト解析",
+    metaVerified: "メタデータ 0件を検証完了",
+    eraseRunning: "AI消しゴムで処理中...",
+    erasePrep: "AI消しゴムを準備中...",
+    eraseInit: "ブラウザ高速セッションを初期化中...",
+    eraseInfer: (p, d, tot) => `周辺ピクセルを補完中 (${p}${tot > 1 ? ` · ${d}/${tot}` : ""})...`,
+    eraseComp: "元画質のまま無劣化合成中...",
+    faceRunning: "人物の顔を鮮明に補正中...",
+    facePrep: "顔補正エンジンを準備中...",
+    faceDetect: "顔の位置を検出中...",
+    faceStep: (d, tot) => `顔を鮮明に補正中 (${d}/${tot})...`,
+    tagMetaClean: "メタデータ削除済（安全）",
+    tagErased: "AI消しゴム結果",
+    faceCount: (n) => ` · 顔${n}名を補正`,
+    faceZero: " · 顔未検出",
+    styleAnime: "アニメ・イラスト, ",
+    bgPrecise: "毛先精密, ",
+    bgStd: "高画質標準, ",
+    metaStrippedSafe: "✓ EXIF・GPS・AIメタデータを完全削除しました（0件・安全）— 保存ボタンでダウンロードできます",
+    metaGpsWarn: "⚠ GPS位置情報が含まれています！SNS投稿前の削除を推奨します",
+    metaFound: (n) => `ℹ メタデータ ${n}件を検出（端末・撮影情報またはAIプロンプト）`,
+    metaClean: "✓ 個人情報・EXIF・AIプロンプトのないクリーンな画像です（0件）",
+    metaGpsKey: "GPS位置",
+    metaMapLink: "地図で見る ↗",
+    metaDevice: "機種・カメラ",
+    metaLens: "レンズ",
+    metaDate: "撮影日時",
+    metaExposure: "露出設定",
+    metaSoftware: "ソフトウェア",
+    metaStatus: "状態",
+    metaNone: "撮影・GPS情報は検出されませんでした",
+    copied: "✓ コピー済",
+    batchUp: (s, ani, face) => `高画質化 ×${s}${ani ? " · アニメ" : ""}${face ? " · 顔補正" : ""}`,
+    batchBg: (prec) => `背景透過（${prec ? "毛先精密" : "高画質標準"}）`,
+    batchErase: "AI消しゴム（右下自動）",
+    batchMeta: "メタデータ完全削除",
+    batchZipBtn: (n) => `⬇ ZIPダウンロード (${n}枚)`,
+    batchStatusRun: "処理中...",
+    batchStatusDone: "✓ 完了",
+    batchStatusErr: "エラー",
+    batchStatusWait: "待機中",
+    batchCapNotice: (max) => `一括処理は1回につき最大${max}枚まで対応しています（先頭${max}枚を登録しました）。`,
+    batchProg: (i, tot, name) => `一括処理中 (${i} / ${tot}): ${name}`,
+    batchFail: "処理失敗",
+    batchDone: (ok, tot) => `一括処理完了 (${ok} / ${tot}枚) — ZIPで保存してください`,
+    shareTabs: {
+      lyric: ["リリック動画を共有", "音源とSRT歌詞からブラウザで無料リリック動画を作れるツールを共有できます"],
+      voice: ["AI音声・字幕を共有", "ブラウザ内でAIナレーション音声と高精度SRT字幕を無料作成できるツールを共有"],
+      "3d": ["3Dテキスト・ロゴを共有", "透過4K PNGや回転動画を作れる無料3D文字・ロゴ作成ツールを共有"],
+      camera: ["3Dカメラプロンプトを共有", "100種3Dカメラワークと16種天気FXでAI動画プロンプトを1秒コピーできるツールを共有"],
+      ideogram: ["Ideogram 4.6 スタジオを共有", "ローカルComfyUIで4K画像生成と精密編集を無料実行できるスタジオを共有"],
+    },
+  },
+  zh: {
+    specEraser: "AI 橡皮擦",
+    specMeta: "EXIF · AI 提示词检测",
+    metaVerified: "已验证 0 条元数据标签",
+    eraseRunning: "AI 橡皮擦正在处理中...",
+    erasePrep: "正在准备 AI 橡皮擦...",
+    eraseInit: "正在初始化浏览器加速会话...",
+    eraseInfer: (p, d, tot) => `正在修复周边像素 (${p}${tot > 1 ? ` · 区域 ${d}/${tot}` : ""})...`,
+    eraseComp: "正在无损合成原图...",
+    faceRunning: "正在清晰修复人脸细节...",
+    facePrep: "正在准备人脸修复引擎...",
+    faceDetect: "正在检测人脸位置...",
+    faceStep: (d, tot) => `正在修复人脸 (${d}/${tot})...`,
+    tagMetaClean: "元数据已清除（安全）",
+    tagErased: "AI 消除结果",
+    faceCount: (n) => ` · 已修复 ${n} 张人脸`,
+    faceZero: " · 未检测到人脸",
+    styleAnime: "动漫·插画, ",
+    bgPrecise: "发丝精细, ",
+    bgStd: "高清标准, ",
+    metaStrippedSafe: "✓ 已彻底清除全部 EXIF · GPS · AI 元数据（0 条 · 安全）— 请点击保存下载",
+    metaGpsWarn: "⚠ 检测到 GPS 经纬度定位信息！建议在分享前清除元数据",
+    metaFound: (n) => `ℹ 检测到 ${n} 项元数据（设备拍摄信息或 AI 提示词）`,
+    metaClean: "✓ 图片干净无隐私风险 — 未检测到 EXIF、GPS 或 AI 提示词（0 条）",
+    metaGpsKey: "GPS 定位",
+    metaMapLink: "查看地图 ↗",
+    metaDevice: "设备/相机",
+    metaLens: "镜头",
+    metaDate: "拍摄时间",
+    metaExposure: "曝光参数",
+    metaSoftware: "软件",
+    metaStatus: "状态",
+    metaNone: "未检测到拍摄或 GPS 信息",
+    copied: "✓ 已复制",
+    batchUp: (s, ani, face) => `超清放大 ×${s}${ani ? " · 动漫" : ""}${face ? " · 人脸" : ""}`,
+    batchBg: (prec) => `抠图去背景（${prec ? "发丝精细" : "高清标准"}）`,
+    batchErase: "AI 橡皮擦（右下角自动）",
+    batchMeta: "彻底清除元数据",
+    batchZipBtn: (n) => `⬇ 下载 ZIP (${n}张)`,
+    batchStatusRun: "处理中...",
+    batchStatusDone: "✓ 完成",
+    batchStatusErr: "错误",
+    batchStatusWait: "等待中",
+    batchCapNotice: (max) => `批量队列单次最多支持 ${max} 张图片（已添加前 ${max} 张）。`,
+    batchProg: (i, tot, name) => `正在批量处理 (${i} / ${tot}): ${name}`,
+    batchFail: "处理失败",
+    batchDone: (ok, tot) => `批量处理完成 (${ok} / ${tot}张) — 请点击下载 ZIP`,
+    shareTabs: {
+      lyric: ["分享歌词视频工作室", "分享这款用音频与 SRT 歌词在浏览器免费制作短视频的工具"],
+      voice: ["分享 AI 配音·字幕", "分享这款在浏览器本地免费生成自然配音与精准 SRT 字幕的工具"],
+      "3d": ["分享 3D 立体文字·标志", "分享这款在浏览器免费制作 4K 透明 PNG 与旋转视频的 3D 工具"],
+      camera: ["分享 3D 相机运镜工作室", "分享 100 种 3D 运镜与 16 种天气特效一键生成 AI 视频提示词的工具"],
+      ideogram: ["分享 Ideogram 4.6 工作室", "分享在本地 ComfyUI 免费无限运行 4K 图像生成与精细编辑的工具"],
+    },
+  },
+};
+const RT = APP_RT_I18N[CONFIG.lang] || APP_RT_I18N.en;
 const LANG_STORAGE_KEY = "ai-photo-upscale.lang";
 const THEME_STORAGE_KEY = "ai-photo-upscale.theme";
 const AI20_QUOTA_KEY = "ai-photo-upscale.ai20-quota";
@@ -362,7 +585,7 @@ function updateExpectedSpecs() {
     return;
   }
   if (state.mode === "erase") {
-    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} → ${T.metaOutput} ${width}×${height} px (AI Eraser)`;
+    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} → ${T.metaOutput} ${width}×${height} px (${RT.specEraser})`;
     if (!el.noticeBox.classList.contains("is-error")) {
       showNotice("");
     }
@@ -370,7 +593,7 @@ function updateExpectedSpecs() {
   }
   if (state.mode === "metadata") {
     const kb = Math.max(1, Math.round((state.sourceFile?.size || 0) / 1024));
-    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} px · ${kb} KB (EXIF · AI Prompt Inspector)`;
+    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} px · ${kb} KB (${RT.specMeta})`;
     if (!el.noticeBox.classList.contains("is-error")) {
       showNotice("");
     }
@@ -647,6 +870,7 @@ async function runUpscale() {
     isMeta ? 40 : 4,
     isMeta ? "40%" : "4%",
   );
+
   trackEvent(isMeta ? "metadata_strip" : "upscale_start", { mode: state.mode, engine: isMeta ? "local-canvas" : (isErase ? "lama-webgpu" : state.engine), scale: state.scale });
 
   try {
@@ -654,7 +878,7 @@ async function runUpscale() {
     if (isMeta) {
       const fmt = saveFormatSelect?.value || "png";
       outcome = await stripImageMetadata(state.sourceBitmap, fmt, state.sourceFile);
-      setProgress(CONFIG.lang === "ko" ? "메타데이터 0건 검증 완료" : "Verified 0 metadata tags", 100, "100%");
+      setProgress(RT.metaVerified, 100, "100%");
       renderMetadataReport(outcome.verified, true);
     } else if (isErase) {
       outcome = await eraseInBrowser({
@@ -662,19 +886,16 @@ async function runUpscale() {
         maskCanvas: el.eraserCanvas,
         wasmPath: CONFIG.ortWasmPath,
         signal: state.abortController.signal,
-        onProgress: ({ stage, percent, loadedMb, totalMb, provider, regionDone, regionTotal }) => {
-          let label = CONFIG.lang === "ko" ? "AI 지우개 처리 중..." : "Erasing marked region...";
+        onProgress: ({ stage, percent, provider, regionDone, regionTotal }) => {
+          let label = RT.eraseRunning;
           if (stage === "download") {
-            label = CONFIG.lang === "ko" ? "AI 지우개 엔진 준비 중..." : "Preparing AI Eraser...";
+            label = RT.erasePrep;
           } else if (stage === "init") {
-            label = CONFIG.lang === "ko" ? "WebGPU 세션 초기화 중..." : "Initializing WebGPU session...";
+            label = RT.eraseInit;
           } else if (stage === "infer") {
-            const regTag = regionTotal > 1 ? ` · 영역 ${regionDone}/${regionTotal}` : "";
-            label = CONFIG.lang === "ko"
-              ? `주변 픽셀 복원 중 (${(provider || "webgpu").toUpperCase()}${regTag})...`
-              : `Inpainting (${(provider || "webgpu").toUpperCase()}${regionTotal > 1 ? ` ${regionDone}/${regionTotal}` : ""})...`;
+            label = RT.eraseInfer((provider || "webgpu").toUpperCase(), regionDone, regionTotal);
           } else if (stage === "composite") {
-            label = CONFIG.lang === "ko" ? "원본 무손실 합성 중..." : "Compositing result...";
+            label = RT.eraseComp;
           }
           setProgress(label, percent, `${percent}%`);
         },
@@ -734,19 +955,15 @@ async function runUpscale() {
           imageBlob: outcome.resultBlob,
           wasmPath: CONFIG.ortWasmPath,
           signal: state.abortController.signal,
-          onProgress: ({ stage, percent, modelName, loadedMb, totalMb, done, total }) => {
+          onProgress: ({ stage, percent, done, total }) => {
             const overallPct = Math.min(99, 68 + Math.round(percent * 0.31));
-            let label = CONFIG.lang === "ko" ? "GFPGAN 인물 얼굴 복원 중..." : "Restoring faces (GFPGAN)...";
+            let label = RT.faceRunning;
             if (stage === "download") {
-              label = CONFIG.lang === "ko"
-                ? "인물 얼굴 복원 엔진 준비 중..."
-                : "Preparing face restoration...";
+              label = RT.facePrep;
             } else if (stage === "detect") {
-              label = CONFIG.lang === "ko" ? "얼굴 위치 탐지 중 (YOLOFace)..." : "Detecting faces...";
+              label = RT.faceDetect;
             } else if (stage === "restore") {
-              label = CONFIG.lang === "ko"
-                ? `얼굴 선명 복원 중 (${done || 0}/${total || 1})...`
-                : `Restoring face (${done || 0}/${total || 1})...`;
+              label = RT.faceStep(done || 0, total || 1);
             }
             setProgress(label, overallPct, `${overallPct}%`);
           },
@@ -789,9 +1006,9 @@ async function runUpscale() {
     el.compareSlider.hidden = false;
     el.compareTagLeft.textContent = T.beforeLabel;
     el.compareTagRight.textContent = isMeta
-      ? (CONFIG.lang === "ko" ? "메타데이터 삭제됨 (안전)" : "Metadata Stripped")
+      ? RT.tagMetaClean
       : isErase
-        ? (CONFIG.lang === "ko" ? "AI 지우개 결과" : "Erased")
+        ? RT.tagErased
         : (isBg ? T.afterLabelBg : T.afterLabel);
     el.compareDemoBanner.hidden = true;
     el.stageSingle.hidden = true;
@@ -833,11 +1050,11 @@ async function runUpscale() {
       sec: Number(sec),
     });
     const faceNote = outcome.facesRestored > 0
-      ? (CONFIG.lang === "ko" ? ` · 얼굴 ${outcome.facesRestored}명 복원` : ` · ${outcome.facesRestored} face(s)`)
-      : (state.faceRestore && !isBg && !isErase && !isMeta ? (CONFIG.lang === "ko" ? " · 얼굴 미탐지" : " · 0 faces") : "");
+      ? RT.faceCount(outcome.facesRestored)
+      : (state.faceRestore && !isBg && !isErase && !isMeta ? RT.faceZero : "");
     const modelNote = isBg
-      ? (state.bgModel === "birefnet" ? "ORMBG, " : "BEN2, ")
-      : (!isErase && !isMeta && state.engine === "webgpu" && state.upscaleModel === "anime" ? "Anime 6B, " : "");
+      ? (state.bgModel === "birefnet" ? RT.bgPrecise : RT.bgStd)
+      : (!isErase && !isMeta && state.engine === "webgpu" && state.upscaleModel === "anime" ? RT.styleAnime : "");
     el.stageSpecs.textContent = isBg
       ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${modelNote}${providerLabel}, ${sec}s)`
       : (isMeta || isErase)
@@ -1219,14 +1436,8 @@ function openShareModal() {
   const { url, title, text } = getSharePayload();
   const shareTitleEl = document.getElementById("share-modal-title");
   const shareDescEl = shareTitleEl?.nextElementSibling;
-  const tabShareMeta = {
-    lyric: ["리릭 뮤직 공유하기", "음원과 SRT 가사로 리릭비디오를 무료 제작하는 도구를 공유해 보세요"],
-    voice: ["AI 성우·자막 공유하기", "브라우저에서 무료 AI 성우 음성과 오타 0% SRT 자막을 만드는 도구를 공유해 보세요"],
-    "3d": ["3D 텍스트·로고 공유하기", "브라우저에서 3D 입체 글자·로고 PNG와 회전 영상을 무료로 만드는 도구를 공유해 보세요"],
-    camera: ["3D 카메라 프롬프트 공유하기", "100종 3D 카메라 무빙과 16종 날씨 FX로 AI 영상 프롬프트를 1초 만에 복사하는 도구를 공유해 보세요"],
-  };
   if (shareTitleEl) {
-    const custom = CONFIG.lang === "ko" ? tabShareMeta[activeAppTab] : null;
+    const custom = RT.shareTabs?.[activeAppTab] || null;
     const seoDefaultTitle = activeAppTab === "upscale" ? CONFIG.seoMeta?.shareTitle : null;
     const seoDefaultDesc = activeAppTab === "upscale" ? CONFIG.seoMeta?.shareDesc : null;
     shareTitleEl.textContent = custom ? custom[0] : (seoDefaultTitle || T.shareTitle || title);
@@ -1746,29 +1957,20 @@ function escapeMetaHtml(str) {
 
 function renderMetadataReport(report, isCleaned = false) {
   if (!el.metaRiskBadge || !report) return;
-  const isKo = CONFIG.lang === "ko";
   el.metaRiskBadge.classList.remove("is-danger", "is-warn", "is-safe");
 
   if (isCleaned && report.totalFields === 0) {
     el.metaRiskBadge.classList.add("is-safe");
-    el.metaRiskBadge.textContent = isKo
-      ? "✓ EXIF · GPS · AI 메타데이터 완전 삭제됨 (0건 · 안전) — 저장 버튼으로 다운로드하세요"
-      : "✓ All EXIF, GPS & AI metadata stripped (0 tags) — ready to download";
+    el.metaRiskBadge.textContent = RT.metaStrippedSafe;
   } else if (report.hasGps) {
     el.metaRiskBadge.classList.add("is-danger");
-    el.metaRiskBadge.textContent = isKo
-      ? "⚠ GPS 위치정보(위도·경도) 포함됨! SNS 업로드 전 삭제를 권장합니다"
-      : "⚠ GPS location detected! Strip metadata before sharing";
+    el.metaRiskBadge.textContent = RT.metaGpsWarn;
   } else if (report.hasPrivacyRisk || report.totalFields > 0) {
     el.metaRiskBadge.classList.add("is-warn");
-    el.metaRiskBadge.textContent = isKo
-      ? `ℹ 메타데이터 ${report.totalFields}개 항목 감지됨 (기기·촬영정보 또는 AI 프롬프트)`
-      : `ℹ ${report.totalFields} metadata tag(s) found (device info or AI prompt)`;
+    el.metaRiskBadge.textContent = RT.metaFound(report.totalFields);
   } else {
     el.metaRiskBadge.classList.add("is-safe");
-    el.metaRiskBadge.textContent = isKo
-      ? "✓ 개인정보·EXIF·AI 프롬프트가 없는 깨끗한 이미지입니다 (0건)"
-      : "✓ Clean image — no EXIF, GPS, or AI prompt metadata found";
+    el.metaRiskBadge.textContent = RT.metaClean;
   }
 
   if (el.metaFieldCount) {
@@ -1781,22 +1983,22 @@ function renderMetadataReport(report, isCleaned = false) {
   if (report.gps) {
     const mapsUrl = `https://www.google.com/maps?q=${report.gps.lat},${report.gps.lng}`;
     rows.push([
-      isKo ? "GPS 위치" : "GPS",
-      `<a class="meta-map-link" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">${report.gps.lat}, ${report.gps.lng} (지도 보기 ↗)</a>`,
+      RT.metaGpsKey,
+      `<a class="meta-map-link" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">${report.gps.lat}, ${report.gps.lng} (${escapeMetaHtml(RT.metaMapLink)})</a>`,
     ]);
   }
   const device = [cam.make, cam.model].filter(Boolean).join(" ");
-  if (device) rows.push([isKo ? "기기/카메라" : "Camera", escapeMetaHtml(device)]);
-  if (cam.lens) rows.push([isKo ? "렌즈" : "Lens", escapeMetaHtml(cam.lens)]);
-  if (cam.dateTime) rows.push([isKo ? "촬영 일시" : "Date", escapeMetaHtml(cam.dateTime)]);
+  if (device) rows.push([RT.metaDevice, escapeMetaHtml(device)]);
+  if (cam.lens) rows.push([RT.metaLens, escapeMetaHtml(cam.lens)]);
+  if (cam.dateTime) rows.push([RT.metaDate, escapeMetaHtml(cam.dateTime)]);
   const exposure = [cam.focalLength, cam.fNumber, cam.exposure, cam.iso].filter(Boolean).join(" · ");
-  if (exposure) rows.push([isKo ? "촬영 설정" : "Exposure", escapeMetaHtml(exposure)]);
-  if (cam.software) rows.push([isKo ? "소프트웨어" : "Software", escapeMetaHtml(cam.software)]);
+  if (exposure) rows.push([RT.metaExposure, escapeMetaHtml(exposure)]);
+  if (cam.software) rows.push([RT.metaSoftware, escapeMetaHtml(cam.software)]);
 
   if (el.metaCameraList) {
     el.metaCameraList.innerHTML = rows.length
       ? rows.map(([k, v]) => `<span class="meta-k">${escapeMetaHtml(k)}</span><span class="meta-v">${v}</span>`).join("")
-      : `<span class="meta-k">${isKo ? "상태" : "Status"}</span><span class="meta-v">${isKo ? "감지된 촬영·GPS 정보 없음" : "No camera or GPS tags found"}</span>`;
+      : `<span class="meta-k">${escapeMetaHtml(RT.metaStatus)}</span><span class="meta-v">${escapeMetaHtml(RT.metaNone)}</span>`;
   }
 
   if (el.metaCards) {
@@ -1851,7 +2053,7 @@ el.metaCopyPromptBtn?.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(lastExtractedAiPrompt);
     const orig = el.metaCopyPromptBtn.textContent;
-    el.metaCopyPromptBtn.textContent = CONFIG.lang === "ko" ? "✓ 복사됨" : "✓ Copied";
+    el.metaCopyPromptBtn.textContent = RT.copied;
     setTimeout(() => { el.metaCopyPromptBtn.textContent = orig; }, 1400);
   } catch {}
 });
@@ -1933,15 +2135,11 @@ const batchState = {
 
 function updateBatchModeChip() {
   if (!el.batchModeChip) return;
-  const isKo = CONFIG.lang === "ko";
-  const upModelTag = state.upscaleModel === "anime" ? " · 애니6B" : "";
-  const faceTag = state.faceRestore ? " · 얼굴복원" : "";
-  const bgTag = state.bgModel === "birefnet" ? "ORMBG 정밀" : "BEN2 표준";
   const labels = {
-    upscale: isKo ? `업스케일 ×${state.scale}${upModelTag}${faceTag}` : `Upscale ×${state.scale}${state.upscaleModel === "anime" ? " Anime" : ""}${state.faceRestore ? " +Face" : ""}`,
-    "remove-bg": isKo ? `배경 제거 (${bgTag})` : `Remove BG (${state.bgModel === "birefnet" ? "ORMBG" : "BEN2"})`,
-    erase: isKo ? "AI 지우개 (우하단 ✦ 자동)" : "AI Eraser (Auto Corner)",
-    metadata: isKo ? "메타데이터 완전 삭제" : "Strip Metadata",
+    upscale: RT.batchUp(state.scale, state.upscaleModel === "anime", state.faceRestore),
+    "remove-bg": RT.batchBg(state.bgModel === "birefnet"),
+    erase: RT.batchErase,
+    metadata: RT.batchMeta,
   };
   el.batchModeChip.textContent = labels[state.mode] || labels.upscale;
 }
@@ -1958,17 +2156,15 @@ function renderBatchQueue() {
   if (el.batchClearBtn) el.batchClearBtn.disabled = batchState.running;
   if (el.batchZipBtn) {
     el.batchZipBtn.disabled = batchState.running || doneCount === 0;
-    el.batchZipBtn.textContent = CONFIG.lang === "ko"
-      ? `⬇ ZIP 다운로드 (${doneCount}장)`
-      : `⬇ Download ZIP (${doneCount})`;
+    el.batchZipBtn.textContent = RT.batchZipBtn(doneCount);
   }
   updateBatchModeChip();
 
   const statusLabel = (it) => {
-    if (it.status === "running") return CONFIG.lang === "ko" ? "처리 중..." : "Processing...";
-    if (it.status === "done") return CONFIG.lang === "ko" ? "✓ 완료" : "✓ Done";
-    if (it.status === "error") return it.errMsg || (CONFIG.lang === "ko" ? "오류" : "Error");
-    return CONFIG.lang === "ko" ? "대기 중" : "Pending";
+    if (it.status === "running") return RT.batchStatusRun;
+    if (it.status === "done") return RT.batchStatusDone;
+    if (it.status === "error") return it.errMsg || RT.batchStatusErr;
+    return RT.batchStatusWait;
   };
 
   el.batchList.innerHTML = batchState.items
@@ -2015,12 +2211,7 @@ function handleIncomingFiles(fileList) {
   loadImageFile(sliced[0]);
   renderBatchQueue();
   if (files.length > MAX_BATCH_FILES) {
-    showNotice(
-      CONFIG.lang === "ko"
-        ? `일괄 처리는 한 번에 최대 ${MAX_BATCH_FILES}장까지 지원합니다 (앞 ${MAX_BATCH_FILES}장 등록됨).`
-        : `Batch queue supports up to ${MAX_BATCH_FILES} images at once.`,
-      false,
-    );
+    showNotice(RT.batchCapNotice(MAX_BATCH_FILES), false);
   }
 }
 
@@ -2047,7 +2238,7 @@ async function runBatchQueue() {
       renderBatchQueue();
       const overallBase = Math.round((i / total) * 100);
       setProgress(
-        CONFIG.lang === "ko" ? `일괄 처리 중 (${i + 1} / ${total}): ${item.name}` : `Batch (${i + 1}/${total}): ${item.name}`,
+        RT.batchProg(i + 1, total, item.name),
         Math.max(4, overallBase),
         `${i + 1} / ${total}`,
       );
@@ -2111,7 +2302,7 @@ async function runBatchQueue() {
       } catch (err) {
         if (err?.name === "AbortError") break;
         item.status = "error";
-        item.errMsg = CONFIG.lang === "ko" ? "처리 실패" : "Failed";
+        item.errMsg = RT.batchFail;
       } finally {
         bmp?.close?.();
         renderBatchQueue();
@@ -2119,7 +2310,7 @@ async function runBatchQueue() {
     }
     const okCount = batchState.items.filter((it) => it.status === "done").length;
     setProgress(
-      CONFIG.lang === "ko" ? `일괄 처리 완료 (${okCount} / ${total}장) — ZIP으로 저장하세요` : `Batch complete (${okCount}/${total})`,
+      RT.batchDone(okCount, total),
       100,
       `${okCount} / ${total}`,
     );

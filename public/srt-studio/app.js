@@ -68,11 +68,74 @@ if (isEmbedded && sendLyricBtn) sendLyricBtn.hidden = false;
 
 // Lightweight 4-language UI sync from ?lang=
 const VOICE_I18N = {
+  ko: {
+    pageTitle: "무료 AI 성우 · SRT 자막 추출 & 가사 자동 싱크 | Zero Work Studio",
+    brandTitle: "성우 · 자막 원스텝",
+    statusLocal: "기기 내 100% 로컬 WebGPU 처리",
+    ttsScriptLabel: "대본 입력 (줄바꿈마다 자막 1줄로 자동 분리)",
+    exprLaugh: "+ 웃음", exprBreath: "+ 숨소리", exprSigh: "+ 한숨",
+    ttsPlaceholder: "한 줄씩 입력하면 음성과 정확한 SRT 자막이 동시에 생성됩니다",
+    ttsDefaultText: "안녕하세요, 제로 워크 스튜디오입니다.\n설치 없이 브라우저에서 바로 자연스러운 한국어 AI 성우를 만들 수 있습니다.\n음성 파일과 싱크가 딱 맞는 SRT 자막까지 한 번에 완성해 보세요.",
+    ttsLangLabel: "언어", optLangKo: "한국어 (ko)", optLangKoEn: "한국어 + 영어 (혼합)",
+    ttsVoiceLabel: "성우 목소리 (10종)",
+    vF1: "여성 1 (F1 · 차분/표준)", vF2: "여성 2 (F2 · 밝음)", vF3: "여성 3 (F3 · 부드러움)", vF4: "여성 4 (F4 · 또렷함)", vF5: "여성 5 (F5 · 내레이션)",
+    vM1: "남성 1 (M1 · 표준)", vM2: "남성 2 (M2 · 중저음)", vM3: "남성 3 (M3 · 활기참)", vM4: "남성 4 (M4 · 다큐/안정)", vM5: "남성 5 (M5 · 내레이션)",
+    ttsStepsLabel: "품질 단계", step5: "빠름 (5 steps)", step10: "표준 추천 (10 steps)", step15: "고품질 (15 steps)",
+    ttsSpeedLabel: "속도", runTtsBtn: "음성 + SRT 자막 한 번에 생성", ttsPrepStatus: "AI 성우 엔진 준비 중...",
+    uploadFileTitle: "음원 또는 영상 선택 (MP3 · WAV · M4A · MP4)",
+    uploadFileSub: "여기에 끌어놓거나 클릭해서 선택 · 서버 전송 없음",
+    extractLangLabel: "추출 언어",
+    aiLangKo: "한국어 · 한영 혼합 (추천)", aiLangEn: "영어 (English)", aiLangJa: "일본어 (Japanese)", aiLangZh: "중국어 (Chinese)", aiLangAuto: "자동 감지 (다국어)",
+    lyricsPlaceholder: "인터넷에서 복사한 가사를 붙여넣으면 AI가 보컬 시간에 맞춰 오타 0%로 싱크합니다 (비워두면 자동 받아쓰기)",
+    runAiBtn: "AI 자막 자동 추출 시작", aiPrepStatus: "AI 자막 엔진 준비 중...",
+    retranscribeBtn: "AI로 자막 재추출",
+    emptyState: "대본으로 음성 + SRT를 한 번에 생성하거나, 음원·영상을 올려 자막을 추출해 보세요",
+    playCueTitle: "이 구간 재생",
+    enginePrep: "브라우저 AI 엔진 준비 중...",
+    ttsLoading: (dev) => dev ? `AI 성우 엔진 불러오는 중 (${dev})...` : "AI 성우 엔진 불러오는 중...",
+    asrLoading: (dev) => dev ? `AI 자막 엔진 불러오는 중 (${dev})...` : "AI 자막 엔진 불러오는 중...",
+    previewGen: (v) => `성우(${v}) 미리듣기 생성 중...`,
+    previewPlay: (v) => `성우(${v}) 미리듣기 재생 중`,
+    previewErr: (e) => `미리듣기 오류: ${e}`,
+    needScript: "먼저 대본을 입력해 주세요",
+    synthLine: (v, i, n) => `성우(${v}) 합성 중 (${i}/${n}줄)...`,
+    ttsMeta: (v, n, dur, kb, el) => `성우 ${v} · ${n}줄 · ${dur}초 · ${kb} KB WAV (${el}초 생성)`,
+    ttsDone: "음성 + SRT 자막 원스텝 생성 완료!",
+    audioDecode: "오디오 변환 중...",
+    asrRunning: "AI가 자막을 추출하고 있습니다...",
+    lyricsAligned: (n) => `완료! 붙여넣은 가사 ${n}줄 자동 싱크 완료 (오타 0%)`,
+    cuesDone: (n, f) => `완료! 총 ${n}개 자막 추출${f > 0 ? ` (환각 문구 ${f}건 자동 제거)` : ""}`,
+    restoredRaw: (n) => `원본 AI 추출 자막 ${n}개로 복원됨`,
+    realignedDone: (n) => `붙여넣은 가사 ${n}줄 즉시 싱크 완료! (오타 0%)`,
+    errPrefix: (e) => `오류: ${e}`,
+    copiedSrt: "복사됨 ✓",
+    footerLinks: ["AI 사진 업스케일 · 누끼", "리릭 뮤직", "3D 입체 사진", "GIF · 동영상 변환", "3D 카메라 프롬프트", "3D 텍스트 · 로고", "개인정보처리방침"],
+  },
   en: {
+    pageTitle: "Free AI Voiceover, SRT Subtitle Extractor & Lyrics Sync | Zero Work Studio",
+    brandTitle: "AI Voice & SRT",
+    statusLocal: "100% Local In-Browser WebGPU",
     heroTitle: "AI Voice & SRT Subtitles in One Step",
     heroDesc: "Generate natural voiceovers with perfectly timed SRT subtitles in one click, or extract subtitles from any audio or video locally",
     tabTts: "AI Voice + SRT One-Step",
     tabUpload: "Extract SRT from Audio/Video",
+    ttsScriptLabel: "Script Input (each line becomes 1 SRT subtitle)",
+    exprLaugh: "+ Laugh", exprBreath: "+ Breath", exprSigh: "+ Sigh",
+    ttsPlaceholder: "Enter one sentence per line to generate voice audio and exact SRT timestamps together",
+    ttsDefaultText: "Welcome to Zero Work Studio.\nGenerate natural AI voiceovers directly inside your browser with zero installation.\nExport studio WAV audio and perfectly synced SRT subtitles in a single click.",
+    ttsLangLabel: "Language", optLangKo: "Korean (ko)", optLangKoEn: "Korean + English (Mixed)",
+    ttsVoiceLabel: "Voice Actor (10 Voices)",
+    vF1: "Female 1 (F1 · Calm/Standard)", vF2: "Female 2 (F2 · Bright)", vF3: "Female 3 (F3 · Soft)", vF4: "Female 4 (F4 · Crisp)", vF5: "Female 5 (F5 · Narration)",
+    vM1: "Male 1 (M1 · Standard)", vM2: "Male 2 (M2 · Deep)", vM3: "Male 3 (M3 · Energetic)", vM4: "Male 4 (M4 · Documentary)", vM5: "Male 5 (M5 · Narration)",
+    ttsStepsLabel: "Quality Steps", step5: "Fast (5 steps)", step10: "Recommended (10 steps)", step15: "High Quality (15 steps)",
+    ttsSpeedLabel: "Speed", runTtsBtn: "Generate Voice + SRT in One Click", ttsPrepStatus: "Preparing AI voice engine...",
+    uploadFileTitle: "Choose Audio or Video (MP3 · WAV · M4A · MP4)",
+    uploadFileSub: "Drag & drop or click to choose · Zero server upload",
+    extractLangLabel: "Audio Language",
+    aiLangKo: "Korean / KO-EN Mixed", aiLangEn: "English (Recommended)", aiLangJa: "Japanese", aiLangZh: "Chinese", aiLangAuto: "Auto-detect (Multilingual)",
+    lyricsPlaceholder: "Optional: paste official lyrics here to snap timestamps with 0% typos (leave blank for automatic transcription)",
+    runAiBtn: "Start AI Subtitle Extraction", aiPrepStatus: "Preparing AI subtitle engine...",
+    retranscribeBtn: "Re-extract with AI",
     previewBtn: "Preview",
     ttsHint: "The AI engine downloads once to your browser cache on first run (~10–30s); every run after that starts instantly with no download",
     uploadHint: "The AI engine downloads once on first run and starts instantly afterward\nRecommended: up to 30 min · 100MB max",
@@ -85,6 +148,26 @@ const VOICE_I18N = {
     copySrt: "Copy SRT",
     dlSrt: "Save .srt ↓",
     emptyState: "Generate voice + SRT on the left, or upload an audio/video file to extract subtitles",
+    playCueTitle: "Play this line",
+    enginePrep: "Preparing browser AI engine...",
+    ttsLoading: (dev) => dev ? `Loading AI voice engine (${dev})...` : "Loading AI voice engine...",
+    asrLoading: (dev) => dev ? `Loading AI subtitle engine (${dev})...` : "Loading AI subtitle engine...",
+    previewGen: (v) => `Generating preview for ${v}...`,
+    previewPlay: (v) => `Playing preview (${v})`,
+    previewErr: (e) => `Preview error: ${e}`,
+    needScript: "Please enter your script first",
+    synthLine: (v, i, n) => `Synthesizing ${v} (${i}/${n} lines)...`,
+    ttsMeta: (v, n, dur, kb, el) => `Voice ${v} · ${n} lines · ${dur}s · ${kb} KB WAV (${el}s)`,
+    ttsDone: "Voice + SRT subtitles generated!",
+    audioDecode: "Decoding audio...",
+    asrRunning: "Extracting subtitles locally...",
+    lyricsAligned: (n) => `Done! Auto-synced ${n} lyric lines (0% typos)`,
+    cuesDone: (n, f) => `Done! Extracted ${n} subtitles${f > 0 ? ` (${f} silence artifacts filtered)` : ""}`,
+    restoredRaw: (n) => `Restored ${n} raw AI subtitles`,
+    realignedDone: (n) => `Synced ${n} pasted lyric lines! (0% typos)`,
+    errPrefix: (e) => `Error: ${e}`,
+    copiedSrt: "Copied ✓",
+    footerLinks: ["AI Photo Upscale & Cutout", "Lyric Music", "3D Depth Photo", "GIF & Video Studio", "3D Camera Prompt", "3D Text & Logo", "Privacy Policy"],
     aboutHeading: "What is AI Voice & SRT Studio?",
     aboutLead: "Create free unlimited browser voiceovers and SRT subtitle files with zero install and zero server upload",
     card1Title: "AI Voice + Exact SRT",
@@ -107,10 +190,30 @@ const VOICE_I18N = {
     faqA3: "Yes. Click 'Send to Lyric Music' to transfer both the generated audio and SRT subtitles in one click",
   },
   ja: {
+    pageTitle: "無料 AI音声・SRT字幕抽出 & 歌詞自動同期 | Zero Work Studio",
+    brandTitle: "AI音声・字幕",
+    statusLocal: "端末内100%ローカルWebGPU処理",
     heroTitle: "AI音声とSRT字幕をワンステップで作成",
     heroDesc: "台本からAI音声(WAV)と同期済みSRT字幕を同時に生成でき、手持ちの音源・動画からも字幕を自動抽出できます",
     tabTts: "AI音声 + 字幕ワンステップ",
     tabUpload: "音源・動画から字幕抽出",
+    ttsScriptLabel: "台本入力（改行ごとに字幕1行へ自動分割）",
+    exprLaugh: "+ 笑い", exprBreath: "+ 息継ぎ", exprSigh: "+ ため息",
+    ttsPlaceholder: "1行ずつ入力するとAI音声と正確なSRT字幕が同時に生成されます",
+    ttsDefaultText: "こんにちは、Zero Work Studioです。\nインストール不要でブラウザから自然なAIナレーション音声を作成できます。\n音声とぴったり同期したSRT字幕までワンステップで完成させましょう。",
+    ttsLangLabel: "言語", optLangKo: "韓国語 (ko)", optLangKoEn: "韓国語 + 英語（混合）",
+    ttsVoiceLabel: "声優ボイス（10種）",
+    vF1: "女性 1（F1 · 落ち着き/標準）", vF2: "女性 2（F2 · 明るい）", vF3: "女性 3（F3 · 柔らかい）", vF4: "女性 4（F4 · クリア）", vF5: "女性 5（F5 · ナレーション）",
+    vM1: "男性 1（M1 · 標準）", vM2: "男性 2（M2 · 中低音）", vM3: "男性 3（M3 · 活発）", vM4: "男性 4（M4 · ドキュメンタリー）", vM5: "男性 5（M5 · ナレーション）",
+    ttsStepsLabel: "品質ステップ", step5: "高速 (5 steps)", step10: "標準おすすめ (10 steps)", step15: "高品質 (15 steps)",
+    ttsSpeedLabel: "話速", runTtsBtn: "音声 + SRT字幕をまとめて生成", ttsPrepStatus: "AI音声エンジンを準備中...",
+    uploadFileTitle: "音源・動画を選択 (MP3 · WAV · M4A · MP4)",
+    uploadFileSub: "ドラッグ＆ドロップまたはクリックで選択 · サーバー送信なし",
+    extractLangLabel: "抽出言語",
+    aiLangKo: "韓国語・韓英混合", aiLangEn: "英語 (English)", aiLangJa: "日本語（おすすめ）", aiLangZh: "中国語 (Chinese)", aiLangAuto: "自動検出（多言語）",
+    lyricsPlaceholder: "元の歌詞を貼り付けるとボーカル時間に合わせて誤字0%で同期します（空欄なら自動文字起こし）",
+    runAiBtn: "AI字幕の自動抽出を開始", aiPrepStatus: "AI字幕エンジンを準備中...",
+    retranscribeBtn: "AIで字幕を再抽出",
     previewBtn: "試聴",
     ttsHint: "初回のみAIエンジンがブラウザに1回ダウンロードされます（約10〜30秒）。次回からはダウンロード不要ですぐ実行できます",
     uploadHint: "初回のみ1回ダウンロードされ次回からは即実行できます\n推奨：最大30分・100MB以下",
@@ -123,6 +226,26 @@ const VOICE_I18N = {
     copySrt: "SRTコピー",
     dlSrt: ".srt保存 ↓",
     emptyState: "左側からAI音声＋字幕を作成するか、音源・動画をアップロードしてください",
+    playCueTitle: "この区間を再生",
+    enginePrep: "ブラウザAIエンジンを準備中...",
+    ttsLoading: (dev) => dev ? `AI音声エンジンを読み込み中 (${dev})...` : "AI音声エンジンを読み込み中...",
+    asrLoading: (dev) => dev ? `AI字幕エンジンを読み込み中 (${dev})...` : "AI字幕エンジンを読み込み中...",
+    previewGen: (v) => `ボイス(${v})の試聴を生成中...`,
+    previewPlay: (v) => `ボイス(${v})を試聴再生中`,
+    previewErr: (e) => `試聴エラー: ${e}`,
+    needScript: "先に台本を入力してください",
+    synthLine: (v, i, n) => `ボイス(${v})合成中 (${i}/${n}行)...`,
+    ttsMeta: (v, n, dur, kb, el) => `ボイス ${v} · ${n}行 · ${dur}秒 · ${kb} KB WAV (${el}秒)`,
+    ttsDone: "音声 + SRT字幕の生成が完了しました！",
+    audioDecode: "オーディオ変換中...",
+    asrRunning: "AIが字幕を抽出しています...",
+    lyricsAligned: (n) => `完了！貼り付けた歌詞 ${n}行を自動同期しました（誤字0%）`,
+    cuesDone: (n, f) => `完了！計 ${n}件の字幕を抽出${f > 0 ? `（無音ノイズ ${f}件自動除去）` : ""}`,
+    restoredRaw: (n) => `元のAI抽出字幕 ${n}件に復元しました`,
+    realignedDone: (n) => `貼り付けた歌詞 ${n}行を即座に同期しました！（誤字0%）`,
+    errPrefix: (e) => `エラー: ${e}`,
+    copiedSrt: "コピー済 ✓",
+    footerLinks: ["AI写真高画質化・背景透過", "リリック動画", "3D立体写真", "GIF・動画変換", "3Dカメラプロンプト", "3Dテキスト・ロゴ", "プライバシーポリシー"],
     aboutHeading: "AI音声・字幕スタジオとは？",
     aboutLead: "インストール不要・無料で端末内完結のAIナレーション音声とSRT字幕を作成できるツールです",
     card1Title: "AI音声 + 正確なSRT字幕",
@@ -145,10 +268,30 @@ const VOICE_I18N = {
     faqA3: "はい。「リリック動画へ送る」ボタンを押すと再アップロード不要でそのまま読み込まれます",
   },
   zh: {
+    pageTitle: "免费 AI 配音 · SRT 字幕提取与歌词自动对齐 | Zero Work Studio",
+    brandTitle: "AI 配音 · 字幕",
+    statusLocal: "设备端 100% 本地 WebGPU 处理",
     heroTitle: "AI 配音与 SRT 字幕一站式生成",
     heroDesc: "输入文案即可一键同时生成自然配音(WAV)与精准同步字幕(SRT)，也支持从本地音视频直接提取字幕",
     tabTts: "AI 配音 + 字幕一键生成",
     tabUpload: "从音视频提取字幕",
+    ttsScriptLabel: "输入文案（每换行自动拆分为 1 条字幕）",
+    exprLaugh: "+ 笑声", exprBreath: "+ 呼吸声", exprSigh: "+ 叹气",
+    ttsPlaceholder: "按行输入文案，将同时生成自然配音与时间轴精准的 SRT 字幕",
+    ttsDefaultText: "你好，欢迎来到 Zero Work Studio。\n无需安装任何软件，即可在浏览器中直接生成自然的 AI 配音。\n一键同时导出高清 WAV 音频与时间轴精准同步的 SRT 字幕。",
+    ttsLangLabel: "配音语种", optLangKo: "韩语 (ko)", optLangKoEn: "韩语 + 英语（混合）",
+    ttsVoiceLabel: "配音音色（10 种）",
+    vF1: "女声 1（F1 · 沉稳/标准）", vF2: "女声 2（F2 · 明亮）", vF3: "女声 3（F3 · 柔和）", vF4: "女声 4（F4 · 清晰）", vF5: "女声 5（F5 · 旁白）",
+    vM1: "男声 1（M1 · 标准）", vM2: "男声 2（M2 · 浑厚）", vM3: "男声 3（M3 · 活力）", vM4: "男声 4（M4 · 纪录片）", vM5: "男声 5（M5 · 旁白）",
+    ttsStepsLabel: "音质步数", step5: "快速 (5 steps)", step10: "标准推荐 (10 steps)", step15: "高品质 (15 steps)",
+    ttsSpeedLabel: "语速", runTtsBtn: "一键生成配音 + SRT 字幕", ttsPrepStatus: "正在准备 AI 配音引擎...",
+    uploadFileTitle: "选择音频或视频 (MP3 · WAV · M4A · MP4)",
+    uploadFileSub: "拖入此处或点击选择 · 不上传服务器",
+    extractLangLabel: "识别语言",
+    aiLangKo: "韩语 / 韩英混合", aiLangEn: "英语 (English)", aiLangJa: "日语 (Japanese)", aiLangZh: "中文（推荐）", aiLangAuto: "自动检测（多语种）",
+    lyricsPlaceholder: "可选：粘贴原版歌词，AI 将按人声时间轴零错字对齐（留空则自动听写转字幕）",
+    runAiBtn: "开始 AI 自动提取字幕", aiPrepStatus: "正在准备 AI 字幕引擎...",
+    retranscribeBtn: "用 AI 重新提取字幕",
     previewBtn: "试听",
     ttsHint: "仅首次使用时会在浏览器缓存一次 AI 引擎（约 10~30 秒），之后无需再次下载即可直接运行",
     uploadHint: "仅首次缓存一次，之后免下载直接运行\n建议：30 分钟以内 · 100MB 以下",
@@ -161,6 +304,26 @@ const VOICE_I18N = {
     copySrt: "复制 SRT",
     dlSrt: "保存 .srt ↓",
     emptyState: "请在左侧输入文案一键生成配音与字幕，或上传音视频提取字幕",
+    playCueTitle: "播放此段",
+    enginePrep: "正在准备浏览器 AI 引擎...",
+    ttsLoading: (dev) => dev ? `正在加载 AI 配音引擎 (${dev})...` : "正在加载 AI 配音引擎...",
+    asrLoading: (dev) => dev ? `正在加载 AI 字幕引擎 (${dev})...` : "正在加载 AI 字幕引擎...",
+    previewGen: (v) => `正在生成音色(${v})试听...`,
+    previewPlay: (v) => `正在试听音色(${v})`,
+    previewErr: (e) => `试听出错: ${e}`,
+    needScript: "请先输入配音文案",
+    synthLine: (v, i, n) => `正在合成音色(${v}) (${i}/${n}行)...`,
+    ttsMeta: (v, n, dur, kb, el) => `音色 ${v} · ${n}行 · ${dur}秒 · ${kb} KB WAV (${el}秒)`,
+    ttsDone: "配音 + SRT 字幕一键生成完成！",
+    audioDecode: "正在解码音频...",
+    asrRunning: "AI 正在本地提取字幕...",
+    lyricsAligned: (n) => `完成！已自动对齐 ${n} 行粘贴歌词（零错字）`,
+    cuesDone: (n, f) => `完成！共提取 ${n} 条字幕${f > 0 ? `（已自动过滤 ${f} 条静音幻觉）` : ""}`,
+    restoredRaw: (n) => `已恢复为 ${n} 条原始 AI 提取字幕`,
+    realignedDone: (n) => `已立即对齐 ${n} 行粘贴歌词！（零错字）`,
+    errPrefix: (e) => `错误: ${e}`,
+    copiedSrt: "已复制 ✓",
+    footerLinks: ["AI 图片放大与抠图", "歌词视频", "3D 景深照片", "GIF 与视频转换", "3D 运镜提示词", "3D 文字与标志", "隐私政策"],
     aboutHeading: "什么是 AI 配音·字幕工作室？",
     aboutLead: "免安装、免费无限次的浏览器本地 AI 配音与 SRT 字幕制作工具",
     card1Title: "AI 配音 + 精准 SRT 字幕",
@@ -184,7 +347,9 @@ const VOICE_I18N = {
   },
 };
 
-const pageLang = new URLSearchParams(window.location.search).get("lang") || "ko";
+const rawPageLang = new URLSearchParams(window.location.search).get("lang") || "ko";
+const pageLang = VOICE_I18N[rawPageLang] ? rawPageLang : "ko";
+const vDict = VOICE_I18N[pageLang] || VOICE_I18N.ko;
 const backStudioLink = $("back-studio-link");
 if (backStudioLink) {
   backStudioLink.href = pageLang === "ko" ? "/" : `/${pageLang}`;
@@ -214,15 +379,50 @@ window.addEventListener("storage", (e) => {
     syncVoiceThemeBtn();
   }
 });
-if (VOICE_I18N[pageLang]) {
+if (pageLang !== "ko" && VOICE_I18N[pageLang]) {
   document.documentElement.lang = pageLang === "zh" ? "zh-CN" : pageLang;
   const dict = VOICE_I18N[pageLang];
+  if (dict.pageTitle) document.title = dict.pageTitle;
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.dataset.i18n;
     if (dict[key]) el.textContent = dict[key];
   });
-  if (pageLang === "en" && $("tts-lang")) $("tts-lang").value = "en";
+  if (ttsText) {
+    if (dict.ttsPlaceholder) ttsText.placeholder = dict.ttsPlaceholder;
+    if (ttsText.value.trim() === VOICE_I18N.ko.ttsDefaultText.trim() && dict.ttsDefaultText) {
+      ttsText.textContent = dict.ttsDefaultText;
+      ttsText.value = dict.ttsDefaultText;
+    }
+  }
+  const ariaMap = {
+    en: ["Input mode", "Insert voice expression tags", "Guide"],
+    ja: ["入力モード", "感情表現タグを挿入", "ご案内"],
+    zh: ["输入方式", "插入情绪表现标签", "使用说明"],
+  }[pageLang];
+  if (ariaMap) {
+    document.querySelector(".source-tabs")?.setAttribute("aria-label", ariaMap[0]);
+    document.querySelector(".expr-tags")?.setAttribute("aria-label", ariaMap[1]);
+    document.querySelector(".guide-section")?.setAttribute("aria-label", ariaMap[2]);
+  }
+  if (aiLyrics && dict.lyricsPlaceholder) aiLyrics.placeholder = dict.lyricsPlaceholder;
+  if ((pageLang === "en" || pageLang === "zh") && $("tts-lang")) $("tts-lang").value = "en";
   if (pageLang === "ja" && $("tts-lang")) $("tts-lang").value = "ja";
+  if (pageLang === "en" && aiLang) aiLang.value = "english";
+  if (pageLang === "ja" && aiLang) aiLang.value = "japanese";
+  if (pageLang === "zh" && aiLang) aiLang.value = "chinese";
+}
+{
+  const footerNav = $("footer-nav");
+  if (footerNav && Array.isArray(vDict.footerLinks)) {
+    const q = pageLang === "ko" ? "" : `?lang=${pageLang}`;
+    const links = footerNav.querySelectorAll("a");
+    links.forEach((a, idx) => {
+      if (vDict.footerLinks[idx]) a.textContent = vDict.footerLinks[idx];
+      const href = a.getAttribute("href") || "";
+      if (href === "/") a.setAttribute("href", pageLang === "ko" ? "/" : `/${pageLang}`);
+      else if (href.endsWith("/") && q) a.setAttribute("href", `${href}${q}`);
+    });
+  }
 }
 
 document.querySelectorAll(".expr-chip[data-tag]").forEach((btn) => {
@@ -356,7 +556,7 @@ function renderCues() {
   downloadSrtBtn.disabled = !has;
   if (sendLyricBtn) sendLyricBtn.disabled = !(has && activeAudioBlob);
   if (!has) {
-    cueListEl.innerHTML = `<div class="empty-state">대본으로 <strong>음성 + SRT를 한 번에 생성</strong>하거나, 음원·영상을 올려 자막을 추출해 보세요</div>`;
+    cueListEl.innerHTML = `<div class="empty-state">${vDict.emptyState}</div>`;
     return;
   }
   cueListEl.innerHTML = "";
@@ -369,7 +569,7 @@ function renderCues() {
     const jumpBtn = document.createElement("button");
     jumpBtn.type = "button";
     jumpBtn.className = "cue-jump";
-    jumpBtn.title = "이 구간 재생";
+    jumpBtn.title = vDict.playCueTitle;
     jumpBtn.textContent = "▶";
     jumpBtn.addEventListener("click", () => {
       if (!activeAudioUrl) return;
@@ -469,17 +669,17 @@ ttsLang.addEventListener("change", stopVoicePreview);
 
 async function ensureTtsPipeline() {
   if (ttsPipeline) return ttsPipeline;
-  setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, "브라우저 AI 엔진 준비 중...", 4);
+  setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.enginePrep, 4);
   const { pipeline } = await loadTransformers();
   const hasWebGpu = typeof navigator !== "undefined" && "gpu" in navigator;
   const device = hasWebGpu ? "webgpu" : "wasm";
-  setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, `AI 성우 엔진 불러오는 중 (${device.toUpperCase()})...`, 10);
+  setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.ttsLoading(device.toUpperCase()), 10);
   ttsPipeline = await pipeline("text-to-speech", SUPERTONIC_MODEL, {
     device,
     dtype: device === "webgpu" ? "fp16" : "fp32",
     progress_callback: (p) => {
       if (p?.status === "progress" && typeof p.progress === "number") {
-        setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, "AI 성우 엔진 불러오는 중...", 10 + p.progress * 0.55);
+        setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.ttsLoading(""), 10 + p.progress * 0.55);
       }
     },
   });
@@ -589,17 +789,17 @@ previewVoiceBtn?.addEventListener("click", async () => {
     };
     const sampleText = sampleMap[lang] || sampleMap.ko;
     const voiceUrl = `https://huggingface.co/${SUPERTONIC_MODEL}/resolve/main/voices/${voice}.bin`;
-    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, `성우(${voice}) 미리듣기 생성 중...`, 78);
+    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.previewGen(voice), 78);
     const { audio: arr, sampleRate } = await synthesizeLineAudio(pipe, sampleText, lang, voiceUrl, 5, speed);
     const url = URL.createObjectURL(encodeWav(arr, sampleRate));
     previewCache.set(cacheKey, url);
     previewAudio.src = url;
-    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, `성우(${voice}) 미리듣기 재생 중`, 100);
+    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.previewPlay(voice), 100);
     setPreviewBtnState("playing");
     await previewAudio.play();
   } catch (err) {
     setPreviewBtnState("idle");
-    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, `미리듣기 오류: ${err?.message || err}`, 0);
+    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.previewErr(err?.message || err), 0);
   } finally {
     previewVoiceBtn.disabled = false;
     runTtsBtn.disabled = false;
@@ -614,7 +814,7 @@ runTtsBtn.addEventListener("click", async () => {
     .map((l) => l.trim())
     .filter(Boolean);
   if (!lines.length) {
-    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, "먼저 대본을 입력해 주세요", 0);
+    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.needScript, 0);
     return;
   }
 
@@ -643,7 +843,7 @@ runTtsBtn.addEventListener("click", async () => {
         ttsStatusText,
         ttsProgressPct,
         ttsProgressFill,
-        `성우(${voice}) 합성 중 (${i + 1}/${lines.length}줄)...`,
+        vDict.synthLine(voice, i + 1, lines.length),
         68 + (i / lines.length) * 30,
       );
       const { audio: arr, sampleRate: sr } = await synthesizeLineAudio(ttsPipeline, line, lang, voiceUrl, steps, speed);
@@ -676,14 +876,14 @@ runTtsBtn.addEventListener("click", async () => {
     setActiveAudio(
       wavBlob,
       `ai-voice-${voice}`,
-      `성우 ${voice} · ${lines.length}줄 · ${cursorSec.toFixed(1)}초 · ${kb} KB WAV (${elapsed}초 생성)`,
+      vDict.ttsMeta(voice, lines.length, cursorSec.toFixed(1), kb, elapsed),
       true,
     );
-    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, "음성 + SRT 자막 원스텝 생성 완료!", 100);
+    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.ttsDone, 100);
     trackEvent("voice_tts_complete", { voice, lang, lines: lines.length });
     mainAudio.play().catch(() => {});
   } catch (err) {
-    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, `오류: ${err?.message || err}`, 0);
+    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.errPrefix(err?.message || err), 0);
   } finally {
     runTtsBtn.disabled = false;
     if (previewVoiceBtn) previewVoiceBtn.disabled = false;
@@ -923,13 +1123,13 @@ function alignLyricsToWhisperCues(lyricsText, whisperCues, totalDurationSec) {
 
 async function runWhisperOnBlob(blob, langCode, progressTarget) {
   const { wrap, textEl, pctEl, fillEl } = progressTarget;
-  setProgress(wrap, textEl, pctEl, fillEl, "브라우저 AI 엔진 준비 중...", 5);
+  setProgress(wrap, textEl, pctEl, fillEl, vDict.enginePrep, 5);
   const { pipeline } = await loadTransformers();
 
   if (!asrPipeline) {
     const hasWebGpu = typeof navigator !== "undefined" && "gpu" in navigator;
     const device = hasWebGpu ? "webgpu" : "wasm";
-    setProgress(wrap, textEl, pctEl, fillEl, `AI 자막 엔진 불러오는 중 (${device.toUpperCase()})...`, 10);
+    setProgress(wrap, textEl, pctEl, fillEl, vDict.asrLoading(device.toUpperCase()), 10);
     asrPipeline = await pipeline("automatic-speech-recognition", WHISPER_MODEL, {
       device,
       dtype: device === "webgpu"
@@ -937,16 +1137,16 @@ async function runWhisperOnBlob(blob, langCode, progressTarget) {
         : { encoder_model: "q4", decoder_model_merged: "q4" },
       progress_callback: (p) => {
         if (p?.status === "progress" && typeof p.progress === "number") {
-          setProgress(wrap, textEl, pctEl, fillEl, "AI 자막 엔진 불러오는 중...", 10 + p.progress * 0.6);
+          setProgress(wrap, textEl, pctEl, fillEl, vDict.asrLoading(""), 10 + p.progress * 0.6);
         }
       },
     });
   }
 
-  setProgress(wrap, textEl, pctEl, fillEl, "오디오 변환 중...", 74);
+  setProgress(wrap, textEl, pctEl, fillEl, vDict.audioDecode, 74);
   const audioData = await decodeTo16kMono(blob);
 
-  setProgress(wrap, textEl, pctEl, fillEl, "AI가 자막을 추출하고 있습니다...", 82);
+  setProgress(wrap, textEl, pctEl, fillEl, vDict.asrRunning, 82);
   const asrOpts = {
     task: "transcribe",
     return_timestamps: true,
@@ -987,13 +1187,12 @@ async function runWhisperOnBlob(blob, langCode, progressTarget) {
     cues = alignLyricsToWhisperCues(pastedLyrics, extracted, audioDur);
     if (alignLyricsBtn) alignLyricsBtn.hidden = false;
     renderCues();
-    setProgress(wrap, textEl, pctEl, fillEl, `완료! 붙여넣은 가사 ${cues.length}줄 자동 싱크 완료 (오타 0%)`, 100);
+    setProgress(wrap, textEl, pctEl, fillEl, vDict.lyricsAligned(cues.length), 100);
   } else {
     cues = extracted;
     if (alignLyricsBtn) alignLyricsBtn.hidden = !extracted.length;
     renderCues();
-    const extra = filteredCount > 0 ? ` (환각 문구 ${filteredCount}건 자동 제거)` : "";
-    setProgress(wrap, textEl, pctEl, fillEl, `완료! 총 ${cues.length}개 자막 추출${extra}`, 100);
+    setProgress(wrap, textEl, pctEl, fillEl, vDict.cuesDone(cues.length, filteredCount), 100);
   }
   trackEvent("voice_whisper_complete", { lang: langCode || "auto", cuesCount: cues.length });
 }
@@ -1004,13 +1203,13 @@ alignLyricsBtn?.addEventListener("click", () => {
   if (!pasted) {
     cues = lastRawWhisperCues.map((c) => ({ ...c }));
     renderCues();
-    setProgress(aiProgressWrap, aiStatusText, aiProgressPct, aiProgressFill, `원본 AI 추출 자막 ${cues.length}개로 복원됨`, 100);
+    setProgress(aiProgressWrap, aiStatusText, aiProgressPct, aiProgressFill, vDict.restoredRaw(cues.length), 100);
     return;
   }
   const dur = Number.isFinite(mainAudio.duration) ? mainAudio.duration : undefined;
   cues = alignLyricsToWhisperCues(pasted, lastRawWhisperCues, dur);
   renderCues();
-  setProgress(aiProgressWrap, aiStatusText, aiProgressPct, aiProgressFill, `붙여넣은 가사 ${cues.length}줄 즉시 싱크 완료! (오타 0%)`, 100);
+  setProgress(aiProgressWrap, aiStatusText, aiProgressPct, aiProgressFill, vDict.realignedDone(cues.length), 100);
 });
 
 runAiBtn.addEventListener("click", async () => {
@@ -1024,7 +1223,7 @@ runAiBtn.addEventListener("click", async () => {
       fillEl: aiProgressFill,
     });
   } catch (err) {
-    setProgress(aiProgressWrap, aiStatusText, aiProgressPct, aiProgressFill, `오류: ${err?.message || err}`, 0);
+    setProgress(aiProgressWrap, aiStatusText, aiProgressPct, aiProgressFill, vDict.errPrefix(err?.message || err), 0);
   } finally {
     runAiBtn.disabled = false;
   }
@@ -1042,7 +1241,7 @@ retranscribeBtn.addEventListener("click", async () => {
       fillEl: ttsProgressFill,
     });
   } catch (err) {
-    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, `오류: ${err?.message || err}`, 0);
+    setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.errPrefix(err?.message || err), 0);
   } finally {
     retranscribeBtn.disabled = false;
   }
@@ -1078,7 +1277,7 @@ copySrtBtn.addEventListener("click", async () => {
   await navigator.clipboard.writeText(buildSrtText());
   trackEvent("voice_copy_srt", { cuesCount: cues.length });
   const prev = copySrtBtn.textContent;
-  copySrtBtn.textContent = "복사됨 ✓";
+  copySrtBtn.textContent = vDict.copiedSrt;
   setTimeout(() => { copySrtBtn.textContent = prev; }, 1600);
 });
 

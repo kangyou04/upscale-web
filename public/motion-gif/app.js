@@ -1074,7 +1074,13 @@ async function loadGif2VidSample() {
 
 async function exportGifToVideo() {
   if (!state.gif2vidFrames.length) {
-    showToast("먼저 변환할 움직이는 GIF 파일을 올려주세요");
+    const needGifMsg = {
+      ko: "먼저 변환할 움직이는 GIF 파일을 올려주세요",
+      en: "Please upload an animated GIF file first",
+      ja: "先に変換する動くGIFファイルを選択してください",
+      zh: "请先上传需要转换的动态 GIF 文件",
+    };
+    showToast(needGifMsg[activeLang] || needGifMsg.en);
     return;
   }
   const picked = selectGif2VidMime(state.gif2vidFormat);
@@ -1376,7 +1382,13 @@ async function exportGif() {
     $("result-gif-img").hidden = false;
     $("result-gif-img").src = state.resultUrl;
     const multiNote = isMulti ? ` · ${getMultiSummaryText()}` : "";
-    $("result-meta").textContent = `${W}×${H}px · ${frameCount}프레임${multiNote} · ${state.maxColors}색 · ${kb} KB · ${isTransparent ? "투명 배경" : "동영상/배경"}`;
+    const metaLabels = {
+      ko: [`${frameCount}프레임`, `${state.maxColors}색`, isTransparent ? "투명 배경" : "배경 포함"],
+      en: [`${frameCount}f`, `${state.maxColors}c`, isTransparent ? "Transparent" : "Solid/Video"],
+      ja: [`${frameCount}フレーム`, `${state.maxColors}色`, isTransparent ? "透過背景" : "背景あり"],
+      zh: [`${frameCount}帧`, `${state.maxColors}色`, isTransparent ? "透明背景" : "含背景"],
+    }[activeLang] || [`${frameCount}f`, `${state.maxColors}c`, isTransparent ? "Transparent" : "Solid"];
+    $("result-meta").textContent = `${W}×${H}px · ${metaLabels[0]}${multiNote} · ${metaLabels[1]} · ${kb} KB · ${metaLabels[2]}`;
     const dl = $("result-download-link");
     dl.href = state.resultUrl;
     dl.download = filename;
@@ -1488,7 +1500,13 @@ function handleIncomingFiles(fileList) {
   img.onload = () => {
     setSingleImage(img);
     URL.revokeObjectURL(url);
-    showToast("이미지 적용 완료! 모션과 모양 크롭을 골라보세요");
+    const loadedMsg = {
+      ko: "이미지 적용 완료! 모션과 모양 크롭을 골라보세요",
+      en: "Image loaded! Choose a motion preset and shape crop",
+      ja: "画像を適用しました！モーションと切り抜き形状を選んでください",
+      zh: "图片已加载！请选择动效预设与裁剪形状",
+    };
+    showToast(loadedMsg[activeLang] || loadedMsg.en);
   };
   img.src = url;
 }
@@ -1550,21 +1568,22 @@ $("video-file-input").addEventListener("change", (e) => {
   loadVideoFile(e.target.files?.[0]);
   e.target.value = "";
 });
+const secSuffix = () => (activeLang === "ko" ? "초" : activeLang === "ja" || activeLang === "zh" ? "秒" : "s");
 $("inp-vstart").addEventListener("input", (e) => {
   state.vStart = Number(e.target.value);
   const maxDur = Math.max(0.5, Math.min(10, state.videoDuration - state.vStart));
   if (state.vDur > maxDur) {
     state.vDur = maxDur;
     $("inp-vdur").value = String(Number(state.vDur.toFixed(1)));
-    $("val-vdur").textContent = `${state.vDur.toFixed(1)}초`;
+    $("val-vdur").textContent = `${state.vDur.toFixed(1)}${secSuffix()}`;
   }
-  $("val-vstart").textContent = `${state.vStart.toFixed(1)}초`;
+  $("val-vstart").textContent = `${state.vStart.toFixed(1)}${secSuffix()}`;
   if (state.videoEl) state.videoEl.currentTime = state.vStart;
   syncMeta();
 });
 $("inp-vdur").addEventListener("input", (e) => {
   state.vDur = Math.min(Number(e.target.value), Math.max(0.5, state.videoDuration - state.vStart));
-  $("val-vdur").textContent = `${state.vDur.toFixed(1)}초`;
+  $("val-vdur").textContent = `${state.vDur.toFixed(1)}${secSuffix()}`;
   syncMeta();
 });
 $("btn-multi-add").addEventListener("click", () => $("file-input").click());
@@ -1625,7 +1644,7 @@ $("shape-pills").querySelectorAll("[data-shape]").forEach((btn) => {
 
 $("inp-duration").addEventListener("input", (e) => {
   state.duration = Number(e.target.value);
-  $("val-duration").textContent = `${state.duration.toFixed(1)}초`;
+  $("val-duration").textContent = `${state.duration.toFixed(1)}${secSuffix()}`;
 });
 $("inp-intensity").addEventListener("input", (e) => {
   state.intensity = Number(e.target.value) / 100;

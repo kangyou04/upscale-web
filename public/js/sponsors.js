@@ -10,6 +10,23 @@ export const SPONSOR_SLOTS = {
     title: "AI 영상 생성 파트너 — 4K 시네마틱 비디오 바로 만들기",
     desc: "무료 크레딧으로 텍스트·이미지를 5초 만에 고화질 AI 영상으로 변환해 보세요.",
     cta: "무료 체험 ↗",
+    i18n: {
+      en: {
+        title: "AI Video Partner — Create 4K Cinematic Videos Instantly",
+        desc: "Turn your upscaled photos and 3D compositions into 4K AI videos in seconds.",
+        cta: "Try Free ↗",
+      },
+      ja: {
+        title: "AI動画生成パートナー — 4Kシネマティック動画を即作成",
+        desc: "高画質化した画像や3D構図から数秒で4K AI動画を作成できます。",
+        cta: "無料体験 ↗",
+      },
+      zh: {
+        title: "AI 视频合作伙伴 — 立即制作 4K 电影级视频",
+        desc: "使用免费额度，几秒内将高清图片与 3D 构图转换为 4K AI 视频。",
+        cta: "免费体验 ↗",
+      },
+    },
     url: "https://upscale-8yz.pages.dev/advertise",
     imageUrl: "",
   },
@@ -17,9 +34,15 @@ export const SPONSOR_SLOTS = {
     enabled: false,
     id: "sponsor-side-01",
     badge: "Sponsored",
-    title: "AI Video Pro",
+    title: "AI 영상 프로",
     desc: "업스케일·3D 구도 이미지를 바로 4K 영상으로",
+    metaTag: "• 4K AI 영상 · 160×560",
     cta: "바로가기 ↗",
+    i18n: {
+      en: { title: "AI Video Pro", desc: "Turn upscaled & 3D frames straight into 4K video", metaTag: "• 4K AI Video · 160×560", cta: "Open ↗" },
+      ja: { title: "AI動画プロ", desc: "高画質化・3D構図画像をそのまま4K動画へ", metaTag: "• 4K AI動画 · 160×560", cta: "開く ↗" },
+      zh: { title: "AI 视频专业版", desc: "将超清图片与 3D 构图一键转为 4K 视频", metaTag: "• 4K AI 视频 · 160×560", cta: "前往 ↗" },
+    },
     url: "https://upscale-8yz.pages.dev/advertise",
     imageUrl: "/ideogram-studio/assets/showcase-rooftop.jpg",
   },
@@ -30,6 +53,23 @@ export const SPONSOR_SLOTS = {
     title: "AI 영상 생성 파트너 배너 자리",
     desc: "고화질 업스케일·3D 구도 이미지를 바로 시네마틱 AI 영상으로 변환해 보세요.",
     cta: "바로가기 ↗",
+    i18n: {
+      en: {
+        title: "Featured AI Video Sponsor Slot",
+        desc: "Bring your upscaled photos and 3D camera prompts into cinematic AI video.",
+        cta: "Learn More ↗",
+      },
+      ja: {
+        title: "AI動画パートナー スポンサー枠",
+        desc: "高画質化画像と3DカメラプロンプトでシネマティックAI動画を作成。",
+        cta: "詳細を見る ↗",
+      },
+      zh: {
+        title: "AI 视频合作伙伴赞助展位",
+        desc: "将超清图片与 3D 运镜提示词一键转换为电影级 AI 视频。",
+        cta: "查看详情 ↗",
+      },
+    },
     url: "https://upscale-8yz.pages.dev/advertise",
     imageUrl: "",
   },
@@ -40,10 +80,44 @@ export const SPONSOR_SLOTS = {
     title: "복사한 3D 카메라 프롬프트로 바로 AI 영상 생성",
     desc: "Depth Map · OpenPose · 영문 카메라 프롬프트를 그대로 붙여넣어 4K 영상을 만들어 보세요.",
     cta: "영상 만들기 ↗",
+    i18n: {
+      en: {
+        title: "Generate AI Video with Your Copied 3D Camera Prompt",
+        desc: "Paste your Depth Map, OpenPose, and merged English camera prompt to render 4K video.",
+        cta: "Create Video ↗",
+      },
+      ja: {
+        title: "コピーした3DカメラプロンプトですぐAI動画生成",
+        desc: "Depth Map・OpenPose・英語カメラプロンプトを貼り付けて4K動画を作成。",
+        cta: "動画を作る ↗",
+      },
+      zh: {
+        title: "用刚复制的 3D 运镜提示词立即生成 AI 视频",
+        desc: "直接粘贴 Depth 深度图、OpenPose 与英文运镜提示词生成 4K 视频。",
+        cta: "制作视频 ↗",
+      },
+    },
     url: "https://upscale-8yz.pages.dev/advertise",
     imageUrl: "",
   },
 };
+
+function detectSponsorLang() {
+  const q = new URLSearchParams(window.location.search).get("lang");
+  if (q && ["ko", "en", "ja", "zh"].includes(q)) return q;
+  const htmlLang = (document.documentElement.lang || "ko").toLowerCase();
+  if (htmlLang.startsWith("en")) return "en";
+  if (htmlLang.startsWith("ja")) return "ja";
+  if (htmlLang.startsWith("zh")) return "zh";
+  return "ko";
+}
+
+function localizeSlot(cfg) {
+  if (!cfg) return null;
+  const lang = detectSponsorLang();
+  const loc = cfg.i18n?.[lang];
+  return loc ? { ...cfg, ...loc } : cfg;
+}
 
 function trackSponsorClick(slot, sponsorId, url) {
   const props = { slot, sponsorId, url };
@@ -72,7 +146,7 @@ const isPreviewMode = new URLSearchParams(window.location.search).get("sponsor_p
 
 function renderSlot(containerId, slotKey) {
   const el = document.getElementById(containerId);
-  const cfg = SPONSOR_SLOTS[slotKey];
+  const cfg = localizeSlot(SPONSOR_SLOTS[slotKey]);
   if (!el || !cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url) return;
 
   el.hidden = false;
@@ -98,7 +172,7 @@ function renderSlot(containerId, slotKey) {
 }
 
 function renderTopSlot() {
-  const cfg = SPONSOR_SLOTS.top;
+  const cfg = localizeSlot(SPONSOR_SLOTS.top);
   if (!cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url) return;
   const header = document.querySelector("header.topbar");
   if (!header || document.getElementById("zws-sponsor-top")) return;
@@ -123,7 +197,7 @@ function renderTopSlot() {
 }
 
 function renderSideRightSlot() {
-  const cfg = SPONSOR_SLOTS.sideRight;
+  const cfg = localizeSlot(SPONSOR_SLOTS.sideRight);
   if (!cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url) return;
   if (document.getElementById("zws-sponsor-side-right")) return;
 
@@ -141,19 +215,17 @@ function renderSideRightSlot() {
       <div style="padding:14px 12px 14px;display:flex;flex-direction:column;gap:8px;background:#0e1118;">
         <div style="font-size:15px;font-weight:800;color:#ffffff;line-height:1.25;letter-spacing:-0.02em;">${escapeHtml(cfg.title)}</div>
         <p style="margin:0;font-size:12px;color:#a5aec0;line-height:1.5;">${escapeHtml(cfg.desc)}</p>
-        <div style="font-size:11px;color:#d4ff3f;font-weight:600;">• 4K AI Video · 160×560</div>
+        <div style="font-size:11px;color:#d4ff3f;font-weight:600;">${escapeHtml(cfg.metaTag || "• 4K AI Video · 160×560")}</div>
         <span style="display:block;text-align:center;margin-top:4px;padding:9px 10px;border-radius:9px;background:#d4ff3f;color:#0b0c0f;font-size:12.5px;font-weight:800;">${escapeHtml(cfg.cta || "바로가기 ↗")}</span>
       </div>
     </a>
   `;
   const syncSideVisibility = () => {
     const w = window.innerWidth;
-    if (w >= 1180) {
+    if (w >= 1480) {
       aside.style.display = "flex";
-      document.body.style.paddingRight = w < 1580 ? "178px" : "";
     } else {
       aside.style.display = "none";
-      document.body.style.paddingRight = "";
     }
   };
   syncSideVisibility();

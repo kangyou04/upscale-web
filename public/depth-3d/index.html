@@ -281,7 +281,7 @@
   <div class="wrap">
     <div class="head">
       <div>
-        <span class="badge">Three.js WebGL · 2.5D Depth Parallax</span>
+        <span class="badge" id="t-badge">2.5D 입체 패럴랙스 · 로컬 3D 영상</span>
         <h1 id="t-title">3D 입체 사진 · 패럴랙스 영상 메이커</h1>
         <p id="t-desc">사진 1장으로 깊이 맵을 추출해 카메라가 입체 공간을 도는 시네마틱 3D 숏폼 영상(MP4/WebM)을 무료 생성합니다.</p>
       </div>
@@ -308,7 +308,7 @@
         <div class="stage-bar">
           <div class="row" style="flex:0 0 auto;">
             <button type="button" class="btn" id="btn-toggle-depth">깊이 맵 보기</button>
-            <button type="button" class="btn" id="btn-ai-depth">AI 정밀 깊이맵 (Depth Anything V2)</button>
+            <button type="button" class="btn" id="btn-ai-depth">AI 정밀 깊이맵</button>
           </div>
           <div class="row" style="flex:0 0 auto;">
             <button type="button" class="btn btn-primary" id="btn-export-video">3D 입체 영상 저장 ↓</button>
@@ -377,7 +377,7 @@
         </div>
 
         <p class="hint" id="t-hint">
-          • 기본 <strong>즉시 깊이맵</strong>은 0초 만에 동작하며, 인물·복잡한 배경은 <strong>AI 정밀 깊이맵</strong> 버튼으로 브라우저 내 ONNX Depth Anything V2를 1회 캐시해 정밀도를 높일 수 있습니다.<br>
+          • 기본 <strong>즉시 깊이맵</strong>은 0초 만에 동작하며, 인물·복잡한 배경은 <strong>AI 정밀 깊이맵</strong> 버튼으로 브라우저 캐시에 1회 불러와 정밀도를 높일 수 있습니다.<br>
           • 모든 연산은 내 기기 브라우저에서만 처리되며 서버로 사진이 전송되지 않습니다.
         </p>
       </aside>
@@ -819,64 +819,116 @@
 
     const I18N = {
       ko: {
+        badge: "2.5D 입체 패럴랙스 · 로컬 3D 영상",
         title: "3D 입체 사진 · 패럴랙스 영상 메이커",
         desc: "사진 1장으로 깊이 맵을 추출해 카메라가 입체 공간을 도는 시네마틱 3D 숏폼 영상(MP4/WebM)을 무료 생성합니다.",
-        back: "← 메인 스튜디오", upload: "사진 올리기",
+        back: "← 스튜디오", upload: "사진 올리기",
         toggleDepth: "깊이 맵 보기", toggle3d: "원본 3D 보기",
-        aiDepth: "AI 정밀 깊이맵 (Depth Anything V2)", exportVideo: "3D 입체 영상 저장 ↓",
+        aiDepth: "AI 정밀 깊이맵", exportVideo: "3D 입체 영상 저장 ↓",
         motionLbl: "카메라 무빙 프리셋",
         motions: { orbit: "오르빗 회전", dolly: "돌리 줌인", pan: "수평 패럴랙스", tilt: "수직 틸트", fig8: "피겨8 부유", mouse: "마우스 인터랙티브" },
         fxLbl: "시네마틱 대기 효과 (중복 선택)", fx: { godRays: "☀ 빛줄기", dust: "✦ 부유 입자", filmGrade: "🎬 필름 톤", rain: "🌧 빗줄기", snow: "❄ 눈발", embers: "🔥 불티", fog: "🌫 깊이 안개", flare: "✨ 아나모픽", dof: "📷 심도 블러" },
         aspectLbl: "출력 비율", a169: "16:9 가로", a916: "9:16 쇼츠·릴스",
         strengthLbl: "입체 깊이 강도", speedLbl: "카메라 속도", focusLbl: "초점면 (Focus Plane)", durLbl: "영상 길이", secUnit: "초", seamlessLbl: "무한 루프 내보내기 (Seamless Loop)",
-        hint: "• 기본 <strong>즉시 깊이맵</strong>은 0초 만에 동작하며, 인물·복잡한 배경은 <strong>AI 정밀 깊이맵</strong> 버튼으로 브라우저 내 ONNX Depth Anything V2를 1회 캐시해 정밀도를 높일 수 있습니다.<br>• 모든 연산은 내 기기 브라우저에서만 처리되며 서버로 사진이 전송되지 않습니다.",
+        hint: "• 기본 <strong>즉시 깊이맵</strong>은 0초 만에 동작하며, 인물·복잡한 배경은 <strong>AI 정밀 깊이맵</strong> 버튼으로 브라우저 캐시에 1회 불러와 정밀도를 높일 수 있습니다.<br>• 모든 연산은 내 기기 브라우저에서만 처리되며 서버로 사진이 전송되지 않습니다.",
         demoReady: "데모 로드 완료 · 사진을 올리면 즉시 3D 입체 변환",
-        handoffReady: "업스케일 결과물 자동 로드 완료 · 3D 입체 패럴랙스 적용"
+        handoffReady: "업스케일 결과물 자동 로드 완료 · 3D 입체 패럴랙스 적용",
+        userLoaded: (n) => `사용자 사진 로드 완료 · ${n}`,
+        aiLoadingBtn: "AI 깊이 준비 중...",
+        aiPrepStatus: "브라우저 AI 정밀 깊이 엔진 준비 중...",
+        aiInferStatus: "AI 정밀 깊이 맵 추론 중...",
+        aiDoneStatus: "AI 정밀 깊이맵 (경계 보존 필터) 적용 완료",
+        aiFailStatus: (e) => `AI 깊이맵 실패 (기본 깊이맵 유지): ${e}`,
+        renderBtn: (p) => `렌더링 ${p}%`,
+        encodeStatus: (p) => `3D 입체 영상 인코딩 중... ${p}%`,
+        saveDone: (kb, ext) => `3D 입체 영상 저장 완료 (${kb} KB · ${ext})`,
+        saveErr: (e) => `영상 저장 오류: ${e}`,
+        noRec: "이 브라우저는 영상 저장을 지원하지 않습니다 (Chrome/Edge 권장)",
+        footerLinks: ["AI 사진 업스케일 · 누끼", "GIF · 동영상 변환", "3D 카메라 프롬프트", "3D 텍스트 · 로고", "AI 성우 · 자막", "리릭 뮤직", "개인정보처리방침", "라이선스"]
       },
       en: {
+        badge: "2.5D Depth Parallax · Local 3D Video",
         title: "3D Depth Photo & Parallax Video Maker",
-        desc: "Turn any single photo into a cinematic 3D parallax short-form video (MP4/WebM) right in your browser with Three.js.",
-        back: "← Main Studio", upload: "Upload Photo",
+        desc: "Turn any single photo into a cinematic 3D parallax short-form video (MP4/WebM) right in your browser for free.",
+        back: "← Studio", upload: "Upload Photo",
         toggleDepth: "View Depth Map", toggle3d: "View 3D Photo",
-        aiDepth: "AI Neural Depth (Depth Anything V2)", exportVideo: "Export 3D Video ↓",
+        aiDepth: "AI Neural Depth", exportVideo: "Export 3D Video ↓",
         motionLbl: "Camera Motion Presets",
         motions: { orbit: "Orbit", dolly: "Dolly Zoom", pan: "Horizontal Pan", tilt: "Vertical Tilt", fig8: "Figure-8 Float", mouse: "Mouse Interactive" },
         fxLbl: "Cinematic Atmosphere FX", fx: { godRays: "☀ God Rays", dust: "✦ Dust Motes", filmGrade: "🎬 Film Tone", rain: "🌧 Rain", snow: "❄ Snow", embers: "🔥 Embers", fog: "🌫 Depth Fog", flare: "✨ Anamorphic", dof: "📷 Bokeh DOF" },
         aspectLbl: "Output Aspect", a169: "16:9 Landscape", a916: "9:16 Shorts/Reels",
         strengthLbl: "Depth Strength", speedLbl: "Camera Speed", focusLbl: "Focus Plane", durLbl: "Duration", secUnit: "s", seamlessLbl: "Seamless Loop Export",
-        hint: "• <strong>Instant Depth</strong> runs in 0ms; click <strong>AI Neural Depth</strong> to cache ONNX Depth Anything V2 in your browser for portraits and complex scenes.<br>• 100% local in-browser WebGL processing — your photos never leave your device.",
+        hint: "• <strong>Instant Depth</strong> runs in 0ms; click <strong>AI Neural Depth</strong> to cache precision local AI depth in your browser for portraits and complex scenes.<br>• 100% local in-browser WebGL processing — your photos never leave your device.",
         demoReady: "Demo loaded · Upload any photo for instant 3D parallax",
-        handoffReady: "Upscaled photo loaded · 3D depth parallax active"
+        handoffReady: "Upscaled photo loaded · 3D depth parallax active",
+        userLoaded: (n) => `Photo loaded · ${n}`,
+        aiLoadingBtn: "Loading AI Depth...",
+        aiPrepStatus: "Preparing browser AI depth engine...",
+        aiInferStatus: "Estimating precision depth map...",
+        aiDoneStatus: "AI Neural Depth (edge-preserving filter) applied",
+        aiFailStatus: (e) => `AI depth failed (kept instant depth): ${e}`,
+        renderBtn: (p) => `Rendering ${p}%`,
+        encodeStatus: (p) => `Encoding 3D parallax video... ${p}%`,
+        saveDone: (kb, ext) => `3D video saved (${kb} KB · ${ext})`,
+        saveErr: (e) => `Video export error: ${e}`,
+        noRec: "Video recording is not supported in this browser (Chrome/Edge recommended)",
+        footerLinks: ["AI Photo Upscale & Cutout", "GIF & Video Converter", "3D Camera Prompt", "3D Text & Logo", "AI Voice & SRT", "Lyric Music", "Privacy", "Licenses"]
       },
       ja: {
+        badge: "2.5D 立体パララックス · ローカル3D動画",
         title: "3D立体写真・パララックス動画メーカー",
         desc: "1枚の写真から深度マップを生成し、カメラが立体空間を動くシネマティック3Dショート動画（MP4/WebM）を無料作成します。",
-        back: "← メインスタジオ", upload: "写真を選択",
+        back: "← スタジオ", upload: "写真を選択",
         toggleDepth: "深度マップを見る", toggle3d: "3D表示に戻す",
-        aiDepth: "AI高精度深度マップ (Depth Anything V2)", exportVideo: "3D立体動画を保存 ↓",
+        aiDepth: "AI高精度深度マップ", exportVideo: "3D立体動画を保存 ↓",
         motionLbl: "カメラムーブプリセット",
         motions: { orbit: "オービット回転", dolly: "ドリーズーム", pan: "水平パララックス", tilt: "垂直チルト", fig8: "8の字フロート", mouse: "マウス操作" },
         fxLbl: "シネマティック大気エフェクト", fx: { godRays: "☀ 光線", dust: "✦ 浮遊粒子", filmGrade: "🎬 フィルム調", rain: "🌧 雨", snow: "❄ 雪", embers: "🔥 火の粉", fog: "🌫 深度霧", flare: "✨ フレア", dof: "📷 ボケ深度" },
         aspectLbl: "出力比率", a169: "16:9 横向き", a916: "9:16 ショート・リール",
         strengthLbl: "立体の深さ", speedLbl: "カメラ速度", focusLbl: "フォーカス面", durLbl: "動画の長さ", secUnit: "秒", seamlessLbl: "シームレスループ書き出し",
-        hint: "• <strong>即時深度マップ</strong>は待ち時間0秒で動作し、人物や複雑な背景は<strong>AI高精度深度マップ</strong>でブラウザ内ONNX推論に切り替えられます。<br>• すべてブラウザ内で完結し、写真は外部サーバーに送信されません。",
+        hint: "• <strong>即時深度マップ</strong>は待ち時間0秒で動作し、人物や複雑な背景は<strong>AI高精度深度マップ</strong>でブラウザ内高精度推論に切り替えられます。<br>• すべてブラウザ内で完結し、写真は外部サーバーに送信されません。",
         demoReady: "デモ読込完了 · 写真をアップすると即座に3D立体変換",
-        handoffReady: "高画質化画像を自動読込 · 3Dパララックス適用済み"
+        handoffReady: "高画質化画像を自動読込 · 3Dパララックス適用済み",
+        userLoaded: (n) => `写真を読み込みました · ${n}`,
+        aiLoadingBtn: "AI深度準備中...",
+        aiPrepStatus: "ブラウザAI深度エンジンを準備中...",
+        aiInferStatus: "高精度深度マップを推論中...",
+        aiDoneStatus: "AI高精度深度マップ（輪郭保持フィルタ）を適用完了",
+        aiFailStatus: (e) => `AI深度失敗（標準深度を維持）: ${e}`,
+        renderBtn: (p) => `レンダリング ${p}%`,
+        encodeStatus: (p) => `3D立体動画を書き出し中... ${p}%`,
+        saveDone: (kb, ext) => `3D立体動画を保存しました (${kb} KB · ${ext})`,
+        saveErr: (e) => `動画保存エラー: ${e}`,
+        noRec: "このブラウザは動画保存に対応していません（Chrome/Edge推奨）",
+        footerLinks: ["AI画像高画質化・背景透過", "GIF・動画変換", "3Dカメラプロンプト", "3Dテキスト・ロゴ", "AI音声・字幕", "リリック動画", "プライバシー", "ライセンス"]
       },
       zh: {
+        badge: "2.5D 立体视差 · 本地 3D 视频",
         title: "3D 立体照片 · 视差视频制作器",
-        desc: "仅需 1 张照片即可在浏览器中通过 Three.js 深度着色器免费生成电影级 3D 立体视差短视频（MP4/WebM）。",
-        back: "← 返回主工作室", upload: "上传照片",
+        desc: "仅需 1 张照片即可在浏览器中免费生成电影级 3D 立体视差短视频（MP4/WebM）。",
+        back: "← 返回工作室", upload: "上传照片",
         toggleDepth: "查看深度图", toggle3d: "返回 3D 视图",
-        aiDepth: "AI 精细深度图 (Depth Anything V2)", exportVideo: "保存 3D 立体视频 ↓",
+        aiDepth: "AI 精细深度图", exportVideo: "保存 3D 立体视频 ↓",
         motionLbl: "相机运镜预设",
         motions: { orbit: "环绕旋转", dolly: "推拉变焦", pan: "水平视差", tilt: "垂直俯仰", fig8: "8字悬浮", mouse: "鼠标交互" },
         fxLbl: "电影级大气特效", fx: { godRays: "☀ 丁达尔光", dust: "✦ 漂浮光尘", filmGrade: "🎬 胶片色调", rain: "🌧 雨丝", snow: "❄ 飘雪", embers: "🔥 火星", fog: "🌫 深度雾", flare: "✨ 变形眩光", dof: "📷 景深虚化" },
         aspectLbl: "输出比例", a169: "16:9 横屏", a916: "9:16 竖屏短视频",
         strengthLbl: "立体深度强度", speedLbl: "运镜速度", focusLbl: "焦点平面", durLbl: "视频时长", secUnit: "秒", seamlessLbl: "无缝循环导出 (Seamless Loop)",
-        hint: "• 默认<strong>即时深度图</strong>零等待运行；人像或复杂场景可点击 <strong>AI 精细深度图</strong>在浏览器本地运行 ONNX Depth Anything V2。<br>• 全程在本地浏览器 WebGL 计算，照片不会上传到服务器。",
+        hint: "• 默认<strong>即时深度图</strong>零等待运行；人像或复杂场景可点击 <strong>AI 精细深度图</strong>在浏览器本地运行高精度深度估计。<br>• 全程在本地浏览器 WebGL 计算，照片不会上传到服务器。",
         demoReady: "演示已就绪 · 上传任意照片立即转为 3D 立体效果",
-        handoffReady: "已自动加载高清处理结果 · 3D 视差已启用"
+        handoffReady: "已自动加载高清处理结果 · 3D 视差已启用",
+        userLoaded: (n) => `已加载照片 · ${n}`,
+        aiLoadingBtn: "正在加载 AI 深度...",
+        aiPrepStatus: "正在准备浏览器 AI 深度引擎...",
+        aiInferStatus: "正在推算精细深度图...",
+        aiDoneStatus: "AI 精细深度图（边缘保持滤波）已应用",
+        aiFailStatus: (e) => `AI 深度图失败（已保留默认深度）：${e}`,
+        renderBtn: (p) => `渲染中 ${p}%`,
+        encodeStatus: (p) => `正在编码 3D 立体视频... ${p}%`,
+        saveDone: (kb, ext) => `3D 立体视频已保存 (${kb} KB · ${ext})`,
+        saveErr: (e) => `视频保存出错：${e}`,
+        noRec: "当前浏览器不支持视频导出（推荐使用 Chrome/Edge）",
+        footerLinks: ["AI 图片放大 · 抠图", "GIF · 视频转换", "3D 相机运镜", "3D 立体文字", "AI 配音 · 字幕", "歌词视频", "隐私政策", "开源许可"]
       }
     };
 
@@ -920,17 +972,19 @@
       const T = I18N[currentLang];
       document.documentElement.lang = currentLang === "zh" ? "zh-CN" : currentLang;
       document.title = `${T.title} | Zero Work Studio`;
+      if ($("t-badge") && T.badge) $("t-badge").textContent = T.badge;
       $("t-title").textContent = T.title;
       $("t-desc").textContent = T.desc;
       $("t-back").textContent = T.back;
       $("t-back").href = currentLang === "ko" ? "/" : `/${currentLang}`;
-      document.querySelectorAll("#footer-nav a").forEach((a) => {
+      document.querySelectorAll("#footer-nav a").forEach((a, idx) => {
+        if (T.footerLinks?.[idx]) a.textContent = T.footerLinks[idx];
         const base = a.getAttribute("data-studio-path");
         if (base === "/") {
           a.href = currentLang === "ko" ? "/" : `/${currentLang}`;
-        } else if (a.getAttribute("href")?.endsWith("/")) {
+        } else if (a.getAttribute("href")?.includes("/")) {
           const clean = a.getAttribute("href").split("?")[0];
-          a.href = `${clean}?lang=${currentLang}`;
+          if (clean.endsWith("/")) a.href = `${clean}?lang=${currentLang}`;
         }
       });
       syncThemeBtn();
@@ -990,7 +1044,8 @@
       const file = ev.target.files?.[0];
       if (!file) return;
       const url = URL.createObjectURL(file);
-      loadImageUrl(url, `사용자 사진 로드 완료 · ${file.name}`);
+      const T = I18N[currentLang] || I18N.ko;
+      loadImageUrl(url, T.userLoaded(file.name));
       trackEvent("depth3d_upload", { type: file.type });
     });
 
@@ -1087,14 +1142,15 @@
       return outC;
     }
 
-    // Optional AI Neural Depth (Depth Anything V2 Small via Transformers.js)
+    // Optional AI Neural Depth (via Transformers.js)
     $("btn-ai-depth").addEventListener("click", async () => {
       const btn = $("btn-ai-depth");
       if (!state.currentImageEl || btn.disabled) return;
+      const T = I18N[currentLang] || I18N.ko;
       btn.disabled = true;
       const orig = btn.textContent;
-      btn.textContent = "AI 깊이 모델 로딩 중...";
-      statusEl.textContent = "브라우저 AI 깊이 모델(Depth Anything V2) 준비 중...";
+      btn.textContent = T.aiLoadingBtn;
+      statusEl.textContent = T.aiPrepStatus;
       try {
         if (!state.aiDepthPipe) {
           const mod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
@@ -1103,7 +1159,7 @@
             device: navigator.gpu ? "webgpu" : "wasm",
           });
         }
-        statusEl.textContent = "AI 정밀 깊이 맵 추론 중...";
+        statusEl.textContent = T.aiInferStatus;
         const tmpC = document.createElement("canvas");
         tmpC.width = state.imgWidth;
         tmpC.height = state.imgHeight;
@@ -1112,10 +1168,10 @@
         const result = await state.aiDepthPipe(dataUrl);
         const depthCanvas = result.depth.toCanvas();
         const refinedC = jointBilateralRefineDepth(depthCanvas, state.currentImageEl);
-        applyImageAndDepth(state.currentImageEl, refinedC, "AI 정밀 깊이맵 (Depth Anything V2 · 경계 보존 필터) 적용 완료");
+        applyImageAndDepth(state.currentImageEl, refinedC, T.aiDoneStatus);
         trackEvent("depth3d_ai_depth", { ok: true });
       } catch (err) {
-        statusEl.textContent = `AI 깊이맵 실패 (기본 깊이맵 유지): ${err?.message || err}`;
+        statusEl.textContent = T.aiFailStatus(err?.message || err);
       } finally {
         btn.disabled = false;
         btn.textContent = orig;
@@ -1270,8 +1326,9 @@
             totalFrames,
             renderFrame: (i) => renderStep(i),
             onProgress: (pct) => {
-              btn.textContent = `렌더링 ${pct}%`;
-              statusEl.textContent = `3D 입체 영상 초고속 인코딩 중... ${pct}%`;
+              const T = I18N[currentLang] || I18N.ko;
+              btn.textContent = T.renderBtn(pct);
+              statusEl.textContent = T.encodeStatus(pct);
             },
           });
           if (fast?.blob) {
@@ -1281,8 +1338,9 @@
         } catch {}
 
         if (!blob) {
+          const T = I18N[currentLang] || I18N.ko;
           if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
-            statusEl.textContent = "이 브라우저는 영상 저장을 지원하지 않습니다 (Chrome/Edge 권장)";
+            statusEl.textContent = T.noRec;
             return;
           }
           const mimes = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
@@ -1299,8 +1357,8 @@
             renderStep(i);
             if (i % 6 === 0 || i === totalFrames - 1) {
               const pct = Math.round(((i + 1) / totalFrames) * 100);
-              btn.textContent = `렌더링 ${pct}%`;
-              statusEl.textContent = `3D 입체 영상 인코딩 중... ${pct}%`;
+              btn.textContent = T.renderBtn(pct);
+              statusEl.textContent = T.encodeStatus(pct);
             }
             const wait = Math.max(0, t0 + (i + 1) * (1000 / fps) - performance.now());
             await new Promise((r) => setTimeout(r, wait));
@@ -1312,6 +1370,7 @@
           ext = mimeType.includes("mp4") ? "mp4" : "webm";
         }
 
+        const T = I18N[currentLang] || I18N.ko;
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -1320,10 +1379,11 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
-        statusEl.textContent = `3D 입체 영상 저장 완료 (${Math.max(1, Math.round(blob.size / 1024))} KB · ${ext.toUpperCase()})`;
+        statusEl.textContent = T.saveDone(Math.max(1, Math.round(blob.size / 1024)), ext.toUpperCase());
         trackEvent("depth3d_export_video", { motion: state.motion, aspect: state.aspect, ext });
       } catch (err) {
-        statusEl.textContent = `영상 저장 오류: ${err?.message || err}`;
+        const T = I18N[currentLang] || I18N.ko;
+        statusEl.textContent = T.saveErr(err?.message || err);
       } finally {
         uniforms.uSeamless.value = 0.0;
         renderer.setPixelRatio(prevPr);

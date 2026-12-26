@@ -83,6 +83,23 @@ function applyLang(lang, persist = false) {
   if (langSelect) langSelect.value = state.lang;
   const backHub = document.querySelector('.back-hub');
   if (backHub) backHub.href = state.lang === 'ko' ? '/' : `/${state.lang}`;
+  const footerNav = $('lyric-footer-nav');
+  if (footerNav) {
+    const LYRIC_FOOTER = {
+      ko: ['AI 사진 업스케일 · 누끼', 'AI 성우 · 자막', '3D 입체 사진', 'GIF · 동영상 변환', '3D 카메라 프롬프트', '3D 텍스트 · 로고', '개인정보처리방침'],
+      en: ['AI Photo Upscale & Cutout', 'AI Voice & SRT', '3D Depth Photo', 'GIF & Video Studio', '3D Camera Prompt', '3D Text & Logo', 'Privacy Policy'],
+      ja: ['AI写真高画質化・背景透過', 'AI音声・字幕', '3D立体写真', 'GIF・動画変換', '3Dカメラプロンプト', '3Dテキスト・ロゴ', 'プライバシーポリシー'],
+      zh: ['AI 图片放大与抠图', 'AI 配音与字幕', '3D 景深照片', 'GIF 与视频转换', '3D 运镜提示词', '3D 文字与标志', '隐私政策'],
+    };
+    const labels = LYRIC_FOOTER[state.lang] || LYRIC_FOOTER.ko;
+    const q = state.lang === 'ko' ? '' : `?lang=${state.lang}`;
+    footerNav.querySelectorAll('a').forEach((a, idx) => {
+      if (labels[idx]) a.textContent = labels[idx];
+      const rawHref = (a.getAttribute('href') || '').split('?')[0];
+      if (rawHref === '/' || /^\/(en|ja|zh)$/.test(rawHref)) a.setAttribute('href', state.lang === 'ko' ? '/' : `/${state.lang}`);
+      else if (rawHref.endsWith('/')) a.setAttribute('href', `${rawHref}${q}`);
+    });
+  }
   if (persist) { try { localStorage.setItem('lyric-music-lang', state.lang); } catch {} }
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.dataset.i18n;
