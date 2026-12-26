@@ -2145,6 +2145,9 @@ window.addEventListener("message", (e) => {
     document.documentElement.dataset.theme = e.data.theme;
     if ($("theme-toggle-btn")) $("theme-toggle-btn").textContent = e.data.theme === "light" ? t("themeDark") : t("themeLight");
   }
+  if (e.data?.type === "set-motion-mode" && ["single", "multi", "video", "gif2vid", "frame"].includes(e.data.mode)) {
+    if (state.mode !== e.data.mode) setMode(e.data.mode);
+  }
   if (e.data?.type === "load-motion-image" && e.data.dataUrl) {
     const img = new Image();
     img.onload = () => {
@@ -2157,11 +2160,16 @@ window.addEventListener("message", (e) => {
 });
 
 if (window.self !== window.top && typeof ResizeObserver !== "undefined") {
+  const targetEl = document.querySelector("main.studio-main") || document.body;
+  let lastSentHeight = 0;
   const postEmbedHeight = () => {
-    const h = Math.max(760, document.documentElement.scrollHeight || document.body.scrollHeight || 760);
+    const rectH = Math.ceil(targetEl.getBoundingClientRect().height);
+    const h = Math.min(12000, Math.max(760, rectH));
+    if (Math.abs(h - lastSentHeight) < 4) return;
+    lastSentHeight = h;
     window.parent?.postMessage({ type: "motion-gif-height", height: h }, window.location.origin);
   };
-  new ResizeObserver(postEmbedHeight).observe(document.body);
+  new ResizeObserver(postEmbedHeight).observe(targetEl);
   window.addEventListener("load", postEmbedHeight, { once: true });
 }
 
