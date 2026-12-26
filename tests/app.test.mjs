@@ -1492,3 +1492,120 @@ test("step 9 lossless video frame & last-frame extractor: safe pre-EOF seek math
     assert.ok(smXml.includes(`<loc>https://upscale.example.com${prefix}/video-frame-extractor</loc>`));
   }
 });
+
+test("step 10 final full-site integrity: all 46 sitemap URLs, zero non-KO SSR Hangul leakage, 7 sub-studio PWA heads, and mode-switch format safety", async () => {
+  const pubDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
+  const fullEnv = {
+    ...ENV,
+    ASSETS: {
+      async fetch(req) {
+        const u = new URL(req.url);
+        let rel = u.pathname.replace(/^\/+/, "");
+        if (!rel || u.pathname.endsWith("/")) rel = path.join(rel, "index.html");
+        const full = path.join(pubDir, rel);
+        if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+          const idx = path.join(full, "index.html");
+          if (fs.existsSync(idx)) {
+            return new Response(fs.readFileSync(idx), {
+              status: 200,
+              headers: { "content-type": "text/html; charset=utf-8" },
+            });
+          }
+          return new Response("Not Found", { status: 404 });
+        }
+        return new Response(fs.readFileSync(full), {
+          status: 200,
+          headers: { "content-type": full.endsWith(".html") ? "text/html; charset=utf-8" : "application/octet-stream" },
+        });
+      },
+    },
+  };
+
+  // 1. Every single URL in /sitemap.xml (46 URLs) returns HTTP 200 with matching canonical, og:url, and valid JSON-LD
+  const smRes = await worker.fetch(new Request("https://upscale.example.com/sitemap.xml"), fullEnv);
+  assert.equal(smRes.status, 200);
+  const smXml = await smRes.text();
+  const locs = [...smXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.equal(locs.length, 46, `Expected 46 URLs in sitemap.xml, got ${locs.length}`);
+
+  for (const loc of locs) {
+    const res = await worker.fetch(new Request(loc), fullEnv);
+    assert.equal(res.status, 200, `Sitemap URL ${loc} returned ${res.status}`);
+    const html = await res.text();
+    const expectedCanon = loc.startsWith("https://upscale.example.com/") && loc.endsWith("/") && loc !== "https://upscale.example.com/"
+      ? loc.replace("https://upscale.example.com", "https://upscale-8yz.pages.dev")
+      : loc;
+    const canon = html.match(/<link[^>]+rel="canonical"[^>]+href="([^"]+)"/i)?.[1];
+    assert.ok(canon === loc || canon === expectedCanon, `${loc} canonical mismatch: ${canon}`);
+    const ldBlocks = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+    assert.ok(ldBlocks.length >= 1, `${loc} missing JSON-LD`);
+    for (const block of ldBlocks) {
+      assert.doesNotThrow(() => JSON.parse(block[1]), `${loc} invalid JSON-LD`);
+    }
+  }
+
+  // 2. All 27 non-Korean (/en, /ja, /zh) SSR routes have ZERO stray Hangul characters outside language switcher ("한국어")
+  for (const lang of ["en", "ja", "zh"]) {
+    const routes = [
+      `/${lang}`,
+      `/${lang}/remove-bg`,
+      `/${lang}/ai-eraser`,
+      `/${lang}/photo-metadata`,
+      `/${lang}/image-compress`,
+      `/${lang}/gif-to-mp4`,
+      `/${lang}/video-to-gif`,
+      `/${lang}/photo-to-gif`,
+      `/${lang}/video-frame-extractor`,
+    ];
+    for (const route of routes) {
+      const res = await worker.fetch(new Request(`https://upscale.example.com${route}`), fullEnv);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      const visible = html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/한국어/g, "");
+      const strayHangul = visible.match(/[가-힣]+/g);
+      assert.equal(strayHangul, null, `${route} contains stray Hangul in SSR HTML: ${strayHangul?.slice(0, 5)}`);
+    }
+  }
+
+  // 3. All 7 standalone sub-studios include PWA manifest, apple-touch-icon, icon-192, theme-color, theme sync, and localhost Umami guard
+  for (const sub of ["motion-gif", "depth-3d", "camera-studio", "3d-studio", "srt-studio", "lyric-music", "ideogram-studio"]) {
+    const subHtml = fs.readFileSync(path.join(pubDir, sub, "index.html"), "utf8");
+    assert.ok(subHtml.includes('href="/assets/icon-192.png"'), `${sub} missing icon-192.png`);
+    assert.ok(subHtml.includes('href="/assets/apple-touch-icon.png"'), `${sub} missing apple-touch-icon.png`);
+    assert.ok(subHtml.includes('href="/manifest.webmanifest"'), `${sub} missing manifest.webmanifest`);
+    assert.ok(subHtml.includes('name="theme-color"'), `${sub} missing theme-color`);
+    assert.ok(subHtml.includes("ai-photo-upscale.theme"), `${sub} missing theme sync`);
+    assert.ok(subHtml.includes("127.0.0.1"), `${sub} missing localhost Umami guard`);
+  }
+
+  // 4. Mode-switch format reset guard exists in public/js/app.js so leaving compress mode restores PNG default
+  const appJs = fs.readFileSync(path.join(pubDir, "js", "app.js"), "utf8");
+  assert.ok(
+    appJs.includes('prevMode === "compress" && state.mode !== "compress"') && appJs.includes('saveFormatSelect.value = "png"'),
+    "app.js must reset saveFormatSelect to png when switching away from compress mode",
+  );
+
+  // 5. All 8 topbar studio tabs stay inside the unified topbar shell via data-app-tab + embed sections
+  const homeHtml = await (await worker.fetch(new Request("https://upscale.example.com/"), fullEnv)).text();
+  for (const tabId of ["upscale", "lyric", "voice", "3d", "camera", "ideogram", "motion-gif", "depth-3d"]) {
+    assert.ok(homeHtml.includes(`data-app-tab="${tabId}"`), `Homepage topbar missing data-app-tab="${tabId}"`);
+  }
+  assert.ok(homeHtml.includes('id="motion-gif-view"') && homeHtml.includes('id="motion-gif-frame"'));
+  assert.ok(homeHtml.includes('id="depth3d-view"') && homeHtml.includes('id="depth3d-frame"'));
+
+  // 6. Command dock single-row 5-mode layout guard (no hardcoded 4-col grid wrapping 5 mode pills)
+  const appCss = fs.readFileSync(path.join(pubDir, "css", "app.css"), "utf8");
+  assert.ok(!appCss.includes("grid-template-columns: repeat(4, auto)"), "mode-track must not use hardcoded 4-col grid for 5 modes");
+  assert.ok(homeHtml.includes('class="dock-header-bar"') && homeHtml.includes('id="dock-engine-row"'));
+
+  // 7. Bundled .pages-dist/_worker.js builder produces a self-contained worker with MOTION_GIF_I18N included (zero ReferenceError on localized motion-gif SEO routes)
+  const { execFileSync } = await import("node:child_process");
+  const rootDir = path.join(pubDir, "..");
+  execFileSync(process.execPath, [path.join(rootDir, "scripts", "build-pages-zip.mjs")], { cwd: rootDir, stdio: "pipe" });
+  const bundledUrl = new URL(`../.pages-dist/_worker.js?t=${Date.now()}`, import.meta.url);
+  const bundledMod = await import(bundledUrl.href);
+  for (const route of ["/en/gif-to-mp4", "/ja/video-frame-extractor", "/zh/photo-to-gif"]) {
+    const bRes = await bundledMod.default.fetch(new Request(`https://upscale.example.com${route}`), fullEnv);
+    assert.equal(bRes.status, 200, `Bundled _worker.js failed on ${route} with HTTP ${bRes.status}`);
+  }
+});

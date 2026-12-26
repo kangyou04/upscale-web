@@ -1363,6 +1363,13 @@ async function sendCurrentFrameToStudio(targetMode = "upscale") {
     isLastFrame: state.frameIsLast,
     format: "png",
   });
+  if (window.self !== window.top && window.parent) {
+    window.parent.postMessage(
+      { type: "handoff-from-frame", blob: cap.blob, name: filename, targetMode },
+      window.location.origin,
+    );
+    return;
+  }
   await stashStudioHandoffBlob({
     blob: cap.blob,
     name: filename,
@@ -2138,7 +2145,25 @@ window.addEventListener("message", (e) => {
     document.documentElement.dataset.theme = e.data.theme;
     if ($("theme-toggle-btn")) $("theme-toggle-btn").textContent = e.data.theme === "light" ? t("themeDark") : t("themeLight");
   }
+  if (e.data?.type === "load-motion-image" && e.data.dataUrl) {
+    const img = new Image();
+    img.onload = () => {
+      if (state.mode !== "single") setMode("single");
+      setSingleImage(img);
+      showToast(t("toastHandoffLoaded"));
+    };
+    img.src = e.data.dataUrl;
+  }
 });
+
+if (window.self !== window.top && typeof ResizeObserver !== "undefined") {
+  const postEmbedHeight = () => {
+    const h = Math.max(760, document.documentElement.scrollHeight || document.body.scrollHeight || 760);
+    window.parent?.postMessage({ type: "motion-gif-height", height: h }, window.location.origin);
+  };
+  new ResizeObserver(postEmbedHeight).observe(document.body);
+  window.addEventListener("load", postEmbedHeight, { once: true });
+}
 
 // Boot
 let startTs = performance.now();

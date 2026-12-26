@@ -17,6 +17,9 @@ const ortVersionSrc = (await readFile(path.join(root, "src", "ort-version.mjs"),
   .replace(/^export\s+/gm, "");
 const i18nSrc = (await readFile(path.join(root, "src", "i18n.mjs"), "utf8"))
   .replace(/^export\s+/gm, "");
+const motionGifI18nRaw = (await readFile(path.join(root, "public", "motion-gif", "i18n.js"), "utf8"))
+  .replace(/^export\s+/gm, "");
+const motionGifI18nSrc = `const MOTION_GIF_I18N = (() => {\n${motionGifI18nRaw}\nreturn I18N;\n})();`;
 const pagesSrc = (await readFile(path.join(root, "src", "pages.mjs"), "utf8"))
   .replace(importRe, "")
   .replace(/^export\s+/gm, "");
@@ -27,6 +30,7 @@ const bundledWorker = [
   "// Auto-bundled Cloudflare Pages _worker.js",
   ortVersionSrc.trim(),
   i18nSrc.trim(),
+  motionGifI18nSrc.trim(),
   pagesSrc.trim(),
   workerSrc.trim(),
   "",

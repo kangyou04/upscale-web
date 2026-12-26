@@ -8,6 +8,10 @@
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://upscale-8yz.pages.dev/depth-3d/">
   <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b0c0f">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Zero Work Studio">
   <meta property="og:title" content="3D 입체 사진 · 패럴랙스 영상 메이커 | Zero Work Studio">
@@ -273,6 +277,8 @@
     }
     .studio-footer-links a:hover { color: var(--ink); text-decoration: underline; }
     html[data-embed="1"] #t-back,
+    html[data-embed="1"] #lang-bar,
+    html[data-embed="1"] #theme-toggle-btn,
     html[data-embed="1"] .studio-footer { display: none !important; }
   </style>
   <script>(function(){if(window.self!==window.top||location.hostname==="127.0.0.1"||location.hostname==="localhost")return;var s=document.createElement("script");s.defer=true;s.src="https://cloud.umami.is/script.js";s.dataset.websiteId="0700b38c-729c-49a8-9ea6-ea8f18407206";document.head.appendChild(s);})();</script>
@@ -1402,9 +1408,19 @@
         setTheme(ev.data.theme, false);
       }
       if (ev.data?.type === "load-depth-image" && ev.data.dataUrl) {
-        loadImageUrl(ev.data.dataUrl, "업스케일 결과물 로드 완료 · 3D 입체 패럴랙스 적용");
+        const T = I18N[currentLang] || I18N.ko;
+        loadImageUrl(ev.data.dataUrl, T.handoffDone || T.readyStatus);
       }
     });
+
+    if (window.self !== window.top && typeof ResizeObserver !== "undefined") {
+      const postDepthHeight = () => {
+        const h = Math.max(760, document.documentElement.scrollHeight || document.body.scrollHeight || 760);
+        window.parent?.postMessage({ type: "depth3d-height", height: h }, window.location.origin);
+      };
+      new ResizeObserver(postDepthHeight).observe(document.body);
+      window.addEventListener("load", postDepthHeight, { once: true });
+    }
 
     const startTs = performance.now();
     function animate(now) {

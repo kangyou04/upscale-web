@@ -42,7 +42,8 @@ html, body {
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
-[data-embed="1"] .topbar { display: none; }
+[data-embed="1"] .topbar,
+[data-embed="1"] .mini-footer { display: none !important; }
 .topbar-inner {
   display: flex;
   align-items: center;

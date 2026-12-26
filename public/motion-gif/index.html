@@ -23,6 +23,10 @@
   <meta name="twitter:image:alt" content="Zero Work Studio Motion GIF &amp; Sticker Maker" />
   <script id="motion-gif-jsonld" type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"움직이는 GIF · 스티커 모션 메이커 | Zero Work Studio","description":"사진·로고·배경제거 PNG에 12종 원클릭 모션, 모양 크롭, 스티커 테두리, 자막을 입히거나 여러 장의 사진과 동영상을 무료 GIF·MP4로 변환하세요","url":"https://upscale-8yz.pages.dev/motion-gif/","applicationCategory":"MultimediaApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0b0c0f" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
@@ -49,7 +53,7 @@
           <button type="button" class="lang-pill" data-lang="ja">日本語</button>
           <button type="button" class="lang-pill" data-lang="zh">中文</button>
         </div>
-        <button id="theme-toggle-btn" class="ctrl-btn" type="button">☀ 라이트</button>
+        <button id="theme-toggle-btn" class="ctrl-btn" type="button" data-i18n="themeLight">☀ 라이트</button>
       </div>
     </div>
   </header>
@@ -99,7 +103,7 @@
         </div>
 
         <div class="canvas-stage is-checker" id="canvas-stage">
-          <canvas id="motion-canvas" width="512" height="512" aria-label="실시간 GIF 모션 미리보기"></canvas>
+          <canvas id="motion-canvas" width="512" height="512" aria-label="Motion preview"></canvas>
           <div class="stage-drop-overlay" id="stage-drop-overlay" hidden data-i18n="dropOverlay">이미지를 놓아 업로드</div>
         </div>
 
@@ -148,7 +152,7 @@
 
         <div class="progress-wrap" id="progress-wrap" hidden>
           <div class="progress-head">
-            <span id="progress-label">GIF 인코딩 중...</span>
+            <span id="progress-label" data-i18n="progGifEncoding">GIF 인코딩 중...</span>
             <span id="progress-pct" class="mono">0%</span>
           </div>
           <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
@@ -156,7 +160,7 @@
 
         <div class="result-card" id="result-card" hidden>
           <div class="result-thumb-wrap is-checker">
-            <img id="result-gif-img" alt="생성된 움직이는 GIF 미리보기" />
+            <img id="result-gif-img" alt="Result preview" />
             <video id="result-video-el" autoplay loop muted playsinline hidden></video>
           </div>
           <div class="result-info">
@@ -189,7 +193,7 @@
               <h3 data-i18n="secShape">2. 모양 크롭 &amp; 스티커 테두리</h3>
               <span class="ctrl-sub" data-i18n="secShapeSub">일반 사진도 스티커화</span>
             </div>
-            <div class="bg-pills" id="shape-pills" role="radiogroup" aria-label="모양 크롭">
+            <div class="bg-pills" id="shape-pills" role="radiogroup" aria-label="Shape crop">
               <button type="button" class="pill is-active" data-shape="none" data-i18n="shapeNone">원본</button>
               <button type="button" class="pill" data-shape="circle" data-i18n="shapeCircle">● 원형</button>
               <button type="button" class="pill" data-shape="rounded" data-i18n="shapeRounded">▢ 둥근 사각</button>
@@ -199,7 +203,7 @@
               <button type="button" id="btn-sticker-outline" class="toggle-pill is-active" aria-pressed="true">
                 <span class="toggle-dot"></span> <span data-i18n="outlineLabel">흰색 스티커 테두리</span>
               </button>
-              <input id="inp-outline-size" type="range" min="2" max="18" step="1" value="8" title="테두리 두께" />
+              <input id="inp-outline-size" type="range" min="2" max="18" step="1" value="8" title="Outline width" />
               <span id="val-outline" class="mono">8px</span>
             </div>
           </div>
@@ -241,7 +245,7 @@
               <small data-i18n="multiPerFrameTip">왼쪽 각 사진 카드에서 0.05~3.00초로 개별 조절할 수 있습니다</small>
             </div>
 
-            <div class="bg-pills" id="fit-pills" role="radiogroup" aria-label="사진 맞춤 방식">
+            <div class="bg-pills" id="fit-pills" role="radiogroup" aria-label="Frame fit">
               <button type="button" class="pill is-active" data-fit="cover" data-i18n="fitCover">꽉 채우기 (Cover)</button>
               <button type="button" class="pill" data-fit="contain" data-i18n="fitContain">전체 보이기 (Contain)</button>
             </div>
@@ -277,7 +281,7 @@
 
             <div class="opt-inline-group">
               <span class="sub-label" data-i18n="lblVidFormat">출력 동영상 형식</span>
-              <div class="bg-pills" id="gif2vid-format-pills" role="radiogroup" aria-label="동영상 형식">
+              <div class="bg-pills" id="gif2vid-format-pills" role="radiogroup" aria-label="Video format">
                 <button type="button" class="pill is-active" data-vformat="mp4" data-i18n="fmtMp4">MP4 (인스타·쇼츠 추천)</button>
                 <button type="button" class="pill" data-vformat="webm" data-i18n="fmtWebm">WebM (고화질)</button>
               </div>
@@ -285,7 +289,7 @@
 
             <div class="opt-inline-group">
               <span class="sub-label" data-i18n="lblLoopCount">반복 횟수 (쇼츠·릴스 3초+ 맞추기)</span>
-              <div class="bg-pills" id="gif2vid-loop-pills" role="radiogroup" aria-label="반복 횟수">
+              <div class="bg-pills" id="gif2vid-loop-pills" role="radiogroup" aria-label="Loop count">
                 <button type="button" class="pill" data-vloop="1">1×</button>
                 <button type="button" class="pill is-active" data-vloop="2">2×</button>
                 <button type="button" class="pill" data-vloop="3">3×</button>
@@ -348,24 +352,24 @@
           <div class="ctrl-head">
             <h3 data-i18n="secBgCap">배경 &amp; 자막</h3>
           </div>
-          <div class="bg-pills" id="bg-pills" role="radiogroup" aria-label="배경 선택">
+          <div class="bg-pills" id="bg-pills" role="radiogroup" aria-label="Background">
             <button type="button" class="pill is-active" data-bg="transparent" data-i18n="bgTrans">투명 (스티커)</button>
             <button type="button" class="pill" data-bg="#0e1117" data-i18n="bgDark">다크</button>
             <button type="button" class="pill" data-bg="#ffffff" data-i18n="bgWhite">화이트</button>
             <button type="button" class="pill" data-bg="#00ff00" data-i18n="bgChroma">크로마그린</button>
-            <label class="pill color-pill" title="직접 색상 선택">
+            <label class="pill color-pill" title="Custom background color">
               <span data-i18n="bgCustom">커스텀</span> <input type="color" id="inp-bg-color" value="#1e1b4b" />
             </label>
           </div>
           <div class="caption-row">
             <input id="inp-caption" type="text" maxlength="24" placeholder="자막 입력 (예: ㅋㅋㅋ, GOOD!, 화이팅!)" />
-            <select id="sel-caption-pos" aria-label="자막 위치">
+            <select id="sel-caption-pos" aria-label="Caption position">
               <option value="bottom" selected data-i18n="capBottom">하단</option>
               <option value="top" data-i18n="capTop">상단</option>
             </select>
           </div>
           <div class="caption-sub-row">
-            <div class="color-swatches" id="caption-colors" role="radiogroup" aria-label="자막 색상">
+            <div class="color-swatches" id="caption-colors" role="radiogroup" aria-label="Caption color">
               <button type="button" class="swatch is-active" data-cap-color="#ffffff" style="background:#ffffff" title="White"></button>
               <button type="button" class="swatch" data-cap-color="#d4ff3f" style="background:#d4ff3f" title="Lime"></button>
               <button type="button" class="swatch" data-cap-color="#facc15" style="background:#facc15" title="Yellow"></button>
