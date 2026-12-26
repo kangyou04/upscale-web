@@ -1,4 +1,5 @@
 import { removeBackgroundInBrowser, removeBackgroundOnServer } from "./bg-remover.js";
+import { exportCompareCardPng } from "./compare-card.js";
 import { composeCutoutStudio, isCutoutPassthrough, normalizeHexColor } from "./cutout-studio.js";
 import { restoreFacesOnBlob } from "./face-restorer.js";
 import { buildAutoCornerMaskCanvas, eraseInBrowser } from "./lama-eraser.js";
@@ -426,6 +427,9 @@ const el = {
   fullscreenBtn: document.getElementById("fullscreen-btn"),
   fullscreenLabel: document.getElementById("fullscreen-label"),
   downloadBtn: document.getElementById("download-btn"),
+  saveCompareBtn: document.getElementById("save-compare-btn"),
+  pwaInstallBtn: document.getElementById("pwa-install-btn"),
+  footerPwaInstallBtn: document.getElementById("footer-pwa-install-btn"),
   sendToCameraBtn: document.getElementById("send-to-camera-btn"),
   sendToDepth3dBtn: document.getElementById("send-to-depth3d-btn"),
   sendToMotionGifBtn: document.getElementById("send-to-motion-gif-btn"),
@@ -494,6 +498,7 @@ const state = {
   sourceBitmap: null,
   sourceUrl: null,
   referenceUrl: null,
+  referenceBlob: null,
   resultUrl: null,
   resultBlob: null,
   abortController: null,
@@ -603,6 +608,7 @@ function setStageZoom(nextZoom, clientX, clientY) {
 function showDemoShowcase() {
   resetStageZoom();
   state.isDemoShowcase = true;
+  if (el.saveCompareBtn) el.saveCompareBtn.disabled = true;
   el.stageSingle.hidden = true;
   el.compareStage.hidden = false;
   el.compareBefore.src = CONFIG.demoImageUrl;
@@ -815,6 +821,7 @@ function syncEngineControls() {
 function clearResultOnly() {
   revokeUrl("referenceUrl");
   revokeUrl("resultUrl");
+  state.referenceBlob = null;
   state.resultBlob = null;
   state.rawCutoutBlob = null;
   state.rawCutoutRefBlob = null;
@@ -826,6 +833,7 @@ function clearResultOnly() {
   el.loupeToggleBtn.classList.remove("is-active");
   el.loupeToggleBtn.disabled = true;
   el.downloadBtn.disabled = true;
+  if (el.saveCompareBtn) el.saveCompareBtn.disabled = true;
   if (el.sendToCameraBtn) el.sendToCameraBtn.disabled = true;
   el.loupeImages.forEach((img) => img.removeAttribute("src"));
 }
@@ -1108,6 +1116,7 @@ async function runUpscale() {
       }
     }
 
+    state.referenceBlob = finalReferenceBlob;
     state.referenceUrl = URL.createObjectURL(finalReferenceBlob);
     state.resultUrl = URL.createObjectURL(finalResultBlob);
     state.resultBlob = finalResultBlob;
@@ -1140,6 +1149,7 @@ async function runUpscale() {
 
     el.loupeToggleBtn.disabled = false;
     el.downloadBtn.disabled = false;
+    if (el.saveCompareBtn) el.saveCompareBtn.disabled = isMeta;
     if (el.sendToCameraBtn) el.sendToCameraBtn.disabled = false;
     el.clearBtn.disabled = false;
 
@@ -2296,9 +2306,12 @@ async function applyCutoutStudioLive() {
 
     revokeUrl("referenceUrl");
     revokeUrl("resultUrl");
-    state.referenceUrl = URL.createObjectURL(styled.referenceBlob || state.rawCutoutRefBlob || styled.resultBlob);
+    const nextRefBlob = styled.referenceBlob || state.rawCutoutRefBlob || styled.resultBlob;
+    state.referenceBlob = nextRefBlob;
+    state.referenceUrl = URL.createObjectURL(nextRefBlob);
     state.resultUrl = URL.createObjectURL(styled.resultBlob);
     state.resultBlob = styled.resultBlob;
+    if (el.saveCompareBtn) el.saveCompareBtn.disabled = false;
 
     el.stageFrame.classList.toggle("is-cutout", state.cutoutBg === "transparent");
     el.compareBefore.src = state.referenceUrl;
@@ -2741,6 +2754,53 @@ el.downloadBtn.addEventListener("click", async () => {
   }
 });
 
+el.saveCompareBtn?.addEventListener("click", async () => {
+  if (state.isDemoShowcase || !state.resultBlob || state.lastResultMode === "metadata") return;
+  const mode = state.lastResultMode || state.mode;
+  const showCheckerboard = mode === "remove-bg" && state.cutoutBg === "transparent";
+  el.saveCompareBtn.disabled = true;
+  try {
+    const card = await exportCompareCardPng({
+      beforeSource: state.referenceBlob || el.compareBefore,
+      afterSource: state.resultBlob || el.compareAfter,
+      splitPercent: state.comparePercent,
+      lang: CONFIG.lang,
+      mode,
+      scale: state.scale,
+      showCheckerboard,
+    });
+    const baseName = (state.sourceFile?.name || "photo").replace(/\.[^.]+$/, "");
+    const modeTag =
+      mode === "remove-bg"
+        ? buildCutoutFilenameSuffix()
+        : mode === "erase"
+          ? "erased"
+          : `x${state.scale}`;
+    const tempUrl = URL.createObjectURL(card.blob);
+    const link = document.createElement("a");
+    link.href = tempUrl;
+    link.download = `${baseName}-before-after-${modeTag}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(tempUrl), 1800);
+    trackEvent("compare_card_download", {
+      mode,
+      scale: state.scale,
+      splitPercent: Math.round(card.splitPercent),
+      width: card.width,
+      height: card.height,
+    });
+  } catch (err) {
+    console.error("[compare-card-error]", err);
+    showNotice(err?.message || "Failed to export comparison card", true);
+  } finally {
+    el.saveCompareBtn.disabled = Boolean(
+      state.isDemoShowcase || !state.resultBlob || state.lastResultMode === "metadata",
+    );
+  }
+});
+
 el.sendToCameraBtn?.addEventListener("click", () => {
   if (!state.resultBlob) return;
   trackEvent("upscale_to_camera_ref", { mode: state.lastResultMode || state.mode, scale: state.scale });
@@ -2906,3 +2966,57 @@ probeBrowserAccelerator().then((mode) => {
   el.runtimeState.textContent = mode === "webgpu" ? T.statusWebGpu : T.statusWasm;
   el.runtimePill.classList.toggle("is-webgpu", mode === "webgpu");
 });
+
+// PWA Service Worker & Home-Screen App Installability (0 MB pre-download)
+let deferredPwaPrompt = null;
+
+function syncPwaInstallButtons(visible) {
+  const isStandalone =
+    Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches) ||
+    Boolean(window.navigator?.standalone);
+  const show = Boolean(visible && !isStandalone);
+  if (el.pwaInstallBtn) el.pwaInstallBtn.hidden = !show;
+  if (el.footerPwaInstallBtn) el.footerPwaInstallBtn.hidden = !show;
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredPwaPrompt = event;
+  syncPwaInstallButtons(true);
+});
+
+async function handlePwaInstallClick() {
+  if (!deferredPwaPrompt) return;
+  const promptEvent = deferredPwaPrompt;
+  deferredPwaPrompt = null;
+  try {
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    trackEvent("pwa_install_prompt", { outcome: choice?.outcome || "unknown" });
+    if (choice?.outcome !== "accepted") {
+      syncPwaInstallButtons(false);
+    }
+  } catch {
+    syncPwaInstallButtons(false);
+  }
+}
+
+el.pwaInstallBtn?.addEventListener("click", handlePwaInstallClick);
+el.footerPwaInstallBtn?.addEventListener("click", handlePwaInstallClick);
+
+window.addEventListener("appinstalled", () => {
+  deferredPwaPrompt = null;
+  syncPwaInstallButtons(false);
+  trackEvent("pwa_installed", { lang: CONFIG.lang });
+});
+
+function registerStudioServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+}
+
+if (document.readyState === "complete") {
+  registerStudioServiceWorker();
+} else {
+  window.addEventListener("load", registerStudioServiceWorker, { once: true });
+}

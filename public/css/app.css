@@ -2827,3 +2827,69 @@ html[data-theme="dark"] .notice-box.is-error {
 .cutout-aspect-pills {
   flex-wrap: wrap;
 }
+
+/* Step 7 — PWA App Install Pill & Before/After Split Comparison Card Button */
+.pwa-install-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(212, 255, 63, 0.45);
+  background: rgba(212, 255, 63, 0.11);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.pwa-install-pill[hidden],
+.footer-link-btn[hidden] {
+  display: none !important;
+}
+
+.pwa-install-pill:hover {
+  background: rgba(212, 255, 63, 0.2);
+  border-color: var(--color-lime);
+  transform: translateY(-1px);
+}
+
+:root[data-theme="light"] .pwa-install-pill {
+  border-color: rgba(101, 146, 12, 0.45);
+  background: rgba(132, 204, 22, 0.14);
+}
+
+.footer-link-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--color-muted);
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.footer-link-btn:hover {
+  color: var(--color-ink);
+}
+
+.tool-btn--compare:not(:disabled) {
+  border-color: rgba(212, 255, 63, 0.42);
+}
+
+.tool-btn--compare:not(:disabled):hover {
+  border-color: var(--color-lime);
+  background: rgba(212, 255, 63, 0.1);
+}
+
+:root[data-theme="light"] .tool-btn--compare:not(:disabled) {
+  border-color: rgba(101, 146, 12, 0.4);
+}
+
+:root[data-theme="light"] .tool-btn--compare:not(:disabled):hover {
+  border-color: #65a30d;
+  background: rgba(132, 204, 22, 0.12);
+}
