@@ -94,6 +94,8 @@ const APP_RT_I18N = {
       "3d": ["3D 텍스트·로고 공유하기", "브라우저에서 3D 입체 글자·로고 PNG와 회전 영상을 무료로 만드는 도구를 공유해 보세요"],
       camera: ["3D 카메라 프롬프트 공유하기", "100종 3D 카메라 무빙과 16종 날씨 FX로 AI 영상 프롬프트를 1초 만에 복사하는 도구를 공유해 보세요"],
       ideogram: ["Ideogram 4.6 스튜디오 공유하기", "로컬 PC ComfyUI 위에서 4K 이미지 생성과 정밀 편집을 무료로 실행하는 스튜디오를 공유해 보세요"],
+      "motion-gif": ["GIF 모션 · 프레임 추출 공유하기", "사진·동영상 GIF 변환과 무손실 프레임 추출을 브라우저에서 무료로 실행하는 도구를 공유해 보세요"],
+      "depth-3d": ["3D 입체 사진 영상 공유하기", "사진 1장을 로컬 AI 깊이맵으로 3D 입체 패럴랙스 영상으로 변환하는 도구를 공유해 보세요"],
     },
   },
   en: {
@@ -166,6 +168,8 @@ const APP_RT_I18N = {
       "3d": ["Share 3D Text & Logo", "Share this free browser 3D typography, transparent 4K PNG, and spin video maker"],
       camera: ["Share 3D Camera Studio", "Share 100 3D camera moves and 16 live weather FX for instant AI video prompts"],
       ideogram: ["Share Ideogram 4.6 Local Studio", "Share free local 4K text-to-image and multi-turn precision editing on ComfyUI"],
+      "motion-gif": ["Share GIF Motion & Frame Studio", "Share free local GIF sticker motion, GIF-to-MP4 conversion, and lossless video frame extraction"],
+      "depth-3d": ["Share 3D Depth Photo Maker", "Share this free local AI tool that turns a single photo into a 3D parallax video"],
     },
   },
   ja: {
@@ -238,6 +242,8 @@ const APP_RT_I18N = {
       "3d": ["3Dテキスト・ロゴを共有", "透過4K PNGや回転動画を作れる無料3D文字・ロゴ作成ツールを共有"],
       camera: ["3Dカメラプロンプトを共有", "100種3Dカメラワークと16種天気FXでAI動画プロンプトを1秒コピーできるツールを共有"],
       ideogram: ["Ideogram 4.6 スタジオを共有", "ローカルComfyUIで4K画像生成と精密編集を無料実行できるスタジオを共有"],
+      "motion-gif": ["GIFモーション・フレーム抽出を共有", "写真・動画のGIF変換と無劣化フレーム抽出がブラウザ内で無料利用できるツールを共有"],
+      "depth-3d": ["3D立体写真メーカーを共有", "1枚の写真からローカルAI深度推定で3Dパララックス動画を作れるツールを共有"],
     },
   },
   zh: {
@@ -310,6 +316,8 @@ const APP_RT_I18N = {
       "3d": ["分享 3D 立体文字·标志", "分享这款在浏览器免费制作 4K 透明 PNG 与旋转视频的 3D 工具"],
       camera: ["分享 3D 相机运镜工作室", "分享 100 种 3D 运镜与 16 种天气特效一键生成 AI 视频提示词的工具"],
       ideogram: ["分享 Ideogram 4.6 工作室", "分享在本地 ComfyUI 免费无限运行 4K 图像生成与精细编辑的工具"],
+      "motion-gif": ["分享 GIF 动图与抽帧工作室", "分享在浏览器本地免费制作动态 GIF 贴纸、视频互转与无损提取尾帧的工具"],
+      "depth-3d": ["分享 3D 立体照片工作室", "分享用单张照片在浏览器本地生成 3D 视差短视频的免费工具"],
     },
   },
 };
@@ -500,6 +508,7 @@ const el = {
   metaCopyPromptBtn: document.getElementById("meta-copy-prompt-btn"),
   metaRawDetails: document.getElementById("meta-raw-details"),
   metaRawList: document.getElementById("meta-raw-list"),
+  dockEngineRow: document.getElementById("dock-engine-row"),
   engineGroup: document.querySelector(".dock-group--engine"),
   loupePanel: document.getElementById("loupe-panel"),
   loupeSizeInput: document.getElementById("loupe-size-input"),
@@ -756,6 +765,9 @@ function syncEngineControls() {
     btn.setAttribute("aria-checked", String(active));
   });
 
+  if (el.dockEngineRow) {
+    el.dockEngineRow.hidden = isErase || isMeta || isCompress;
+  }
   if (el.engineGroup) {
     el.engineGroup.hidden = isErase || isMeta || isCompress;
   }
@@ -1440,13 +1452,21 @@ const cameraView = document.getElementById("camera-view");
 const cameraFrame = document.getElementById("camera-frame");
 const ideogramView = document.getElementById("ideogram-view");
 const ideogramFrame = document.getElementById("ideogram-frame");
+const motionGifView = document.getElementById("motion-gif-view");
+const motionGifFrame = document.getElementById("motion-gif-frame");
+const depth3dView = document.getElementById("depth3d-view");
+const depth3dFrame = document.getElementById("depth3d-frame");
 let activeAppTab = "upscale";
 let lyricLoaded = false;
 let voiceLoaded = false;
 let studio3dLoaded = false;
 let cameraLoaded = false;
 let ideogramLoaded = false;
+let motionGifLoaded = false;
+let depth3dLoaded = false;
 let pendingLyricPayload = null;
+let pendingMotionGifPayload = null;
+let pendingDepth3dPayload = null;
 
 function setActiveAppTab(tab, updateHistory = true) {
   const isLyric = tab === "lyric";
@@ -1454,7 +1474,23 @@ function setActiveAppTab(tab, updateHistory = true) {
   const is3d = tab === "3d";
   const isCamera = tab === "camera";
   const isIdeogram = tab === "ideogram";
-  activeAppTab = isLyric ? "lyric" : isVoice ? "voice" : is3d ? "3d" : isCamera ? "camera" : isIdeogram ? "ideogram" : "upscale";
+  const isMotionGif = tab === "motion-gif";
+  const isDepth3d = tab === "depth-3d";
+  activeAppTab = isLyric
+    ? "lyric"
+    : isVoice
+      ? "voice"
+      : is3d
+        ? "3d"
+        : isCamera
+          ? "camera"
+          : isIdeogram
+            ? "ideogram"
+            : isMotionGif
+              ? "motion-gif"
+              : isDepth3d
+                ? "depth-3d"
+                : "upscale";
   const isUpscale = activeAppTab === "upscale";
   if (updateHistory) {
     trackEvent("tab_switch", { tab: activeAppTab });
@@ -1474,6 +1510,8 @@ function setActiveAppTab(tab, updateHistory = true) {
   if (studio3dView) studio3dView.hidden = !is3d;
   if (cameraView) cameraView.hidden = !isCamera;
   if (ideogramView) ideogramView.hidden = !isIdeogram;
+  if (motionGifView) motionGifView.hidden = !isMotionGif;
+  if (depth3dView) depth3dView.hidden = !isDepth3d;
 
   if (isLyric && lyricFrame && !lyricLoaded) {
     lyricFrame.src = `/lyric-music/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
@@ -1494,6 +1532,14 @@ function setActiveAppTab(tab, updateHistory = true) {
   if (isIdeogram && ideogramFrame && !ideogramLoaded) {
     ideogramFrame.src = `/ideogram-studio/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
     ideogramLoaded = true;
+  }
+  if (isMotionGif && motionGifFrame && !motionGifLoaded) {
+    motionGifFrame.src = `/motion-gif/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
+    motionGifLoaded = true;
+  }
+  if (isDepth3d && depth3dFrame && !depth3dLoaded) {
+    depth3dFrame.src = `/depth-3d/?lang=${encodeURIComponent(CONFIG.lang)}&embed=1`;
+    depth3dLoaded = true;
   }
 
   const lyricTitleMap = {
@@ -1526,6 +1572,18 @@ function setActiveAppTab(tab, updateHistory = true) {
     ja: "Ideogram 4.6 Local Studio | Zero Work Studio",
     zh: "Ideogram 4.6 Local Studio | Zero Work Studio",
   };
+  const motionGifTitleMap = {
+    ko: "움직이는 GIF · 프레임 추출 | Zero Work Studio",
+    en: "GIF Motion & Frame Studio | Zero Work Studio",
+    ja: "GIFモーション・フレーム抽出 | Zero Work Studio",
+    zh: "GIF 动图与抽帧工作室 | Zero Work Studio",
+  };
+  const depth3dTitleMap = {
+    ko: "3D 입체 사진 · 패럴랙스 영상 | Zero Work Studio",
+    en: "3D Depth Photo & Parallax Video | Zero Work Studio",
+    ja: "3D立体写真・パララックス動画 | Zero Work Studio",
+    zh: "3D 立体照片与视差视频 | Zero Work Studio",
+  };
   document.title = isLyric
     ? lyricTitleMap[CONFIG.lang] || lyricTitleMap.en
     : isVoice
@@ -1536,7 +1594,11 @@ function setActiveAppTab(tab, updateHistory = true) {
           ? cameraTitleMap[CONFIG.lang] || cameraTitleMap.en
           : isIdeogram
             ? ideogramTitleMap[CONFIG.lang] || ideogramTitleMap.en
-            : T.pageTitle;
+            : isMotionGif
+              ? motionGifTitleMap[CONFIG.lang] || motionGifTitleMap.en
+              : isDepth3d
+                ? depth3dTitleMap[CONFIG.lang] || depth3dTitleMap.en
+                : T.pageTitle;
 
   if (updateHistory) {
     const url = new URL(window.location.href);
@@ -1545,6 +1607,8 @@ function setActiveAppTab(tab, updateHistory = true) {
     else if (is3d) url.searchParams.set("app", "3d");
     else if (isCamera) url.searchParams.set("app", "camera");
     else if (isIdeogram) url.searchParams.set("app", "ideogram");
+    else if (isMotionGif) url.searchParams.set("app", "motion-gif");
+    else if (isDepth3d) url.searchParams.set("app", "depth-3d");
     else url.searchParams.delete("app");
     history.replaceState(null, "", url.pathname + url.search);
   }
@@ -1592,6 +1656,26 @@ voiceFrame?.addEventListener("load", () => {
   }
 });
 
+motionGifFrame?.addEventListener("load", () => {
+  if (pendingMotionGifPayload && motionGifFrame?.contentWindow) {
+    const payload = pendingMotionGifPayload;
+    pendingMotionGifPayload = null;
+    setTimeout(() => {
+      motionGifFrame.contentWindow?.postMessage({ type: "load-motion-image", ...payload }, window.location.origin);
+    }, 220);
+  }
+});
+
+depth3dFrame?.addEventListener("load", () => {
+  if (pendingDepth3dPayload && depth3dFrame?.contentWindow) {
+    const payload = pendingDepth3dPayload;
+    pendingDepth3dPayload = null;
+    setTimeout(() => {
+      depth3dFrame.contentWindow?.postMessage({ type: "load-depth-image", ...payload }, window.location.origin);
+    }, 240);
+  }
+});
+
 window.addEventListener("message", (event) => {
   if (event.origin !== window.location.origin) return;
   if (event.data?.type === "lyric-height" && lyricFrame && typeof event.data.height === "number") {
@@ -1605,6 +1689,22 @@ window.addEventListener("message", (event) => {
   }
   if (event.data?.type === "camera-height" && cameraFrame && typeof event.data.height === "number") {
     cameraFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
+  }
+  if (event.data?.type === "motion-gif-height" && motionGifFrame && typeof event.data.height === "number") {
+    motionGifFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
+  }
+  if (event.data?.type === "depth3d-height" && depth3dFrame && typeof event.data.height === "number") {
+    depth3dFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
+  }
+  if (event.data?.type === "handoff-from-frame" && event.data.blob) {
+    const targetMode = VALID_INITIAL_MODES.has(event.data.targetMode) ? event.data.targetMode : "upscale";
+    state.mode = targetMode;
+    syncEngineControls();
+    setActiveAppTab("upscale", true);
+    const file = new File([event.data.blob], event.data.name || "extracted-frame.png", {
+      type: event.data.blob.type || "image/png",
+    });
+    loadImageFile(file);
   }
   if (event.data?.type === "send-to-lyric" && event.data.audioBlob) {
     const payload = {
@@ -1637,7 +1737,15 @@ window.addEventListener("message", (event) => {
 
 const initialAppParam = new URLSearchParams(window.location.search).get("app");
 initAnalytics(CONFIG.analytics);
-if (initialAppParam === "lyric" || initialAppParam === "voice" || initialAppParam === "3d" || initialAppParam === "camera" || initialAppParam === "ideogram") {
+if (
+  initialAppParam === "lyric" ||
+  initialAppParam === "voice" ||
+  initialAppParam === "3d" ||
+  initialAppParam === "camera" ||
+  initialAppParam === "ideogram" ||
+  initialAppParam === "motion-gif" ||
+  initialAppParam === "depth-3d"
+) {
   setActiveAppTab(initialAppParam, false);
 }
 
@@ -1655,6 +1763,8 @@ el.themeToggleBtn?.addEventListener("click", () => {
   studio3dFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
   cameraFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
   ideogramFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
+  motionGifFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
+  depth3dFrame?.contentWindow?.postMessage({ type: "set-theme", theme: next }, window.location.origin);
 });
 
 // Multi-platform Share modal
@@ -1927,7 +2037,15 @@ document.addEventListener("keydown", (event) => {
 el.modeButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     if (btn.disabled) return;
+    const prevMode = state.mode;
     state.mode = btn.dataset.mode;
+    if (state.mode === "compress" && saveFormatSelect) {
+      saveFormatSelect.value = state.compressFormat;
+      syncDownloadLabel();
+    } else if (prevMode === "compress" && state.mode !== "compress" && saveFormatSelect) {
+      saveFormatSelect.value = "png";
+      syncDownloadLabel();
+    }
     if (state.mode === "erase" && state.sourceBitmap) {
       el.compareStage.hidden = true;
       el.stageSingle.hidden = false;
@@ -3000,49 +3118,73 @@ el.sendToCameraBtn?.addEventListener("click", () => {
 });
 
 el.sendToDepth3dBtn?.addEventListener("click", async (event) => {
-  if (!state.resultBlob) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  trackEvent("upscale_to_depth3d", { mode: state.lastResultMode || state.mode, scale: state.scale });
-  try {
-    const bmp = await createImageBitmap(state.resultBlob);
-    const maxSide = 1600;
-    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-    const w = Math.max(1, Math.round(bmp.width * scale));
-    const h = Math.max(1, Math.round(bmp.height * scale));
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    c.getContext("2d").drawImage(bmp, 0, 0, w, h);
-    bmp.close?.();
-    const dataUrl = c.toDataURL("image/jpeg", 0.92);
-    sessionStorage.setItem("zws.depth3dHandoff", JSON.stringify({ dataUrl, name: state.sourceFile?.name || "upscaled.jpg" }));
-  } catch {
-    // Fall back to direct navigation if storage quota is exceeded.
+  let payload = null;
+  if (state.resultBlob) {
+    trackEvent("upscale_to_depth3d", { mode: state.lastResultMode || state.mode, scale: state.scale });
+    try {
+      const bmp = await createImageBitmap(state.resultBlob);
+      const maxSide = 1600;
+      const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+      const w = Math.max(1, Math.round(bmp.width * scale));
+      const h = Math.max(1, Math.round(bmp.height * scale));
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      c.getContext("2d").drawImage(bmp, 0, 0, w, h);
+      bmp.close?.();
+      const dataUrl = c.toDataURL("image/jpeg", 0.92);
+      payload = { dataUrl, name: state.sourceFile?.name || "upscaled.jpg" };
+      sessionStorage.setItem("zws.depth3dHandoff", JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota limits; postMessage still delivers in-memory dataUrl.
+    }
   }
-  window.location.href = `/depth-3d/?lang=${encodeURIComponent(CONFIG.lang)}`;
+  const wasLoaded = depth3dLoaded;
+  setActiveAppTab("depth-3d", true);
+  if (payload) {
+    if (wasLoaded && depth3dFrame?.contentWindow) {
+      depth3dFrame.contentWindow.postMessage({ type: "load-depth-image", ...payload }, window.location.origin);
+    } else {
+      pendingDepth3dPayload = payload;
+    }
+  }
 });
 
 el.sendToMotionGifBtn?.addEventListener("click", async (event) => {
-  if (!state.resultBlob) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  trackEvent("upscale_to_motion_gif", { mode: state.lastResultMode || state.mode, scale: state.scale });
-  try {
-    const bmp = await createImageBitmap(state.resultBlob);
-    const maxSide = 720;
-    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-    const w = Math.max(1, Math.round(bmp.width * scale));
-    const h = Math.max(1, Math.round(bmp.height * scale));
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    c.getContext("2d").drawImage(bmp, 0, 0, w, h);
-    bmp.close?.();
-    const dataUrl = c.toDataURL("image/png");
-    sessionStorage.setItem("zws.motionGifHandoff", JSON.stringify({ dataUrl, name: state.sourceFile?.name || "sticker.png" }));
-  } catch {
-    // Fall back to direct navigation if storage quota is exceeded.
+  let payload = null;
+  if (state.resultBlob) {
+    trackEvent("upscale_to_motion_gif", { mode: state.lastResultMode || state.mode, scale: state.scale });
+    try {
+      const bmp = await createImageBitmap(state.resultBlob);
+      const maxSide = 720;
+      const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+      const w = Math.max(1, Math.round(bmp.width * scale));
+      const h = Math.max(1, Math.round(bmp.height * scale));
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      c.getContext("2d").drawImage(bmp, 0, 0, w, h);
+      bmp.close?.();
+      const dataUrl = c.toDataURL("image/png");
+      payload = { dataUrl, name: state.sourceFile?.name || "sticker.png" };
+      sessionStorage.setItem("zws.motionGifHandoff", JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota limits; postMessage still delivers in-memory dataUrl.
+    }
   }
-  window.location.href = `/motion-gif/?lang=${encodeURIComponent(CONFIG.lang)}`;
+  const wasLoaded = motionGifLoaded;
+  setActiveAppTab("motion-gif", true);
+  if (payload) {
+    if (wasLoaded && motionGifFrame?.contentWindow) {
+      motionGifFrame.contentWindow.postMessage({ type: "load-motion-image", ...payload }, window.location.origin);
+    } else {
+      pendingMotionGifPayload = payload;
+    }
+  }
 });
 
 el.clearBtn.addEventListener("click", resetAll);

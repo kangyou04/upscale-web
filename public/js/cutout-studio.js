@@ -362,7 +362,7 @@ function canvasToPngBlob(canvas) {
   });
 }
 
-export async function extractCutoutBboxFromBlob(cutoutBlob) {
+async function extractCutoutBboxFromBlob(cutoutBlob) {
   const bmp = await createImageBitmap(cutoutBlob);
   try {
     // Scan at up to 1024px max side for fast (<6ms) bounding-box detection, then map back to native coords

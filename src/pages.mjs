@@ -1,5 +1,6 @@
 import { COPY, HREFLANG, HTML_LANG, LANG_PATHS, SUPPORTED_LANGS } from "./i18n.mjs";
 import { ORT_VERSION } from "./ort-version.mjs";
+import { I18N as MOTION_GIF_I18N } from "../public/motion-gif/i18n.js";
 
 function escapeHtml(value) {
   return String(value)
@@ -1001,6 +1002,70 @@ export function rewriteMotionGifSeoHtml({ html, slug, lang = "ko", origin }) {
     /<a href="\/" data-i18n="footerHome">[\s\S]*?<\/a>/i,
     `<a href="${safeLang === "ko" ? "/" : `/${safeLang}`}" data-i18n="footerHome">${escapeHtml(safeLang === "ko" ? "AI 사진 업스케일 · 누끼" : safeLang === "ja" ? "AI画像高画質化・背景透過" : safeLang === "zh" ? "AI 图片放大与抠图" : "AI Photo Upscale & Cutout")}</a>`,
   );
+  out = replaceSafe(
+    out,
+    /<link\s+rel="manifest"\s+href="\/manifest\.webmanifest"\s*\/?>/i,
+    `<link rel="manifest" href="/manifest.webmanifest?lang=${safeLang}" />`,
+  );
+  out = out.replace(
+    /<a\s+href="(\/[^"?]+)"\s+data-substudio-link="([^"]+)"/gi,
+    (_, _oldHref, base) => `<a href="${base}?lang=${safeLang}" data-substudio-link="${base}"`,
+  );
+  const mgDict = MOTION_GIF_I18N[safeLang] || MOTION_GIF_I18N.ko;
+  const heroOverrideKeys = new Set(["heroBadge", "heroTitlePre", "heroTitleAccent", "heroTitlePost", "heroDesc"]);
+  out = out.replace(
+    /<([a-z0-9]+)\b([^>]*?\sdata-i18n="([A-Za-z0-9_]+)"[^>]*)>([\s\S]*?)<\/\1>/gi,
+    (full, tag, attrs, key) => {
+      if (heroOverrideKeys.has(key)) return full;
+      const translated = mgDict[key];
+      if (typeof translated !== "string") return full;
+      return `<${tag}${attrs}>${escapeHtml(translated)}</${tag}>`;
+    },
+  );
+  if (typeof mgDict.backStudio === "string") {
+    out = replaceSafe(
+      out,
+      /<a class="brand" href="\/" data-i18n="backStudio">[\s\S]*?<\/a>/i,
+      `<a class="brand" href="${safeLang === "ko" ? "/" : `/${safeLang}`}" data-i18n="backStudio">${escapeHtml(mgDict.backStudio)}</a>`,
+    );
+  }
+  if (typeof mgDict.capPlaceholder === "string") {
+    out = replaceSafe(
+      out,
+      /id="inp-caption"([^>]*?)placeholder="[^"]*"/i,
+      `id="inp-caption"$1placeholder="${escapeHtml(mgDict.capPlaceholder)}"`,
+    );
+  }
+  const initialStageTitle =
+    tool.mode === "frame"
+      ? mgDict.frameTitle
+      : tool.mode === "gif2vid"
+        ? mgDict.gif2vidTitle
+        : tool.mode === "video"
+          ? mgDict.videoPresetTitle
+          : (mgDict.presets?.bounce?.[0] || "Motion GIF");
+  const initialStageMeta =
+    tool.mode === "frame"
+      ? mgDict.frameWaiting
+      : tool.mode === "gif2vid"
+        ? mgDict.gif2vidWaiting
+        : tool.mode === "video"
+          ? mgDict.videoWaiting
+          : "512×512 · 20fps · 128c · GIF";
+  out = replaceSafe(out, /<h2 id="active-preset-name">[\s\S]*?<\/h2>/i, `<h2 id="active-preset-name">${escapeHtml(initialStageTitle)}</h2>`);
+  out = replaceSafe(out, /<span id="stage-meta" class="mono stage-meta">[\s\S]*?<\/span>/i, `<span id="stage-meta" class="mono stage-meta">${escapeHtml(initialStageMeta)}</span>`);
+  if (typeof mgDict.multiCountTpl === "string") {
+    const countTxt = mgDict.multiCountTpl.replace("{n}", "0").replace("{max}", "20");
+    out = replaceSafe(out, /<strong id="filmstrip-count">[\s\S]*?<\/strong>/i, `<strong id="filmstrip-count">${escapeHtml(countTxt)}</strong>`);
+  }
+  if (typeof mgDict.multiSummaryUniform === "string") {
+    const sumTxt = mgDict.multiSummaryUniform.replace("{n}", "3").replace("{total}", "1.20").replace("{each}", "0.40");
+    out = replaceSafe(
+      out,
+      /<span id="multi-timing-summary" class="mono multi-summary-text">[\s\S]*?<\/span>/i,
+      `<span id="multi-timing-summary" class="mono multi-summary-text">${escapeHtml(sumTxt)}</span>`,
+    );
+  }
   return out;
 }
 
@@ -1014,7 +1079,7 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
   const ogImagePath = seoTool ? seoTool.ogImage : (APP_OG_IMAGES[appParam] || "/assets/demo-hd.jpg");
   const extraCopy = {
     ko: {
-      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI 지우개 · 메타데이터`,
+      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI 지우개 · 용량 압축 · 메타데이터`,
       eraserTitle: "AI 이미지 지우개 (영역·인물 제거)",
       eraserBadge: "무료 무제한",
       eraserDesc: "사진 속 원치 않는 인물(행인)·물체·로고·텍스트·잡티를 브러시로 문질러 개별 영역만 깔끔하게 지웁니다. 여러 곳을 동시에 칠해도 각 영역을 512×512로 따로 정밀 복원하고 나머지 원본 화질은 100% 그대로 보존합니다.",
@@ -1037,7 +1102,7 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       a6: "네. 프로그램(.exe)이나 확장프로그램 설치, 회원가입 없이 웹 브라우저에서 곧바로 실행됩니다. 처음 접속할 때는 불필요한 데이터를 미리 받지 않으며, 실행한 기능만 브라우저 내부에 자동 캐시되어 다음부터는 대기 없이 즉시 작동합니다.",
     },
     en: {
-      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI Eraser · Metadata`,
+      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI Eraser · Compress · Metadata`,
       eraserTitle: "AI Eraser",
       eraserBadge: "Free & Unlimited",
       eraserDesc: "Brush over unwanted logos, text, date stamps, or blemishes — or use one-click Auto Corner Mark. Only the masked area is inpainted with a 512×512 context crop while unmasked pixels stay 100% lossless.",
@@ -1105,7 +1170,7 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiAnimeInitLabel: "Preparing Anime & Illustration engine...",
     },
     ja: {
-      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI消しゴム · メタデータ`,
+      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI消しゴム · 容量圧縮 · メタデータ`,
       eraserTitle: "AI画像消しゴム（人物・不要物・ロゴ除去）",
       eraserBadge: "無料無制限",
       eraserDesc: "写真に写り込んだ不要な人物・通行人・ロゴ・文字・シミをブラシでなぞるだけで自然に消去します。複数箇所を塗っても各領域を512×512で個別補完し、それ以外の元画質を100%保持します。",
@@ -1173,7 +1238,7 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       uiAnimeInitLabel: "アニメ・イラスト高画質エンジンを準備中...",
     },
     zh: {
-      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI 橡皮擦 · 元数据`,
+      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI 橡皮擦 · 图片压缩 · 元数据`,
       eraserTitle: "AI 图片橡皮擦（消除人物·物体·水印）",
       eraserBadge: "免费无限制",
       eraserDesc: "用画笔涂抹照片中多余的路人、物体、标志、文字或瑕疵即可无痕消除。同时涂抹多处时每块区域均按 512×512 独立修复，未涂抹部分原图画质 100% 保留。",
@@ -1551,11 +1616,11 @@ ${head}
           <span class="brand-icon brand-icon--voice" aria-hidden="true">IG</span>
           <span>${lang === "ko" ? "Ideogram 4.6" : "Ideogram 4.6"}</span>
         </a>
-        <a class="brand brand-tab" href="/motion-gif/?lang=${lang}" title="${lang === "ko" ? "사진·누끼·동영상을 움직이는 GIF 스티커·움짤로 변환" : "Turn photos, cutouts, and videos into animated GIFs"}">
+        <a class="brand brand-tab" href="/motion-gif/?lang=${lang}" data-app-tab="motion-gif" role="tab" aria-selected="false" title="${lang === "ko" ? "사진·누끼·동영상을 움직이는 GIF 스티커·움짤로 변환" : "Turn photos, cutouts, and videos into animated GIFs"}">
           <span class="brand-icon brand-icon--voice" aria-hidden="true">GIF</span>
           <span>${lang === "ko" ? "GIF 모션" : lang === "ja" ? "GIFモーション" : lang === "zh" ? "GIF 动图" : "GIF Motion"}</span>
         </a>
-        <a class="brand brand-tab" href="/depth-3d/?lang=${lang}" title="${lang === "ko" ? "사진 1장을 3D 입체 패럴랙스 영상으로 변환" : "Turn a single photo into a 3D depth parallax video"}">
+        <a class="brand brand-tab" href="/depth-3d/?lang=${lang}" data-app-tab="depth-3d" role="tab" aria-selected="false" title="${lang === "ko" ? "사진 1장을 3D 입체 패럴랙스 영상으로 변환" : "Turn a single photo into a 3D depth parallax video"}">
           <span class="brand-icon brand-icon--voice" aria-hidden="true">2.5D</span>
           <span>${lang === "ko" ? "3D 입체 사진" : lang === "ja" ? "3D立体写真" : lang === "zh" ? "3D 立体照" : "3D Photo"}</span>
         </a>
@@ -1648,7 +1713,7 @@ ${head}
             <div class="stage-frame" id="stage-frame">
               <div class="stage-single" id="stage-single" hidden>
                 <img id="source-preview" alt="${escapeHtml(t.beforeLabel)}">
-                <canvas id="eraser-canvas" class="eraser-canvas" hidden aria-label="AI 지우개 마스크 브러시"></canvas>
+                <canvas id="eraser-canvas" class="eraser-canvas" hidden aria-label="${escapeHtml(lang === "ko" ? "AI 지우개 마스크 브러시" : lang === "ja" ? "AI消しゴムのマスクブラシ" : lang === "zh" ? "AI 橡皮擦涂抹画布" : "AI Eraser mask brush")}"></canvas>
                 <div id="eraser-cursor" class="eraser-cursor" hidden aria-hidden="true"></div>
               </div>
 
@@ -1693,94 +1758,110 @@ ${head}
             </div>
 
             <div class="stage-toolbar" id="stage-toolbar">
-              <div class="stage-meta">
-                <div class="stage-specs num" id="stage-specs">${escapeHtml(initialDemoSpecs)}</div>
-                <div class="stage-zoom-hint">${escapeHtml(t.zoomHint)}</div>
-              </div>
-              <div class="stage-buttons">
-                <div class="zoom-group" role="group" aria-label="${escapeHtml(t.zoomResetAria)}">
-                  <button type="button" class="tool-btn tool-btn--icon" id="zoom-out-btn" aria-label="${escapeHtml(t.zoomOutAria)}" disabled>−</button>
-                  <button type="button" class="tool-btn tool-btn--zoom num" id="zoom-reset-btn" aria-label="${escapeHtml(t.zoomResetAria)}">100%</button>
-                  <button type="button" class="tool-btn tool-btn--icon" id="zoom-in-btn" aria-label="${escapeHtml(t.zoomInAria)}">+</button>
+              <div class="stage-toolbar-main">
+                <div class="stage-meta">
+                  <div class="stage-specs num" id="stage-specs">${escapeHtml(initialDemoSpecs)}</div>
+                  <div class="stage-zoom-hint">${escapeHtml(t.zoomHint)}</div>
                 </div>
-                <button type="button" class="tool-btn" id="loupe-toggle-btn" disabled>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="11" cy="11" r="7"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                  </svg>
-                  <span>${escapeHtml(t.btnLoupe)}</span>
-                </button>
-                <button type="button" class="tool-btn" id="fullscreen-btn">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="15 3 21 3 21 9"></polyline>
-                    <polyline points="9 21 3 21 3 15"></polyline>
-                    <line x1="21" y1="3" x2="14" y2="10"></line>
-                    <line x1="3" y1="21" x2="10" y2="14"></line>
-                  </svg>
-                  <span id="fullscreen-label">${escapeHtml(t.btnFullscreen)}</span>
-                </button>
-                <div class="save-group" id="save-group">
-                  <span class="save-format-wrap">
-                    <select id="save-format-select" class="save-format-select" aria-label="Format">
-                      <option value="png" selected>PNG</option>
-                      <option value="jpg">JPG</option>
-                      <option value="webp">WebP</option>
-                    </select>
-                  </span>
-                  <button type="button" class="tool-btn tool-btn--save" id="download-btn" disabled>
+                <div class="stage-buttons">
+                  <div class="zoom-group" role="group" aria-label="${escapeHtml(t.zoomResetAria)}">
+                    <button type="button" class="tool-btn tool-btn--icon" id="zoom-out-btn" aria-label="${escapeHtml(t.zoomOutAria)}" disabled>−</button>
+                    <button type="button" class="tool-btn tool-btn--zoom num" id="zoom-reset-btn" aria-label="${escapeHtml(t.zoomResetAria)}">100%</button>
+                    <button type="button" class="tool-btn tool-btn--icon" id="zoom-in-btn" aria-label="${escapeHtml(t.zoomInAria)}">+</button>
+                  </div>
+                  <button type="button" class="tool-btn" id="loupe-toggle-btn" disabled>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="7 10 12 15 17 10"></polyline>
-                      <line x1="12" y1="15" x2="12" y2="3"></line>
+                      <circle cx="11" cy="11" r="7"></circle>
+                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
-                    <span id="download-btn-label">${escapeHtml(t.btnDownload)}</span>
+                    <span>${escapeHtml(t.btnLoupe)}</span>
+                  </button>
+                  <button type="button" class="tool-btn" id="fullscreen-btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="15 3 21 3 21 9"></polyline>
+                      <polyline points="9 21 3 21 3 15"></polyline>
+                      <line x1="21" y1="3" x2="14" y2="10"></line>
+                      <line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                    <span id="fullscreen-label">${escapeHtml(t.btnFullscreen)}</span>
+                  </button>
+                  <button type="button" class="tool-btn" id="clear-btn" disabled>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                      <polyline points="3 3 3 8 8 8"></polyline>
+                    </svg>
+                    <span>${escapeHtml(t.btnClear)}</span>
+                  </button>
+                  <div class="save-group" id="save-group">
+                    <span class="save-format-wrap">
+                      <select id="save-format-select" class="save-format-select" aria-label="Format">
+                        <option value="png" selected>PNG</option>
+                        <option value="jpg">JPG</option>
+                        <option value="webp">WebP</option>
+                      </select>
+                    </span>
+                    <button type="button" class="tool-btn tool-btn--save" id="download-btn" disabled>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                      </svg>
+                      <span id="download-btn-label">${escapeHtml(t.btnDownload)}</span>
+                    </button>
+                  </div>
+                  <button type="button" class="tool-btn tool-btn--compare" id="save-compare-btn" disabled title="${escapeHtml(ex.uiSaveCompareTitle)}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                      <line x1="12" y1="3" x2="12" y2="21"></line>
+                      <polyline points="8 10 6 12 8 14"></polyline>
+                      <polyline points="16 10 18 12 16 14"></polyline>
+                    </svg>
+                    <span>${escapeHtml(ex.uiSaveCompare)}</span>
                   </button>
                 </div>
-                <button type="button" class="tool-btn tool-btn--compare" id="save-compare-btn" disabled title="${escapeHtml(ex.uiSaveCompareTitle)}">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="3" width="18" height="18" rx="2"></rect>
-                    <line x1="12" y1="3" x2="12" y2="21"></line>
-                    <polyline points="8 10 6 12 8 14"></polyline>
-                    <polyline points="16 10 18 12 16 14"></polyline>
-                  </svg>
-                  <span>${escapeHtml(ex.uiSaveCompare)}</span>
-                </button>
-                <button type="button" class="tool-btn" id="send-to-compress-btn" disabled title="${escapeHtml(ex.uiSendCompressTitle)}">
-                  <span>${escapeHtml(ex.uiSendCompress)}</span>
-                </button>
-                <button type="button" class="tool-btn" id="send-to-camera-btn" disabled title="${escapeHtml(ex.uiSendCameraTitle)}">
-                  <span>${escapeHtml(ex.uiSendCamera)}</span>
-                </button>
-                <a class="tool-btn" id="send-to-depth3d-btn" href="/depth-3d/?lang=${lang}" title="${lang === "ko" ? "사진 1장을 Three.js 3D 입체 패럴랙스 영상으로 변환" : "Turn 1 photo into a 3D depth parallax video"}">
-                  <span>${lang === "ko" ? "3D 입체 영상" : lang === "ja" ? "3D立体動画" : lang === "zh" ? "3D 立体视频" : "3D Depth Video"}</span>
-                </a>
-                <a class="tool-btn" id="send-to-motion-gif-btn" href="/motion-gif/?lang=${lang}" title="${lang === "ko" ? "배경 제거·업스케일 결과를 움직이는 GIF 스티커로 바로 제작" : "Turn result into an animated GIF sticker"}">
-                  <span>${lang === "ko" ? "GIF 스티커" : lang === "ja" ? "GIFステッカー" : lang === "zh" ? "GIF 贴纸" : "GIF Sticker"}</span>
-                </a>
-                <button type="button" class="tool-btn" id="clear-btn" disabled>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-                    <polyline points="3 3 3 8 8 8"></polyline>
-                  </svg>
-                  <span>${escapeHtml(t.btnClear)}</span>
-                </button>
+              </div>
+              <div class="stage-handoff-row">
+                <span class="stage-handoff-label">${lang === "ko" ? "이어서 편집" : lang === "ja" ? "続けて編集" : lang === "zh" ? "继续处理" : "Next Step"}</span>
+                <div class="stage-handoff-pills">
+                  <button type="button" class="tool-btn tool-btn--compact" id="send-to-compress-btn" disabled title="${escapeHtml(ex.uiSendCompressTitle)}">
+                    <span>${escapeHtml(ex.uiSendCompress)}</span>
+                  </button>
+                  <a class="tool-btn tool-btn--compact" id="send-to-motion-gif-btn" href="/motion-gif/?lang=${lang}" title="${lang === "ko" ? "배경 제거·업스케일 결과를 움직이는 GIF 스티커로 바로 제작" : "Turn result into an animated GIF sticker"}">
+                    <span>${lang === "ko" ? "GIF 스티커" : lang === "ja" ? "GIFステッカー" : lang === "zh" ? "GIF 贴纸" : "GIF Sticker"}</span>
+                  </a>
+                  <a class="tool-btn tool-btn--compact" id="send-to-depth3d-btn" href="/depth-3d/?lang=${lang}" title="${lang === "ko" ? "사진 1장을 Three.js 3D 입체 패럴랙스 영상으로 변환" : "Turn 1 photo into a 3D depth parallax video"}">
+                    <span>${lang === "ko" ? "3D 입체 영상" : lang === "ja" ? "3D立体動画" : lang === "zh" ? "3D 立体视频" : "3D Depth Video"}</span>
+                  </a>
+                  <button type="button" class="tool-btn tool-btn--compact" id="send-to-camera-btn" disabled title="${escapeHtml(ex.uiSendCameraTitle)}">
+                    <span>${escapeHtml(ex.uiSendCamera)}</span>
+                  </button>
+                </div>
               </div>
             </div>
           </section>
 
           <aside class="control-board command-dock" aria-label="${escapeHtml(t.navStudio)}">
-            <div class="dock-primary-row">
-              <div class="dock-group dock-group--mode">
-                <div class="field-label">${escapeHtml(t.modeSectionLabel)}</div>
-                <div class="mode-track" role="radiogroup" aria-label="${escapeHtml(t.modeSectionLabel)}">
-                  <button type="button" class="mode-pill${initialMode === "upscale" ? " is-selected" : ""}" data-mode="upscale" role="radio" aria-checked="${initialMode === "upscale"}">${escapeHtml(t.modeUpscale)}</button>
-                  <button type="button" class="mode-pill${initialMode === "remove-bg" ? " is-selected" : ""}" data-mode="remove-bg" role="radio" aria-checked="${initialMode === "remove-bg"}">${escapeHtml(t.modeRemoveBg)}</button>
-                  <button type="button" class="mode-pill${initialMode === "erase" ? " is-selected" : ""}" data-mode="erase" role="radio" aria-checked="${initialMode === "erase"}">${escapeHtml(lang === "ko" ? "AI 지우개" : lang === "ja" ? "AI消しゴム" : lang === "zh" ? "AI消除" : "AI Eraser")}</button>
-                  <button type="button" class="mode-pill${initialMode === "compress" ? " is-selected" : ""}" data-mode="compress" role="radio" aria-checked="${initialMode === "compress"}">${escapeHtml(lang === "ko" ? "용량 압축" : lang === "ja" ? "容量圧縮" : lang === "zh" ? "图片压缩" : "Compress")}</button>
-                  <button type="button" class="mode-pill${initialMode === "metadata" ? " is-selected" : ""}" data-mode="metadata" role="radio" aria-checked="${initialMode === "metadata"}">${escapeHtml(lang === "ko" ? "메타데이터" : lang === "ja" ? "メタデータ" : lang === "zh" ? "元数据" : "Metadata")}</button>
-                </div>
+            <div class="dock-header-bar">
+              <div class="mode-track" role="radiogroup" aria-label="${escapeHtml(t.modeSectionLabel)}">
+                <button type="button" class="mode-pill${initialMode === "upscale" ? " is-selected" : ""}" data-mode="upscale" role="radio" aria-checked="${initialMode === "upscale"}">${escapeHtml(t.modeUpscale)}</button>
+                <button type="button" class="mode-pill${initialMode === "remove-bg" ? " is-selected" : ""}" data-mode="remove-bg" role="radio" aria-checked="${initialMode === "remove-bg"}">${escapeHtml(t.modeRemoveBg)}</button>
+                <button type="button" class="mode-pill${initialMode === "erase" ? " is-selected" : ""}" data-mode="erase" role="radio" aria-checked="${initialMode === "erase"}">${escapeHtml(lang === "ko" ? "AI 지우개" : lang === "ja" ? "AI消しゴム" : lang === "zh" ? "AI消除" : "AI Eraser")}</button>
+                <button type="button" class="mode-pill${initialMode === "compress" ? " is-selected" : ""}" data-mode="compress" role="radio" aria-checked="${initialMode === "compress"}">${escapeHtml(lang === "ko" ? "용량 압축" : lang === "ja" ? "容量圧縮" : lang === "zh" ? "图片压缩" : "Compress")}</button>
+                <button type="button" class="mode-pill${initialMode === "metadata" ? " is-selected" : ""}" data-mode="metadata" role="radio" aria-checked="${initialMode === "metadata"}">${escapeHtml(lang === "ko" ? "메타데이터" : lang === "ja" ? "メタデータ" : lang === "zh" ? "元数据" : "Metadata")}</button>
               </div>
 
+              <div class="dock-group--cta">
+                <button type="button" class="btn btn--primary" id="run-btn">
+                  <svg class="btn-spark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m12 3 1.9 5.8L20 10.7l-5.2 2.4L12 19l-2.8-5.9L4 10.7l6.1-1.9L12 3Z"></path>
+                  </svg>
+                  <span id="run-btn-label">${escapeHtml(t.runBtn)}</span>
+                </button>
+                <button type="button" class="btn btn--secondary" id="cancel-btn" hidden>${escapeHtml(t.cancelBtn)}</button>
+              </div>
+            </div>
+
+            <div class="dock-engine-row" id="dock-engine-row"${initialMode === "erase" || initialMode === "compress" || initialMode === "metadata" ? " hidden" : ""}>
               <div class="dock-group dock-group--engine">
                 <div class="field-label">${escapeHtml(t.engineSectionLabel)}</div>
                 <div class="engine-segmented" role="radiogroup" aria-label="${escapeHtml(t.engineSectionLabel)}">
@@ -1801,23 +1882,13 @@ ${head}
                 </div>
               </div>
 
-              <div class="dock-group dock-group--scale" id="scale-group">
+              <div class="dock-group dock-group--scale" id="scale-group"${initialMode === "upscale" ? "" : " hidden"}>
                 <div class="field-label">${escapeHtml(t.scaleSectionLabel)}</div>
                 <div class="scale-track" role="radiogroup" aria-label="${escapeHtml(t.scaleSectionLabel)}">
                   <button type="button" class="scale-pill" data-scale="1" role="radio" aria-checked="false" disabled>${escapeHtml(t.scale1)}</button>
                   <button type="button" class="scale-pill" data-scale="2" role="radio" aria-checked="false">${escapeHtml(t.scale2)}</button>
                   <button type="button" class="scale-pill is-selected" data-scale="4" role="radio" aria-checked="true">${escapeHtml(t.scale4)}</button>
                 </div>
-              </div>
-
-              <div class="dock-group dock-group--cta">
-                <button type="button" class="btn btn--primary" id="run-btn">
-                  <svg class="btn-spark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="m12 3 1.9 5.8L20 10.7l-5.2 2.4L12 19l-2.8-5.9L4 10.7l6.1-1.9L12 3Z"></path>
-                  </svg>
-                  <span id="run-btn-label">${escapeHtml(t.runBtn)}</span>
-                </button>
-                <button type="button" class="btn btn--secondary" id="cancel-btn" hidden>${escapeHtml(t.cancelBtn)}</button>
               </div>
             </div>
 
@@ -1830,27 +1901,6 @@ ${head}
               <span>${escapeHtml(t.ai20RemoteTransferNotice)}</span>
             </div>
 
-            <div class="dock-secondary-row">
-              <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
-              <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="${escapeHtml(t.dropTitle)}">
-                <span class="drop-icon-wrap" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="17 8 12 3 7 8"></polyline>
-                    <line x1="12" y1="3" x2="12" y2="15"></line>
-                  </svg>
-                </span>
-                <span class="drop-copy">
-                  <span class="drop-title">${escapeHtml(t.dropTitle)}</span>
-                  <span class="drop-hint">${escapeHtml(t.dropHint)}</span>
-                </span>
-              </div>
-              <div class="upload-actions">
-                <button type="button" class="btn btn--secondary" id="pick-file-btn">${escapeHtml(t.pickFileBtn)}</button>
-                <button type="button" class="btn btn--ghost" id="sample-btn">${escapeHtml(t.sampleBtn)}</button>
-              </div>
-            </div>
-
             <div class="dock-creativity-row" id="creativity-group" hidden>
               <div class="field-head">
                 <label class="field-label" for="creativity-input">${escapeHtml(t.creativityLabel)}</label>
@@ -1860,8 +1910,8 @@ ${head}
               <input id="creativity-input" class="range-input" type="range" min="0" max="8" step="1" value="4">
             </div>
 
-            <div class="dock-options-row" id="local-model-options">
-              <div class="option-group" id="upscale-model-group">
+            <div class="dock-options-row" id="local-model-options"${initialMode === "upscale" || initialMode === "remove-bg" ? "" : " hidden"}>
+              <div class="option-group" id="upscale-model-group"${initialMode === "upscale" ? "" : " hidden"}>
                 <span class="field-label">${lang === "ko" ? "화질 스타일 · 보정" : lang === "ja" ? "画質スタイル・補正" : lang === "zh" ? "画质风格与修复" : "Style & Enhance"}</span>
                 <div class="option-pills" role="radiogroup" aria-label="${lang === "ko" ? "업스케일 스타일" : "Upscale style"}">
                   <button type="button" class="option-pill is-selected" data-upscale-model="photo" role="radio" aria-checked="true">${lang === "ko" ? "실사 사진" : lang === "ja" ? "実写写真" : lang === "zh" ? "实拍照片" : "Photo"}</button>
@@ -1944,7 +1994,7 @@ ${head}
                   <button type="button" class="option-pill" data-compress-format="png" role="radio" aria-checked="false">${lang === "ko" ? "PNG (투명 경량화)" : lang === "ja" ? "PNG (透過軽量)" : lang === "zh" ? "PNG (透明轻量)" : "PNG (Quantized)"}</button>
                 </div>
                 <div class="compress-quality-wrap">
-                  <label class="field-label" for="compress-quality-input">${lang === "ko" ? "화질" : lang === "ja" ? "画質" : lang === "zh" ? "画质" : "Quality"}</label>
+                  <label class="field-label field-label--inline" for="compress-quality-input">${lang === "ko" ? "화질" : lang === "ja" ? "画質" : lang === "zh" ? "画质" : "Quality"}</label>
                   <input id="compress-quality-input" class="range-input compress-range" type="range" min="40" max="100" step="2" value="84">
                   <output class="num field-value" id="compress-quality-output">84%</output>
                 </div>
@@ -1958,7 +2008,7 @@ ${head}
                   <button type="button" class="option-pill" data-compress-target="500" role="radio" aria-checked="false">${lang === "ko" ? "500KB 이하" : lang === "ja" ? "500KB以下" : lang === "zh" ? "≤ 500KB" : "≤ 500 KB"}</button>
                   <button type="button" class="option-pill" data-compress-target="200" role="radio" aria-checked="false">${lang === "ko" ? "200KB 이하" : lang === "ja" ? "200KB以下" : lang === "zh" ? "≤ 200KB" : "≤ 200 KB"}</button>
                 </div>
-                <span class="field-label">${lang === "ko" ? "최대 크기" : lang === "ja" ? "最大解像度" : lang === "zh" ? "最大尺寸" : "Max Size"}</span>
+                <span class="field-label field-label--inline">${lang === "ko" ? "최대 크기" : lang === "ja" ? "最大解像度" : lang === "zh" ? "最大尺寸" : "Max Size"}</span>
                 <div class="option-pills" id="compress-edge-pills" role="radiogroup" aria-label="${lang === "ko" ? "최대 해상도 제한" : lang === "ja" ? "最大解像度制限" : lang === "zh" ? "最大尺寸限制" : "Max dimension"}">
                   <button type="button" class="option-pill is-selected" data-compress-edge="0" role="radio" aria-checked="true">${lang === "ko" ? "원본 해상도" : lang === "ja" ? "元の解像度" : lang === "zh" ? "原始分辨率" : "Original"}</button>
                   <button type="button" class="option-pill" data-compress-edge="2560" role="radio" aria-checked="false">2560px</button>
@@ -1968,14 +2018,14 @@ ${head}
               </div>
             </div>
 
-            <div class="dock-eraser-row" id="eraser-controls" hidden>
+            <div class="dock-eraser-row" id="eraser-controls"${initialMode === "erase" ? "" : " hidden"}>
               <div class="eraser-head">
                 <div class="eraser-brush-wrap">
                   <div class="eraser-tool-group" role="group" aria-label="${escapeHtml(ex.uiMaskTool)}">
                     <button type="button" class="tool-btn eraser-tool-btn is-selected" data-eraser-tool="paint" aria-pressed="true">🖌 ${escapeHtml(ex.uiPaint)}</button>
                     <button type="button" class="tool-btn eraser-tool-btn" data-eraser-tool="erase" aria-pressed="false">🩹 ${escapeHtml(ex.uiUnmask)}</button>
                   </div>
-                  <label class="field-label" for="eraser-brush-size">${escapeHtml(ex.uiSize)}</label>
+                  <label class="field-label field-label--inline" for="eraser-brush-size">${escapeHtml(ex.uiSize)}</label>
                   <input id="eraser-brush-size" class="range-input eraser-range" type="range" min="8" max="96" step="2" value="32">
                   <output class="num field-value" id="eraser-brush-val">32px</output>
                 </div>
@@ -1989,7 +2039,7 @@ ${head}
               <p class="eraser-hint">${escapeHtml(ex.uiEraserHint)}</p>
             </div>
 
-            <div class="dock-meta-row" id="metadata-controls" hidden>
+            <div class="dock-meta-row" id="metadata-controls"${initialMode === "metadata" ? "" : " hidden"}>
               <div class="meta-status-bar" id="meta-status-bar">
                 <span class="meta-badge" id="meta-risk-badge">${escapeHtml(ex.uiMetaEmpty)}</span>
                 <span class="meta-count num" id="meta-field-count"></span>
@@ -2011,6 +2061,27 @@ ${head}
                 <summary>${escapeHtml(ex.uiMetaRaw)}</summary>
                 <div class="meta-raw-list" id="meta-raw-list"></div>
               </details>
+            </div>
+
+            <div class="dock-secondary-row">
+              <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+              <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="${escapeHtml(t.dropTitle)}">
+                <span class="drop-icon-wrap" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                </span>
+                <span class="drop-copy">
+                  <span class="drop-title">${escapeHtml(t.dropTitle)}</span>
+                  <span class="drop-hint">${escapeHtml(t.dropHint)}</span>
+                </span>
+              </div>
+              <div class="upload-actions">
+                <button type="button" class="btn btn--secondary" id="pick-file-btn">${escapeHtml(t.pickFileBtn)}</button>
+                <button type="button" class="btn btn--ghost" id="sample-btn">${escapeHtml(t.sampleBtn)}</button>
+              </div>
             </div>
 
             <div class="dock-batch-row" id="batch-panel" hidden>
@@ -2138,6 +2209,14 @@ ${orderedEngineCardsHtml}
 
   <section id="ideogram-view" class="lyric-embed-section" hidden aria-label="Ideogram 4.6 Local Studio">
     <iframe id="ideogram-frame" class="lyric-embed-frame" title="Ideogram 4.6 Local Studio" loading="lazy"></iframe>
+  </section>
+
+  <section id="motion-gif-view" class="lyric-embed-section" hidden aria-label="GIF and Video Motion Studio">
+    <iframe id="motion-gif-frame" class="lyric-embed-frame" title="GIF and Video Motion Studio" loading="lazy"></iframe>
+  </section>
+
+  <section id="depth3d-view" class="lyric-embed-section" hidden aria-label="3D Depth Photo Studio">
+    <iframe id="depth3d-frame" class="lyric-embed-frame" title="3D Depth Photo Studio" loading="lazy"></iframe>
   </section>
 
   <div class="container" id="sponsor-slot-main" hidden></div>
