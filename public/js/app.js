@@ -195,9 +195,12 @@ const el = {
   loupeCanvases: [document.getElementById("loupe-ref-canvas"), document.getElementById("loupe-res-canvas")],
 };
 
+const VALID_INITIAL_MODES = new Set(["upscale", "remove-bg", "erase", "metadata"]);
+const INITIAL_MODE = VALID_INITIAL_MODES.has(CONFIG.initialMode) ? CONFIG.initialMode : "upscale";
+
 const state = {
-  mode: "upscale",
-  lastResultMode: "upscale",
+  mode: INITIAL_MODE,
+  lastResultMode: INITIAL_MODE,
   engine: "webgpu",
   scale: 4,
   upscaleModel: "photo",
@@ -320,18 +323,25 @@ function showDemoShowcase() {
   el.compareStage.hidden = false;
   el.compareBefore.src = CONFIG.demoImageUrl;
   el.compareAfter.src = CONFIG.demoImageUrl;
-  el.compareBefore.classList.add("compare-img--demo-blur");
-  el.compareTagLeft.textContent = T.demoBeforeLabel;
-  el.compareTagRight.textContent = T.demoAfterLabel;
+  const isSeoToolDemo = Boolean(CONFIG.seoMeta) && state.mode === INITIAL_MODE && state.mode !== "upscale";
+  el.compareBefore.classList.toggle("compare-img--demo-blur", !isSeoToolDemo);
+  el.compareTagLeft.textContent = isSeoToolDemo ? T.beforeLabel : T.demoBeforeLabel;
+  el.compareTagRight.textContent = isSeoToolDemo ? T.afterLabel : T.demoAfterLabel;
+  el.compareDemoBanner.textContent = isSeoToolDemo ? CONFIG.seoMeta.demoBanner : T.demoBanner;
   el.compareDemoBanner.hidden = false;
-  el.stageSpecs.textContent = T.demoSpecs;
-  setComparePosition(50);
+  el.stageSpecs.textContent = isSeoToolDemo ? CONFIG.seoMeta.demoSpecs : T.demoSpecs;
+  setComparePosition(isSeoToolDemo ? 0 : 50);
 }
 
 function updateExpectedSpecs() {
   if (!state.sourceBitmap) {
     if (state.isDemoShowcase) {
-      el.stageSpecs.textContent = T.demoSpecs;
+      const isSeoToolDemo = Boolean(CONFIG.seoMeta) && state.mode === INITIAL_MODE && state.mode !== "upscale";
+      el.stageSpecs.textContent = isSeoToolDemo ? CONFIG.seoMeta.demoSpecs : T.demoSpecs;
+      el.compareDemoBanner.textContent = isSeoToolDemo ? CONFIG.seoMeta.demoBanner : T.demoBanner;
+      el.compareBefore.classList.toggle("compare-img--demo-blur", !isSeoToolDemo);
+      el.compareTagLeft.textContent = isSeoToolDemo ? T.beforeLabel : T.demoBeforeLabel;
+      el.compareTagRight.textContent = isSeoToolDemo ? T.afterLabel : T.demoAfterLabel;
     }
     return;
   }
@@ -411,9 +421,9 @@ function syncEngineControls() {
   }
   if (el.runBtnLabel) {
     el.runBtnLabel.textContent = isMeta
-      ? (CONFIG.lang === "ko" ? "메타데이터 완전 삭제" : "Strip All Metadata")
+      ? (CONFIG.uiExtra?.runBtnMeta || "Strip All Metadata")
       : isErase
-        ? (CONFIG.lang === "ko" ? "AI 지우개 실행" : "Erase Marked Area")
+        ? (CONFIG.uiExtra?.runBtnErase || "Erase Marked Area")
         : (isBg ? T.runBtnBg : T.runBtn);
   }
 
@@ -603,9 +613,7 @@ async function runUpscale() {
   const isMeta = state.mode === "metadata";
   if (isErase && !eraserState.hasMask) {
     showNotice(
-      CONFIG.lang === "ko"
-        ? "지울 영역을 사진 위에서 빨간 브러시로 칠하거나 '✦ 우하단 마크 자동 선택'을 먼저 눌러주세요."
-        : "Paint over the area to remove or click Auto Corner Mark first.",
+      CONFIG.uiExtra?.errNeedMask || "Paint over the area to remove or click Auto Corner Mark first.",
       true,
     );
     return;
@@ -624,9 +632,9 @@ async function runUpscale() {
   setBusy(true);
   setProgress(
     isMeta
-      ? (CONFIG.lang === "ko" ? "EXIF · GPS · AI 메타데이터 완전 삭제 중..." : "Stripping all metadata...")
+      ? (CONFIG.uiExtra?.runStripMeta || "Stripping all metadata...")
       : isErase
-        ? (CONFIG.lang === "ko" ? "AI 지우개 준비 중..." : "Preparing AI Eraser...")
+        ? (CONFIG.uiExtra?.runEraserPrep || "Preparing AI Eraser...")
         : (isBg ? T.runningBgDownload : T.runningInit),
     isMeta ? 40 : 4,
     isMeta ? "40%" : "4%",
@@ -1175,8 +1183,8 @@ const shareAppButtons = [...document.querySelectorAll("[data-share-app]")];
 
 function getSharePayload() {
   const url = `${window.location.origin}${window.location.pathname}${window.location.search}`;
-  const title = document.title || T.pageTitle;
-  const text = T.shareText || title;
+  const title = document.title || CONFIG.seoMeta?.title || T.pageTitle;
+  const text = (activeAppTab === "upscale" && CONFIG.seoMeta?.shareDesc) ? CONFIG.seoMeta.shareDesc : (T.shareText || title);
   return { url, title, text };
 }
 
@@ -1213,8 +1221,10 @@ function openShareModal() {
   };
   if (shareTitleEl) {
     const custom = CONFIG.lang === "ko" ? tabShareMeta[activeAppTab] : null;
-    shareTitleEl.textContent = custom ? custom[0] : (T.shareTitle || title);
-    if (shareDescEl) shareDescEl.textContent = custom ? custom[1] : (T.shareDesc || text);
+    const seoDefaultTitle = activeAppTab === "upscale" ? CONFIG.seoMeta?.shareTitle : null;
+    const seoDefaultDesc = activeAppTab === "upscale" ? CONFIG.seoMeta?.shareDesc : null;
+    shareTitleEl.textContent = custom ? custom[0] : (seoDefaultTitle || T.shareTitle || title);
+    if (shareDescEl) shareDescEl.textContent = custom ? custom[1] : (seoDefaultDesc || T.shareDesc || text);
   }
   const encUrl = encodeURIComponent(url);
   const encText = encodeURIComponent(text);

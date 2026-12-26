@@ -28,7 +28,7 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script>(function(){try{var p=new URLSearchParams(location.search);if(p.get("embed")==="1")document.documentElement.dataset.embed="1";var t=localStorage.getItem("ai-photo-upscale.theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){}})();</script>
-  <script>(function(){if(window.self!==window.top)return;var s=document.createElement("script");s.defer=true;s.src="https://cloud.umami.is/script.js";s.dataset.websiteId="0700b38c-729c-49a8-9ea6-ea8f18407206";document.head.appendChild(s);})();</script>
+  <script>(function(){if(window.self!==window.top||location.hostname==="127.0.0.1"||location.hostname==="localhost")return;var s=document.createElement("script");s.defer=true;s.src="https://cloud.umami.is/script.js";s.dataset.websiteId="0700b38c-729c-49a8-9ea6-ea8f18407206";document.head.appendChild(s);})();</script>
 </head>
 <body>
   <header class="topbar">
@@ -425,6 +425,12 @@
         <span data-i18n="footerCopy">Zero Work Studio · 무료 무제한 브라우저 GIF · 스티커 모션 메이커</span>
         <div class="mini-footer-links">
           <a href="/" data-i18n="footerHome">AI 사진 업스케일 · 누끼</a>
+          <a href="/remove-bg" data-seo-link="remove-bg" data-i18n="linkRemoveBg">무료 배경 제거</a>
+          <a href="/ai-eraser" data-seo-link="ai-eraser" data-i18n="linkAiEraser">AI 이미지 지우개</a>
+          <a href="/photo-metadata" data-seo-link="photo-metadata" data-i18n="linkPhotoMeta">메타데이터 삭제</a>
+          <a href="/gif-to-mp4" data-seo-link="gif-to-mp4" data-i18n="linkGifToMp4">GIF → MP4 변환</a>
+          <a href="/video-to-gif" data-seo-link="video-to-gif" data-i18n="linkVideoToGif">동영상 → GIF</a>
+          <a href="/photo-to-gif" data-seo-link="photo-to-gif" data-i18n="linkPhotoToGif">여러 장 사진 → GIF</a>
           <a href="/privacy" data-i18n="footerPrivacy">개인정보처리방침</a>
           <a href="/licenses" data-i18n="footerLicenses">오픈소스 라이선스</a>
         </div>

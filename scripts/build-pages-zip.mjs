@@ -12,15 +12,16 @@ await mkdir(outDir, { recursive: true });
 await cp(path.join(root, "public"), outDir, { recursive: true });
 
 // Bundle worker.mjs + src/*.mjs into a single self-contained _worker.js for Cloudflare Pages
+const importRe = /^import\s+(?:[\s\S]*?\s+from\s+)?["'][^"']+["'];?\r?\n/gm;
 const ortVersionSrc = (await readFile(path.join(root, "src", "ort-version.mjs"), "utf8"))
   .replace(/^export\s+/gm, "");
 const i18nSrc = (await readFile(path.join(root, "src", "i18n.mjs"), "utf8"))
   .replace(/^export\s+/gm, "");
 const pagesSrc = (await readFile(path.join(root, "src", "pages.mjs"), "utf8"))
-  .replace(/^import\s+.*?;?\r?\n/gm, "")
+  .replace(importRe, "")
   .replace(/^export\s+/gm, "");
 const workerSrc = (await readFile(path.join(root, "worker.mjs"), "utf8"))
-  .replace(/^import\s+.*?;?\r?\n/gm, "");
+  .replace(importRe, "");
 
 const bundledWorker = [
   "// Auto-bundled Cloudflare Pages _worker.js",

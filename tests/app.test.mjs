@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import worker from "../worker.mjs";
 import { COPY, detectPreferredLang, resolveLangFromPath } from "../src/i18n.mjs";
 import { inspectImageMetadata } from "../public/js/metadata-inspector.js";
 import { clampDelaySec, summarizeMultiTiming } from "../public/motion-gif/timing.js";
 import { decodeGifBytesFallback } from "../public/motion-gif/gif-decoder.js";
-import { I18N as MOTION_GIF_I18N } from "../public/motion-gif/i18n.js";
+import { I18N as MOTION_GIF_I18N, SEO_LANDING_COPY } from "../public/motion-gif/i18n.js";
 
 const ENV = {
   SITE_ORIGIN: "https://upscale.example.com",
@@ -552,4 +555,131 @@ test("gif-decoder fallback decodes a multi-frame animated GIF89a with exact colo
   // Pixel (0,0) of frame 0 is red, frame 1 is blue
   assert.deepEqual(Array.from(decoded.frames[0].rgba.slice(0, 4)), [255, 0, 0, 255]);
   assert.deepEqual(Array.from(decoded.frames[1].rgba.slice(0, 4)), [0, 0, 255, 255]);
+});
+
+test("dedicated SEO tool routes serve unique localized metadata, initial modes, sitemap entries, and 404 boundaries", async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const motionHtml = fs.readFileSync(path.join(testDir, "..", "public", "motion-gif", "index.html"), "utf8");
+  const mockEnv = {
+    ...ENV,
+    ASSETS: {
+      async fetch(req) {
+        const u = new URL(req.url);
+        if (u.pathname === "/motion-gif/index.html") {
+          return new Response(motionHtml, {
+            status: 200,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    },
+  };
+
+  // Home-backed SEO routes (unique title, canonical, hreflang, initialMode, H1)
+  const homeChecks = [
+    ["/remove-bg", "remove-bg", "배경 제거", "https://upscale.example.com/remove-bg", "/en/remove-bg"],
+    ["/en/ai-eraser", "erase", "Eraser", "https://upscale.example.com/en/ai-eraser", "/ja/ai-eraser"],
+    ["/ja/photo-metadata", "metadata", "EXIF", "https://upscale.example.com/ja/photo-metadata", "/zh/photo-metadata"],
+  ];
+  const titles = new Set();
+  for (const [route, mode, keyword, canonical, altHref] of homeChecks) {
+    const res = await worker.fetch(new Request(`https://upscale.example.com${route}`), mockEnv);
+    assert.equal(res.status, 200, `Expected 200 for ${route}`);
+    const html = await res.text();
+    const titleMatch = html.match(/<title>([^<]+)<\/title>/);
+    assert.ok(titleMatch && titleMatch[1].includes(keyword), `Title missing keyword for ${route}`);
+    assert.ok(!titles.has(titleMatch[1]), `Duplicate title for ${route}`);
+    titles.add(titleMatch[1]);
+    assert.ok(html.includes(`<link rel="canonical" href="${canonical}">`), `Missing canonical for ${route}`);
+    assert.ok(html.includes(`href="https://upscale.example.com${altHref}"`), `Missing hreflang alt for ${route}`);
+    assert.ok(html.includes(`"initialMode":"${mode}"`), `Missing initialMode ${mode} for ${route}`);
+    assert.ok(html.includes("<h1>") && html.includes(keyword), `Missing localized H1 for ${route}`);
+  }
+
+  // Motion-GIF-backed SEO routes
+  const gifChecks = [
+    ["/gif-to-mp4", "gif2vid", "ko", "MP4", "https://upscale.example.com/gif-to-mp4"],
+    ["/en/video-to-gif", "video", "en", "Video to GIF", "https://upscale.example.com/en/video-to-gif"],
+    ["/zh/photo-to-gif", "multi", "zh", "多张图片合成 GIF", "https://upscale.example.com/zh/photo-to-gif"],
+  ];
+  for (const [route, mode, lang, keyword, canonical] of gifChecks) {
+    const res = await worker.fetch(new Request(`https://upscale.example.com${route}`), mockEnv);
+    assert.equal(res.status, 200, `Expected 200 for ${route}`);
+    const html = await res.text();
+    const titleMatch = html.match(/<title>([^<]+)<\/title>/);
+    assert.ok(titleMatch && titleMatch[1].includes(keyword), `Title missing keyword for ${route}`);
+    assert.ok(!titles.has(titleMatch[1]), `Duplicate title for ${route}`);
+    titles.add(titleMatch[1]);
+    assert.ok(html.includes('<base href="/motion-gif/" />'), `Missing base href for ${route}`);
+    assert.ok(html.includes(`data-initial-mode="${mode}"`), `Missing data-initial-mode for ${route}`);
+    assert.ok(html.includes(`data-ssr-lang="${lang}"`), `Missing data-ssr-lang for ${route}`);
+    assert.ok(html.includes(`<link rel="canonical" href="${canonical}" />`), `Missing canonical for ${route}`);
+    assert.ok(html.includes('"@type":"FAQPage"'), `Missing FAQPage JSON-LD for ${route}`);
+    assert.ok(html.includes('data-seo-faq="1"'), `Missing matching SSR FAQ HTML body for ${route}`);
+    assert.ok(html.includes('property="og:locale"'), `Missing og:locale for ${route}`);
+  }
+
+  // Trailing slash normalizes to canonical without slash
+  const slashRes = await worker.fetch(new Request("https://upscale.example.com/gif-to-mp4/"), mockEnv);
+  assert.equal(slashRes.status, 200);
+  const slashHtml = await slashRes.text();
+  assert.ok(slashHtml.includes('<link rel="canonical" href="https://upscale.example.com/gif-to-mp4" />'));
+
+  // Unknown paths return 404 safely
+  for (const bad of ["/en/unknown-tool", "/remove-bg/evil", "/gif-to-mp4/extra"]) {
+    const badRes = await worker.fetch(new Request(`https://upscale.example.com${bad}`), mockEnv);
+    assert.equal(badRes.status, 404, `Expected 404 for ${bad}`);
+  }
+
+  // Sitemap includes all 6 slugs x 4 languages (24 URLs)
+  const smRes = await worker.fetch(new Request("https://upscale.example.com/sitemap.xml"), mockEnv);
+  const smXml = await smRes.text();
+  for (const slug of ["remove-bg", "ai-eraser", "photo-metadata", "gif-to-mp4", "video-to-gif", "photo-to-gif"]) {
+    for (const prefix of ["", "/en", "/ja", "/zh"]) {
+      assert.ok(smXml.includes(`<loc>https://upscale.example.com${prefix}/${slug}</loc>`), `Sitemap missing ${prefix}/${slug}`);
+    }
+  }
+
+  // Motion-GIF SEO_LANDING_COPY 4-lang key parity & FAQ coverage
+  for (const slug of ["gif-to-mp4", "video-to-gif", "photo-to-gif"]) {
+    const koKeys = Object.keys(SEO_LANDING_COPY[slug].ko).sort();
+    for (const lang of ["ko", "en", "ja", "zh"]) {
+      assert.deepEqual(Object.keys(SEO_LANDING_COPY[slug][lang]).sort(), koKeys, `SEO_LANDING_COPY mismatch ${slug}/${lang}`);
+      assert.ok(Array.isArray(SEO_LANDING_COPY[slug][lang].faq) && SEO_LANDING_COPY[slug][lang].faq.length >= 2, `Missing FAQ array for ${slug}/${lang}`);
+    }
+  }
+
+  // 2nd Red-Team regressions: JA/ZH 4-lang parity, SEO steps/demo/share, POST -> 405, localhost Umami guard
+  const jaEraserRes = await worker.fetch(new Request("https://upscale.example.com/ja/ai-eraser"), mockEnv);
+  const jaEraserHtml = await jaEraserRes.text();
+  assert.ok(jaEraserHtml.includes("AI画像消しゴム（人物・不要物・ロゴ除去）"), "JA extraCopy card missing");
+  assert.ok(jaEraserHtml.includes("右下マーク自動選択"), "JA eraser button missing");
+  assert.ok(jaEraserHtml.includes('"runBtnErase":"AI消しゴムを実行"'), "JA runBtnErase missing");
+  assert.ok(jaEraserHtml.includes("seo-steps-section"), "JA 3-step guide missing");
+  assert.ok(!jaEraserHtml.includes("Metadata Viewer &amp; Scrubber"), "English leakage in JA page");
+
+  const zhMetaRes = await worker.fetch(new Request("https://upscale.example.com/zh/photo-metadata"), mockEnv);
+  const zhMetaHtml = await zhMetaRes.text();
+  assert.ok(zhMetaHtml.includes("元数据查看与一键清除"), "ZH extraCopy card missing");
+  assert.ok(zhMetaHtml.includes("复制提示词"), "ZH metadata copy button missing");
+  assert.ok(zhMetaHtml.includes('"runBtnMeta":"彻底清除元数据"'), "ZH runBtnMeta missing");
+  assert.ok(!zhMetaHtml.includes("Metadata Viewer &amp; Scrubber"), "English leakage in ZH page");
+
+  const removeBgRes = await worker.fetch(new Request("https://upscale.example.com/remove-bg"), mockEnv);
+  const removeBgHtml = await removeBgRes.text();
+  assert.ok(removeBgHtml.includes('class="mode-pill is-selected" data-mode="remove-bg"'), "SSR active mode pill mismatch");
+  assert.ok(removeBgHtml.includes('"shareTitle":"무료 AI 배경 제거 공유하기"'), "Missing SEO shareTitle in bootConfig");
+
+  const enGifRes = await worker.fetch(new Request("https://upscale.example.com/en/gif-to-mp4"), mockEnv);
+  const enGifHtml = await enGifRes.text();
+  assert.ok(enGifHtml.includes('data-seo-faq-idx="0"'), "Missing indexed SEO FAQ attribute");
+  assert.ok(enGifHtml.includes('property="og:image:alt" content="Free GIF to MP4 Video Converter'), "Missing localized og:image:alt");
+
+  const postHome = await worker.fetch(new Request("https://upscale.example.com/remove-bg", { method: "POST" }), mockEnv);
+  assert.equal(postHome.status, 405);
+  const postGif = await worker.fetch(new Request("https://upscale.example.com/gif-to-mp4", { method: "POST" }), mockEnv);
+  assert.equal(postGif.status, 405);
+
+  assert.ok(motionHtml.includes('location.hostname==="127.0.0.1"'), "motion-gif Umami script must skip localhost");
 });

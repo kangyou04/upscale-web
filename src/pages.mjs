@@ -9,11 +9,24 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-function buildHead({ lang, origin, title, description, keywords, faqItems, canonicalPath, env, ogImagePath = "/assets/demo-hd.jpg" }) {
+function buildHead({
+  lang,
+  origin,
+  title,
+  description,
+  keywords,
+  faqItems,
+  canonicalPath,
+  alternatePaths = LANG_PATHS,
+  env,
+  ogImagePath = "/assets/demo-hd.jpg",
+}) {
   const canonicalUrl = `${origin}${canonicalPath}`;
+  const altMap = alternatePaths || LANG_PATHS;
   const alternates = SUPPORTED_LANGS.map(
-    (code) => `<link rel="alternate" hreflang="${HREFLANG[code]}" href="${escapeHtml(`${origin}${LANG_PATHS[code]}`)}">`,
+    (code) => `<link rel="alternate" hreflang="${HREFLANG[code]}" href="${escapeHtml(`${origin}${altMap[code] || LANG_PATHS[code]}`)}">`,
   ).join("\n  ");
+  const xDefaultUrl = `${origin}${altMap.ko || "/"}`;
 
   const googleCode = (env?.GOOGLE_SITE_VERIFICATION || "OJrdWqHQaWa2qHXWT5R6n-8FOEnZn3HNh9u1pYyng5Y").trim();
   const naverCode = (env?.NAVER_SITE_VERIFICATION || "be29e182c1531bf83099b3cb178e2236083c2649").trim();
@@ -56,7 +69,7 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
       })),
     });
   }
-  const jsonLd = JSON.stringify(structuredGraph.length === 1 ? structuredGraph[0] : structuredGraph);
+  const jsonLd = JSON.stringify(structuredGraph.length === 1 ? structuredGraph[0] : structuredGraph).replace(/</g, "\\u003c");
 
   const cfBeaconToken = (env?.CF_WEB_ANALYTICS_TOKEN || "8acdb8e3ed534e3a96d5d813c29ad0c6").trim();
   const isLocalOrigin = origin.includes("127.0.0.1") || origin.includes("localhost");
@@ -80,7 +93,7 @@ function buildHead({ lang, origin, title, description, keywords, faqItems, canon
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
   ${alternates}
-  <link rel="alternate" hreflang="x-default" href="${escapeHtml(`${origin}/`)}">
+  <link rel="alternate" hreflang="x-default" href="${escapeHtml(xDefaultUrl)}">
   ${googleVerify}
   ${naverVerify}
   <meta property="og:type" content="website">
@@ -165,11 +178,655 @@ const APP_OG_IMAGES = {
   "motion-gif": "/assets/og-motion-gif.jpg",
 };
 
-export function renderHomePage({ lang, origin, env, appParam = "" }) {
+const HOME_SEO_TOOLS = {
+  "remove-bg": {
+    mode: "remove-bg",
+    ogImage: "/assets/demo-hd.jpg",
+    copy: {
+      ko: {
+        title: "무료 배경 제거 AI · 투명 PNG 누끼 따기 | Zero Work Studio",
+        desc: "설치·가입·워터마크 없이 브라우저에서 1초 만에 사진 배경 삭제와 머리카락 정밀 투명 PNG 누끼를 무료 무제한으로 처리하세요.",
+        keywords: "무료 배경 제거, 배경 삭제 AI, 배경이미지 제거, 투명 PNG 누끼, 무료 누끼 사이트",
+        h1: "무료 AI 배경 제거 · 1초 투명 PNG 누끼 따기",
+        lead: "사진을 서버로 올리지 않고 내 기기에서 바로 배경을 지워 고해상도 투명 PNG로 저장합니다. BEN2 표준과 머리카락·털 정밀 ORMBG 모드를 무료 무제한으로 선택할 수 있습니다.",
+        navLabel: "무료 배경 제거",
+        demoBanner: "배경 제거 모드 준비 완료 · 사진을 올리면 1초 만에 투명 PNG 누끼를 땁니다",
+        demoSpecs: "무료 AI 배경 제거 · BEN2 표준 / ORMBG 정밀 · 투명 PNG 저장",
+        shareTitle: "무료 AI 배경 제거 공유하기",
+        shareDesc: "설치·가입 없이 브라우저에서 1초 만에 투명 PNG 누끼를 따는 무료 도구를 공유해 보세요",
+        stepsHeading: "무료 AI 배경 제거 3단계 사용법",
+        steps: [
+          ["1. 사진 업로드", "인물·상품·반려동물 사진을 끌어다 놓거나 Ctrl+V로 붙여 넣습니다 (최대 10장 일괄 처리 지원)."],
+          ["2. 누끼 모델 선택", "빠른 작업은 BEN2 표준, 머리카락·털·복잡한 경계는 ORMBG 정밀 모드를 선택합니다."],
+          ["3. 투명 PNG 저장", "배경이 투명하게 분리된 고해상도 PNG를 저장하거나 바로 GIF 스티커로 이어서 제작합니다."],
+        ],
+        faq: [
+          ["무료 배경 제거 AI는 회원가입이나 횟수 제한이 있나요?", "아니요. 회원가입·워터마크·일일 횟수 제한 없이 브라우저 안에서 무료 무제한으로 투명 PNG 배경 제거를 사용할 수 있습니다."],
+          ["머리카락이나 반려동물 털처럼 복잡한 경계도 깔끔하게 따지나요?", "네. 기본 BEN2 모델 외에 누끼 모델 옵션에서 ORMBG 정밀 모드를 선택하면 머리카락·반려동물 털·반투명 경계까지 훨씬 정교하게 분리됩니다."],
+        ],
+      },
+      en: {
+        title: "Free AI Background Remover · Transparent PNG Cutout | Zero Work Studio",
+        desc: "Remove image backgrounds in 1 second directly inside your browser with zero uploads, no watermarks, and free unlimited transparent PNG exports.",
+        keywords: "free background remover, remove bg ai, transparent png cutout, local background removal",
+        h1: "Free AI Background Remover · Instant Transparent PNG",
+        lead: "Cut out people, products, and hair locally inside your browser with zero server uploads. Switch between fast BEN2 and fine-edge ORMBG precision cutouts for free.",
+        navLabel: "AI Background Remover",
+        demoBanner: "Background Remover ready · Upload a photo to export a transparent PNG cutout locally",
+        demoSpecs: "Free AI Background Remover · BEN2 Fast / ORMBG Precise · Transparent PNG",
+        shareTitle: "Share Free AI Background Remover",
+        shareDesc: "Share this free no-upload browser tool for instant transparent PNG cutouts",
+        stepsHeading: "How to Remove Backgrounds in 3 Steps",
+        steps: [
+          ["1. Upload Photo", "Drop any portrait, product, or pet photo — or paste with Ctrl+V (supports up to 10-image batch)."],
+          ["2. Choose Cutout Model", "Use BEN2 Fast for everyday cutouts or ORMBG Precise for fine hair, fur, and delicate edges."],
+          ["3. Save Transparent PNG", "Download a clean full-resolution transparent PNG or send it straight to our GIF Sticker maker."],
+        ],
+        faq: [
+          ["Is the AI background remover free and unlimited?", "Yes. It runs locally in your browser with no signup, no watermarks, and no daily limit."],
+          ["Does it preserve fine hair and fur edges?", "Yes. Switch the Cutout Model option to ORMBG Precise for crisp hair, fur, and complex edges."],
+        ],
+      },
+      ja: {
+        title: "無料AI背景透過・切り抜きツール（透明PNG）| Zero Work Studio",
+        desc: "登録不要・透かしなしでブラウザ内で1秒で写真の背景を削除し、高画質な透過PNGを無料無制限で作成できます。",
+        keywords: "無料 背景透過, AI 切り抜き, 背景削除 無料, 透明PNG",
+        h1: "無料AI背景透過・1秒で透明PNG切り抜き",
+        lead: "画像をサーバーへ送信せず端末内のブラウザだけで背景を自動削除。髪の毛まで精細なORMBGモードも無料無制限で使えます。",
+        navLabel: "AI背景透過",
+        demoBanner: "AI背景透過モード待機中 · 画像をアップロードすると1秒で透過PNGを作成します",
+        demoSpecs: "無料AI背景透過 · BEN2標準 / ORMBG高精度 · 透過PNG保存",
+        shareTitle: "無料AI背景透過を共有",
+        shareDesc: "サーバー送信なしで1秒で透過PNGを切り抜ける無料ブラウザツールを共有できます",
+        stepsHeading: "無料AI背景透過の3ステップ使い方",
+        steps: [
+          ["1. 画像を追加", "人物・商品・ペットの画像をドラッグ＆ドロップまたはCtrl+Vで貼り付けます（最大10枚一括対応）。"],
+          ["2. 切り抜きモデル選択", "高速なBEN2標準、または髪の毛・毛先まで繊細なORMBG高精度モデルを選びます。"],
+          ["3. 透過PNGを保存", "背景が透明になった高画質PNGを保存し、そのままGIFステッカー作成へ送ることもできます。"],
+        ],
+        faq: [
+          ["背景透過は回数制限や透かしがありますか？", "いいえ。登録不要・透かしなし・回数無制限でローカル処理できます。"],
+          ["髪の毛やペットの毛もきれいに切り抜けますか？", "はい。切り抜きモデルでORMBG精密モードを選ぶと細かい毛先まできれいに残せます。"],
+        ],
+      },
+      zh: {
+        title: "免费 AI 一键抠图去背景 · 透明 PNG | Zero Work Studio",
+        desc: "免登录无水印，直接在浏览器本地 1 秒去除图片背景并导出高清透明 PNG，支持发丝级精细抠图。",
+        keywords: "免费抠图, AI 去背景, 透明 PNG 抠图, 免费背景移除",
+        h1: "免费 AI 一键抠图 · 1秒导出透明 PNG",
+        lead: "图片无需上传服务器，在浏览器本地即可快速去除人物与商品背景，支持 BEN2 标准与 ORMBG 发丝精细模式。",
+        navLabel: "AI 一键抠图",
+        demoBanner: "AI 抠图模式已就绪 · 上传图片即可在本地 1 秒生成透明 PNG",
+        demoSpecs: "免费 AI 抠图 · BEN2 标准 / ORMBG 精细 · 透明 PNG 导出",
+        shareTitle: "分享免费 AI 一键抠图",
+        shareDesc: "分享这款免上传、浏览器本地 1 秒导出透明 PNG 的免费抠图工具",
+        stepsHeading: "免费 AI 抠图 3 步使用指南",
+        steps: [
+          ["1. 上传图片", "拖入人物、商品或宠物照片，或按 Ctrl+V 粘贴（支持最多 10 张批量抠图）。"],
+          ["2. 选择抠图模型", "常规图片用 BEN2 标准提速，发丝与复杂边缘切换为 ORMBG 精细模式。"],
+          ["3. 保存透明 PNG", "下载无损透明背景 PNG，也可一键发送到动态 GIF 贴纸工具继续制作。"],
+        ],
+        faq: [
+          ["AI 抠图是否免费且不限次数？", "是的。全部在浏览器本地运行，无需注册、无水印且不限次数。"],
+          ["头发丝或复杂边缘能抠干净吗？", "可以。在抠图模型中切换为 ORMBG 精细模式即可保留发丝与细微边缘。"],
+        ],
+      },
+    },
+  },
+  "ai-eraser": {
+    mode: "erase",
+    ogImage: "/assets/demo-hd.jpg",
+    copy: {
+      ko: {
+        title: "무료 AI 이미지 지우개 · 사진 인물·영역·로고 제거 | Zero Work Studio",
+        desc: "사진 속 원치 않는 사람·행인·로고·텍스트·잡티를 브러시로 문질러 개별 영역만 감쪽같이 지우고 나머지 원본 화질은 100% 유지하세요.",
+        keywords: "AI 영역 지우기, 이미지 지우개, 이미지 인물제거 무료, 사진 사람 지우기, 로고 지우기 무료",
+        h1: "무료 AI 이미지 지우개 · 사진 속 인물·영역·로고 제거",
+        lead: "지울 부분만 브러시로 칠하면 각 영역을 512×512로 개별 정밀 복원하고 칠하지 않은 배경과 인물은 1픽셀도 건드리지 않습니다. 서버 미전송·무료 무제한입니다.",
+        navLabel: "AI 이미지 지우개",
+        demoBanner: "AI 지우개 준비 완료 · 사진을 올리고 지울 영역을 브러시로 칠하세요",
+        demoSpecs: "무료 AI 이미지 지우개 · 개별 영역 512×512 정밀 복원 · 원본 화질 100% 유지",
+        shareTitle: "무료 AI 이미지 지우개 공유하기",
+        shareDesc: "사진 속 인물·행인·로고·영역만 브러시로 깔끔하게 지우는 무료 로컬 AI 지우개를 공유해 보세요",
+        stepsHeading: "AI 이미지 지우개 3단계 사용법",
+        steps: [
+          ["1. 사진 불러오기", "인물·행인·로고·글자가 들어간 사진을 올리면 즉시 브러시 캔버스가 활성화됩니다."],
+          ["2. 지울 영역 칠하기", "빨간 브러시로 지울 부분을 칠하거나 우하단 마크 자동 선택 버튼을 누릅니다 (우클릭으로 부분 해제)."],
+          ["3. 개별 복원 및 저장", "칠한 영역만 주변 텍스처로 자연스럽게 채워지고 칠하지 않은 원본 픽셀은 100% 그대로 보존됩니다."],
+        ],
+        faq: [
+          ["사진 속 여러 사람이나 로고를 동시에 지워도 원본 화질이 안 깨지나요?", "네. 연결된 각 브러시 영역을 따로 잘라 LaMa AI로 복원한 뒤 칠한 부분 안쪽만 합성하므로, 나머지 영역의 원본 화질은 100% 그대로 보존됩니다."],
+          ["모서리 워터마크나 로고를 빠르게 지우는 기능이 있나요?", "네. 브러시로 직접 칠하거나 '코너 자동 선택' 버튼으로 네 모서리 영역을 한 번에 지정해 깔끔하게 지울 수 있습니다."],
+        ],
+      },
+      en: {
+        title: "Free AI Object & Person Eraser · Image Cleanup | Zero Work Studio",
+        desc: "Brush over unwanted people, logos, text, or blemishes in any photo to erase them cleanly in your browser while preserving 100% of untouched pixels.",
+        keywords: "free ai eraser, remove person from photo, object remover free, erase watermark local",
+        h1: "Free AI Image Eraser · Remove People, Objects & Logos",
+        lead: "Paint over any unwanted area and restore each marked region cleanly with local LaMa inpainting — zero uploads, zero quality loss on the rest of your photo.",
+        navLabel: "AI Object Eraser",
+        demoBanner: "AI Eraser ready · Upload a photo and brush over any object or person to remove",
+        demoSpecs: "Free AI Image Eraser · Per-Region 512×512 Inpainting · 100% Lossless Untouched Pixels",
+        shareTitle: "Share Free AI Image Eraser",
+        shareDesc: "Share this free local AI tool to erase unwanted people, logos, and objects from photos",
+        stepsHeading: "How to Erase Objects in 3 Steps",
+        steps: [
+          ["1. Load Photo", "Upload any photo with unwanted bystanders, logos, text, or blemishes to activate the mask brush."],
+          ["2. Paint Mask", "Brush over one or multiple areas to remove — or click Auto Corner Mark (right-click drag to unmask)."],
+          ["3. Restore & Save", "Each marked region is inpainted cleanly locally while all untouched areas remain 100% pixel-identical."],
+        ],
+        faq: [
+          ["Does erasing an area blur the rest of my photo?", "No. Only the painted mask regions are inpainted and blended back; every untouched pixel remains 100% identical to your original image."],
+          ["Can I remove multiple people or objects at once?", "Yes. Each painted region is cropped and restored independently for sharp results."],
+        ],
+      },
+      ja: {
+        title: "無料AI消しゴム・写真の人物・不要物・ロゴ除去 | Zero Work Studio",
+        desc: "写真に写り込んだ人物・通行人・ロゴ・文字をブラシでなぞるだけで自然に消去。元の画質を保ったままブラウザ内で無料処理できます。",
+        keywords: "AI 消しゴム 無料, 写真 人物 消す, 不要物 除去 無料, 画像 消しゴム",
+        h1: "無料AI画像消しゴム・写真の人物・不要物を自然消去",
+        lead: "消したい部分だけをブラシで塗るとローカルAIが自然に補完。塗っていない部分の画質は1ピクセルも劣化しません。",
+        navLabel: "AI消しゴム",
+        demoBanner: "AI消しゴム待機中 · 写真を読み込み、消したい部分をブラシで塗ってください",
+        demoSpecs: "無料AI消しゴム · 領域別512×512精密補完 · 元画質100%保持",
+        shareTitle: "無料AI画像消しゴムを共有",
+        shareDesc: "写真の人物・不要物・ロゴをブラウザ内だけで自然に消去できる無料AIツールを共有できます",
+        stepsHeading: "無料AI消しゴムの3ステップ使い方",
+        steps: [
+          ["1. 写真を読み込み", "通行人・ロゴ・文字などを消したい写真を選ぶとブラシマスクが有効になります。"],
+          ["2. 消したい箇所を塗る", "赤いブラシでなぞるか、右下マーク自動選択ボタンを使います（右ドラッグで塗り消し可能）。"],
+          ["3. ローカル補完して保存", "塗った箇所だけを個別に補完し、それ以外の背景や人物は元画質のまま保存されます。"],
+        ],
+        faq: [
+          ["複数の不要物を同時に消しても画質は落ちませんか？", "はい。塗った領域ごとに個別補完して元画像へ合成するため、背景や人物の元の画質はそのまま保たれます。"],
+          ["画像はサーバーにアップロードされますか？", "いいえ。すべてブラウザ内で完結します。"],
+        ],
+      },
+      zh: {
+        title: "免费 AI 图片橡皮擦 · 消除路人水印与物体 | Zero Work Studio",
+        desc: "用画笔涂抹照片中多余的人物、路人、文字或杂物即可本地 AI 无痕消除，未涂抹区域 100% 保持原图画质。",
+        keywords: "免费 AI 橡皮擦, 照片去路人, 图片消除笔免费, 局部消除工具",
+        h1: "免费 AI 图片橡皮擦 · 一键消除人物、路人与杂物",
+        lead: "涂抹想要移除的区域即可通过浏览器本地 LaMa 模型精细修复，其余画面像素零损耗，免费不限次数。",
+        navLabel: "AI 图片橡皮擦",
+        demoBanner: "AI 橡皮擦已就绪 · 上传图片并用画笔涂抹需要消除的区域",
+        demoSpecs: "免费 AI 图片橡皮擦 · 分区 512×512 精细修复 · 原图像素 100% 保留",
+        shareTitle: "分享免费 AI 图片橡皮擦",
+        shareDesc: "分享这款免上传、浏览器本地无痕消除路人与杂物的免费 AI 橡皮擦",
+        stepsHeading: "AI 橡皮擦 3 步使用指南",
+        steps: [
+          ["1. 导入图片", "上传包含路人、标识、文字或瑕疵的照片即可开启红色涂抹画笔。"],
+          ["2. 涂抹移除区域", "涂抹一个或多个区域，或点击右下角标识自动选区（右键拖动可擦除选区）。"],
+          ["3. 分区修复保存", "每个涂抹区独立修复并精准融合回原图，未涂抹画面画质零损耗。"],
+        ],
+        faq: [
+          ["同时擦除多个区域会让整张照片变模糊吗？", "不会。每个涂抹区域都会独立裁切修复并精准合成回原图，未涂抹部分画质 100% 保留。"],
+          ["需要上传照片到服务器吗？", "不需要，完全在您的设备浏览器中本地运行。"],
+        ],
+      },
+    },
+  },
+  "photo-metadata": {
+    mode: "metadata",
+    ogImage: "/assets/demo-hd.jpg",
+    copy: {
+      ko: {
+        title: "사진 메타데이터 뷰어 · GPS 위치정보·EXIF·AI 프롬프트 삭제 | Zero Work Studio",
+        desc: "사진에 숨겨진 GPS 위치좌표, 카메라 EXIF, Stable Diffusion·ComfyUI AI 프롬프트를 0.01초 만에 확인하고 개인정보를 완전 삭제하세요.",
+        keywords: "사진 메타데이터 삭제, 사진 위치정보 제거, EXIF 삭제 무료, AI 프롬프트 확인",
+        h1: "사진 메타데이터 뷰어 · GPS 위치정보·EXIF 완전 삭제",
+        lead: "SNS·블로그·중고거래에 사진을 올리기 전 숨어 있는 촬영 위치(GPS), 기기 정보, AI 생성 프롬프트를 확인하고 버튼 한 번으로 0건까지 깨끗이 지웁니다.",
+        navLabel: "메타데이터 삭제",
+        demoBanner: "메타데이터 검사 준비 완료 · JPEG/PNG/WebP 사진을 올리면 EXIF·GPS·AI 프롬프트를 즉시 표시합니다",
+        demoSpecs: "무료 메타데이터 뷰어 · GPS/EXIF/AI 프롬프트 0.01초 검사 · 0건 완전 삭제",
+        shareTitle: "무료 사진 메타데이터 뷰어·삭제 공유하기",
+        shareDesc: "사진 속 GPS 위치정보·EXIF·AI 프롬프트를 즉시 확인하고 0건까지 완전 삭제하는 무료 도구를 공유해 보세요",
+        stepsHeading: "사진 메타데이터 확인·삭제 3단계",
+        steps: [
+          ["1. 사진 선택", "JPEG·PNG·WebP 사진을 올리면 서버 전송 없이 0.01초 만에 EXIF·GPS·AI 프롬프트 태그를 분석합니다."],
+          ["2. 숨겨진 정보 확인", "촬영 기기·렌즈·GPS 위치 좌표와 Stable Diffusion/ComfyUI/NovelAI 프롬프트 원문을 확인·복사합니다."],
+          ["3. 0건 완전 삭제", "메타데이터 완전 삭제 버튼 한 번으로 모든 개인정보 태그가 제거된 깨끗한 이미지를 내려받습니다."],
+        ],
+        faq: [
+          ["사진 메타데이터를 삭제하면 화질이 떨어지나요?", "아니요. 메타데이터·EXIF·GPS·AI 텍스트 청크만 제거하고 깨끗한 이미지로 즉시 재생성하며, 모든 과정은 내 기기 안에서만 처리됩니다."],
+          ["AI 이미지에 숨겨진 프롬프트도 확인할 수 있나요?", "네. Stable Diffusion(A1111), ComfyUI, NovelAI의 PNG 메타데이터 프롬프트를 바로 읽고 복사하거나 완전 삭제할 수 있습니다."],
+        ],
+      },
+      en: {
+        title: "Free Photo EXIF & GPS Metadata Viewer / Remover | Zero Work Studio",
+        desc: "Inspect hidden GPS coordinates, camera EXIF, and Stable Diffusion / ComfyUI AI prompts in 0.01s and strip all metadata locally before sharing.",
+        keywords: "remove exif metadata, strip gps from photo, photo metadata viewer, ai prompt viewer png",
+        h1: "Free Photo Metadata Viewer · Strip GPS & EXIF Instantly",
+        lead: "Check hidden GPS location, camera details, and embedded AI prompts inside JPEG/PNG/WebP images, then wipe all metadata to 0 tags in one click locally.",
+        navLabel: "Metadata Remover",
+        demoBanner: "Metadata Inspector ready · Upload a JPEG/PNG/WebP to inspect EXIF, GPS & AI prompts locally",
+        demoSpecs: "Free EXIF & GPS Viewer · Instant 0.01s Local Scan · Strip All Metadata to 0 Tags",
+        shareTitle: "Share Free Photo Metadata Viewer & Scrubber",
+        shareDesc: "Inspect hidden GPS coordinates, EXIF data, and AI prompts, then wipe them to 0 tags locally",
+        stepsHeading: "Inspect & Strip Metadata in 3 Steps",
+        steps: [
+          ["1. Drop Any Image", "Load JPEG, PNG, or WebP files locally to parse camera EXIF, GPS coordinates, and AI chunks in 0.01s."],
+          ["2. Review Hidden Tags", "Check privacy-sensitive GPS locations or copy embedded Stable Diffusion, ComfyUI, and NovelAI prompts."],
+          ["3. Scrub to 0 Tags", "Click Strip All Metadata to export a clean privacy-safe image without uploading anything to a server."],
+        ],
+        faq: [
+          ["Does my photo leave my computer when inspecting or stripping metadata?", "Never. Parsing and stripping run 100% locally in your browser in milliseconds."],
+          ["Can it read embedded AI generation prompts?", "Yes. It reads and strips Stable Diffusion (A1111), ComfyUI, and NovelAI PNG metadata chunks."],
+        ],
+      },
+      ja: {
+        title: "写真EXIF・GPS位置情報・AIプロンプト確認＆完全削除 | Zero Work Studio",
+        desc: "写真に埋め込まれたGPS位置情報・カメラEXIF・Stable Diffusion/ComfyUIプロンプトを0.01秒で確認し、ボタン1つで完全削除できます。",
+        keywords: "写真 EXIF 削除, GPS 位置情報 消す, メタデータ 削除 無料, AI プロンプト 確認",
+        h1: "写真メタデータ確認・GPS/EXIF情報を0.01秒で完全削除",
+        lead: "SNS投稿前に写真内の位置情報やカメラ情報、AI生成プロンプトをブラウザ内で即チェックし、ワンクリックで完全に消去します。",
+        navLabel: "メタデータ削除",
+        demoBanner: "メタデータ検査待機中 · 画像を選択するとEXIF・GPS・AIプロンプトを0.01秒で表示します",
+        demoSpecs: "無料メタデータ確認 · GPS/EXIF/AIプロンプト即解析 · 0件へ完全削除",
+        shareTitle: "無料写真メタデータ確認・削除を共有",
+        shareDesc: "写真のGPS位置情報・EXIF・AIプロンプトをブラウザ内で確認し0件まで削除できる無料ツールを共有できます",
+        stepsHeading: "メタデータ確認・削除の3ステップ",
+        steps: [
+          ["1. 写真を選択", "JPEG・PNG・WebP画像を読み込むとサーバー送信なしで0.01秒で内部タグを解析します。"],
+          ["2. 位置情報・プロンプト確認", "撮影機種・GPS座標やStable Diffusion/ComfyUI/NovelAIの埋め込みプロンプトを確認・コピーできます。"],
+          ["3. ワンクリック完全削除", "メタデータ完全削除を押すだけで個人情報タグ0件の安全な画像を保存できます。"],
+        ],
+        faq: [
+          ["位置情報やEXIF削除は安全ですか？", "はい。画像は外部サーバーへ送信されず、ブラウザ内だけで0件になるまで削除します。"],
+          ["AI画像のプロンプトも確認できますか？", "はい。Stable Diffusion・ComfyUI・NovelAIのPNGプロンプトをそのまま確認・削除できます。"],
+        ],
+      },
+      zh: {
+        title: "免费照片 EXIF / GPS 隐私元数据查看与一键清除 | Zero Work Studio",
+        desc: "0.01秒查看照片隐藏的 GPS 定位、相机 EXIF 及 Stable Diffusion/ComfyUI AI 提示词，一键彻底清除隐私信息。",
+        keywords: "清除照片 EXIF, 删除照片定位信息, 图片元数据查看器, PNG AI 提示词查看",
+        h1: "免费照片元数据查看 · 0.01秒彻底清除 GPS 与 EXIF",
+        lead: "分享图片前一键检测隐藏的拍摄位置、设备参数和 AI 生成提示词，全部在本地浏览器中清除为零。",
+        navLabel: "元数据清除",
+        demoBanner: "元数据检测已就绪 · 上传 JPEG/PNG/WebP 即可 0.01 秒查看 EXIF、GPS 与 AI 提示词",
+        demoSpecs: "免费元数据查看器 · 0.01 秒本地扫描 · 一键彻底清除为零",
+        shareTitle: "分享免费照片元数据查看与清除工具",
+        shareDesc: "分享这款免上传、0.01 秒检测并彻底清除照片 GPS/EXIF 与 AI 提示词的免费工具",
+        stepsHeading: "照片元数据查看与清除 3 步指南",
+        steps: [
+          ["1. 选择图片", "导入 JPEG、PNG 或 WebP 图片，无需上传即可在 0.01 秒内本地解析所有元数据。"],
+          ["2. 查看隐藏信息", "检查拍摄设备、GPS 定位坐标以及 Stable Diffusion/ComfyUI/NovelAI 隐藏提示词并一键复制。"],
+          ["3. 一键清零导出", "点击彻底清除元数据，立即下载不含任何隐私标签的干净图片。"],
+        ],
+        faq: [
+          ["清除照片 EXIF 和 GPS 会上传图片吗？", "不会。检测和清除均在本地浏览器瞬间完成，保护您的隐私安全。"],
+          ["支持查看 PNG 里的 AI 生成提示词吗？", "支持。可读取并一键清除 Stable Diffusion、ComfyUI 和 NovelAI 嵌入的提示词信息。"],
+        ],
+      },
+    },
+  },
+};
+
+const MOTION_GIF_SEO_TOOLS = {
+  "gif-to-mp4": {
+    mode: "gif2vid",
+    ogImage: "/assets/og-motion-gif.jpg",
+    copy: {
+      ko: {
+        title: "무료 GIF 동영상 변환 · 움직이는 GIF를 MP4로 | Zero Work Studio",
+        desc: "움직이는 GIF 움짤을 설치·워터마크 없이 브라우저에서 바로 MP4·WebM 동영상으로 무료 변환하세요. 인스타 릴스·유튜브 쇼츠용 2~5회 반복과 배속 조절을 지원합니다.",
+        keywords: "gif를 동영상으로 변환, gif mp4 변환 무료, 움짤 동영상 변환, gif 인스타 릴스 변환",
+        badge: "무료 무제한 · 서버 미전송 · H.264 MP4 / WebM",
+        h1Pre: "움직이는 GIF를 1초 만에 ",
+        h1Accent: "MP4·WebM 동영상",
+        h1Post: "으로 변환",
+        lead: "움짤(.gif)의 프레임별 원래 속도를 그대로 살려 인스타그램 릴스·유튜브 쇼츠·캡컷용 MP4 동영상으로 무료 변환합니다. 반복 횟수(1~5회)와 재생 배속, 배경색까지 바로 설정하세요.",
+        navLabel: "GIF → MP4 변환",
+        faq: [
+          ["GIF를 MP4 동영상으로 바꾸면 인스타그램·유튜브 쇼츠에 바로 올릴 수 있나요?", "네. H.264(avc1) · yuv420p · 짝수 해상도 MP4로 저장되며, 반복 횟수를 2~5회로 선택해 3초 이상으로 맞추면 인스타 릴스·쇼츠·편집기에서 바로 재생됩니다."],
+          ["투명 배경 GIF도 깔끔하게 동영상으로 변환되나요?", "네. 다크·화이트·크로마그린·커스텀 배경색을 골라 투명 영역을 원하는 색으로 깔끔하게 채워 변환할 수 있습니다."],
+        ],
+      },
+      en: {
+        title: "Free GIF to MP4 Video Converter (Reels & Shorts) | Zero Work Studio",
+        desc: "Convert animated GIFs to H.264 MP4 or WebM videos locally in your browser — free, no watermark, with 1–5× loop repeat and speed control for Reels & Shorts.",
+        keywords: "gif to mp4 converter free, convert gif to video, animated gif to mp4 local, gif to reels",
+        badge: "Free Unlimited · Local Browser · H.264 MP4 / WebM",
+        h1Pre: "Convert Animated GIFs into ",
+        h1Accent: "MP4 & WebM Videos",
+        h1Post: " in 1s",
+        lead: "Preserve every frame delay of your GIF and export a clean H.264 MP4 or WebM video with loop repeats (1–5×), playback speed control, and custom background fill.",
+        navLabel: "GIF to MP4",
+        faq: [
+          ["Will the converted MP4 work on Instagram Reels, YouTube Shorts, and video editors?", "Yes. It exports even-dimension H.264 (yuv420p) MP4 video, and you can set 2–5× loop repeats to easily exceed the 3-second minimum length."],
+          ["Are my GIF files uploaded to any server?", "No. Decoding and MP4/WebM encoding run 100% locally inside your browser."],
+        ],
+      },
+      ja: {
+        title: "無料GIFからMP4動画変換（ループ・速度調整）| Zero Work Studio",
+        desc: "動くGIFを登録不要・透かしなしでブラウザ内でMP4・WebM動画に無料変換。Instagramリール・YouTubeショート用のループ回数(1〜5回)と再生速度調整に対応。",
+        keywords: "GIF MP4 変換 無料, GIF 動画 変換, 動くGIF 動画化",
+        badge: "無料無制限 · ブラウザ内ローカル · H.264 MP4 / WebM",
+        h1Pre: "動くGIFを1秒で",
+        h1Accent: "MP4・WebM動画",
+        h1Post: "に変換",
+        lead: "GIFの各フレーム速度をそのまま保ち、SNS投稿や動画編集向けのMP4/WebMへ無料変換。ループ回数(1〜5回)・倍速・背景色も設定できます。",
+        navLabel: "GIF → MP4変換",
+        faq: [
+          ["変換したMP4はInstagramやYouTubeショートにそのまま投稿できますか？", "はい。偶数解像度のH.264 MP4で出力され、ループ回数を2〜5回にすれば3秒以上の動画も簡単に作れます。"],
+          ["GIFファイルはサーバーに送信されますか？", "いいえ。すべてお使いのブラウザ内でローカル処理されます。"],
+        ],
+      },
+      zh: {
+        title: "免费 GIF 转 MP4 视频工具（循环与倍速）| Zero Work Studio",
+        desc: "免安装无水印，直接在浏览器本地将动态 GIF 转为 H.264 MP4 或 WebM 视频，支持 1–5 次循环与播放倍速调节。",
+        keywords: "GIF 转 MP4 免费, GIF 转视频, 动图转 MP4 工具",
+        badge: "免费无限制 · 浏览器本地 · H.264 MP4 / WebM",
+        h1Pre: "1秒将动态 GIF 转为 ",
+        h1Accent: "MP4 · WebM 视频",
+        h1Post: "",
+        lead: "精准保留 GIF 每一帧原始速度，一键导出适配短视频与剪辑软件的 H.264 MP4/WebM，支持循环次数、倍速与透明背景填充。",
+        navLabel: "GIF 转 MP4",
+        faq: [
+          ["转换后的 MP4 能直接发短视频或导入剪辑软件吗？", "可以。导出为标准偶数分辨率 H.264 (yuv420p) MP4，并支持 2–5 次循环凑足 3 秒以上时长。"],
+          ["GIF 文件会上传到服务器吗？", "不会，解码与转码全部在浏览器本地完成。"],
+        ],
+      },
+    },
+  },
+  "video-to-gif": {
+    mode: "video",
+    ogImage: "/assets/og-motion-gif.jpg",
+    copy: {
+      ko: {
+        title: "무료 동영상 GIF 변환 · MP4·MOV를 고화질 움짤로 | Zero Work Studio",
+        desc: "MP4·WebM·MOV 동영상을 길이 제한·서버 업로드 없이 브라우저에서 바로 열어 원하는 구간(최대 10초)을 원본 비율 고화질 GIF 움짤로 무료 변환하세요.",
+        keywords: "동영상 GIF 변환 무료, MP4 GIF 변환, 영상 움짤 만들기, MOV GIF 변환",
+        badge: "무료 무제한 · 원본 길이 제한 없음 · 서버 미전송",
+        h1Pre: "MP4·WebM·MOV 동영상을 ",
+        h1Accent: "고화질 GIF 움짤",
+        h1Post: "로 변환",
+        lead: "30분짜리 긴 영상도 대기 없이 브라우저에서 바로 열고, 원하는 시작 지점부터 최대 10초 구간을 원본 화면비 그대로 64·128·256색 경량 GIF로 저장하세요.",
+        navLabel: "동영상 → GIF",
+        faq: [
+          ["동영상 파일 길이나 용량 제한이 있나요?", "원본 동영상 길이(분) 제한은 없습니다. 로컬 브라우저에서 바로 열리며, 잘라낼 GIF 구간을 최대 10초까지 지정해 변환할 수 있습니다."],
+          ["블로그나 카톡에 올리기 좋게 용량을 줄일 수 있나요?", "네. 해상도(320/512/720px), FPS(15~24), 색상 수(64/128/256색)를 조절해 용량을 크게 줄일 수 있습니다."],
+        ],
+      },
+      en: {
+        title: "Free Video to GIF Converter (MP4 · WebM · MOV) | Zero Work Studio",
+        desc: "Open any MP4, WebM, or MOV video locally with no length cap, trim up to 10 seconds, and export crisp original-aspect-ratio GIFs for free.",
+        keywords: "video to gif converter free, mp4 to gif local, mov to gif no upload",
+        badge: "Free Unlimited · No Source Length Cap · Local",
+        h1Pre: "Convert MP4, WebM & MOV into ",
+        h1Accent: "Crisp Animated GIFs",
+        h1Post: "",
+        lead: "Open any video locally with zero upload wait, choose any start timestamp, and export up to 10 seconds with original aspect ratio and 64/128/256-color compression.",
+        navLabel: "Video to GIF",
+        faq: [
+          ["Is there a maximum source video length?", "No. Even 30+ minute MP4 files open instantly locally, and you can trim any segment up to 10 seconds into a GIF."],
+          ["Does it keep my video's original aspect ratio?", "Yes. Landscape, vertical Shorts, and square videos keep their exact original aspect ratio."],
+        ],
+      },
+      ja: {
+        title: "無料動画からGIF変換（MP4・WebM・MOV対応）| Zero Work Studio",
+        desc: "MP4・WebM・MOV動画を長さ制限やサーバー送信なしでブラウザ内で開き、好きな10秒区間を元の比率のまま高画質GIFに変換できます。",
+        keywords: "動画 GIF 変換 無料, MP4 GIF 変換, MOV GIF 作成",
+        badge: "無料無制限 · 元動画の長さ制限なし · ローカル処理",
+        h1Pre: "MP4・WebM・MOV動画を",
+        h1Accent: "高画質GIF",
+        h1Post: "に無料変換",
+        lead: "長時間の動画も待ち時間ゼロでブラウザ内で開き、好きな開始位置から最大10秒間を元の比率のまま軽量GIFで保存できます。",
+        navLabel: "動画 → GIF",
+        faq: [
+          ["元の動画の長さに制限はありますか？", "ありません。30分以上のMP4でも即座に開け、好きな10秒区間をGIFに書き出せます。"],
+          ["容量を軽くできますか？", "はい。横幅・FPS・色数(64/128/256色)で自在に調整できます。"],
+        ],
+      },
+      zh: {
+        title: "免费视频转 GIF 动图工具（支持 MP4 · WebM · MOV）| Zero Work Studio",
+        desc: "不限原视频时长、无需上传服务器，在浏览器本地截取最长 10 秒 MP4/WebM/MOV 片段并按原比例导出高清轻量 GIF。",
+        keywords: "视频转 GIF 免费, MP4 转 GIF, 电影片段做动图",
+        badge: "免费无限制 · 不限原视频时长 · 本地处理",
+        h1Pre: "免费将 MP4 · WebM · MOV 转为 ",
+        h1Accent: "高清 GIF 动图",
+        h1Post: "",
+        lead: "无需漫长上传，直接打开任意时长视频并自由截取最长 10 秒，保持原始画面比例输出 64/128/256 色轻量 GIF。",
+        navLabel: "视频转 GIF",
+        faq: [
+          ["原视频文件长度有限制吗？", "没有限制。30 分钟以上的 MP4 也能瞬间打开，可自由截取最多 10 秒转为 GIF。"],
+          ["如何减小 GIF 体积？", "可在右下角调整宽度、帧率和 64/128/256 色压缩选项。"],
+        ],
+      },
+    },
+  },
+  "photo-to-gif": {
+    mode: "multi",
+    ogImage: "/assets/og-motion-gif.jpg",
+    copy: {
+      ko: {
+        title: "무료 여러 장 사진 GIF 만들기 · 사진별 속도 조절 움짤 | Zero Work Studio",
+        desc: "사진 2~20장을 한 번에 올려 순서를 바꾸고 각 사진마다 노출 시간(0.05~3.00초)을 따로 조절해 무료 움직이는 GIF 움짤로 1초 만에 완성하세요.",
+        keywords: "여러 장 사진 GIF 만들기, 사진 합쳐서 움짤, 사진 GIF 변환 무료, GIF 속도 조절",
+        badge: "사진 2~20장 · 각 사진별 속도 조절(0.05~3.00s)",
+        h1Pre: "여러 장의 사진을 ",
+        h1Accent: "움직이는 GIF 움짤",
+        h1Post: "로 합치기",
+        lead: "최대 20장의 사진을 드래그해 순서대로 배치하고, 사진마다 개별 노출 시간(0.05~3.00초)과 자막을 넣어 원하는 리듬의 움짤 GIF·WebM으로 바로 저장하세요.",
+        navLabel: "여러 장 사진 → GIF",
+        faq: [
+          ["사진마다 재생 속도를 다르게 설정할 수 있나요?", "네. 각 사진 카드 아래의 −/+ 버튼이나 숫자 입력으로 0.05초~3.00초까지 사진마다 다른 노출 시간을 지정할 수 있습니다. 앞은 천천히, 뒤로 갈수록 빠르게 만드는 연출도 가능합니다."],
+          ["최대 몇 장까지 한 번에 합칠 수 있나요?", "한 번에 최대 20장까지 추가해 순서를 바꾸고 바로 GIF 또는 WebM 영상으로 저장할 수 있습니다."],
+        ],
+      },
+      en: {
+        title: "Free Multi-Photo to GIF Maker · Per-Frame Speed | Zero Work Studio",
+        desc: "Combine 2–20 photos into a looping animated GIF with drag reordering and individual per-photo duration control (0.05–3.00s) directly in your browser.",
+        keywords: "photos to gif maker free, combine images into gif, per frame gif speed control",
+        badge: "2–20 Photos · Per-Photo Timing (0.05–3.00s)",
+        h1Pre: "Combine Multiple Photos into ",
+        h1Accent: "Animated GIF Slideshows",
+        h1Post: "",
+        lead: "Upload up to 20 photos, reorder frames, fine-tune each photo's exact display duration (0.05–3.00s), and export a crisp GIF or WebM locally for free.",
+        navLabel: "Photos to GIF",
+        faq: [
+          ["Can I set a different speed for each individual photo?", "Yes. Every photo card includes −/+ and numeric duration controls from 0.05s to 3.00s so you can slow down highlights or speed up transitions."],
+          ["How many photos can I merge into one GIF?", "You can combine between 2 and 20 photos at once with zero server uploads."],
+        ],
+      },
+      ja: {
+        title: "無料複数写真からGIF作成・1枚ごと速度調整 | Zero Work Studio",
+        desc: "2〜20枚の写真をまとめて読み込み、順番変更や写真ごとの個別表示時間(0.05〜3.00秒)を設定してブラウザ内で無料GIF化できます。",
+        keywords: "複数写真 GIF 作成 無料, 画像 結合 GIF, GIF 速度 調整",
+        badge: "2〜20枚対応 · 1枚ごと個別速度調整(0.05〜3.00s)",
+        h1Pre: "複数の写真をまとめて",
+        h1Accent: "動くGIF",
+        h1Post: "に作成",
+        lead: "最大20枚の写真を並べ替え、各写真ごとに0.05〜3.00秒の表示時間を細かく設定して高画質GIF・WebMを無料で書き出せます。",
+        navLabel: "複数写真 → GIF",
+        faq: [
+          ["写真ごとに表示時間を変えられますか？", "はい。各写真カードの−/＋ボタンや数値入力で0.05〜3.00秒を個別に調整できます。"],
+          ["最大何枚まで結合できますか？", "2〜20枚の画像をまとめて1つのGIFに変換できます。"],
+        ],
+      },
+      zh: {
+        title: "免费多张图片合成 GIF · 支持单张速度调节 | Zero Work Studio",
+        desc: "一次导入 2–20 张图片自由排序，支持为每张图片单独设置停留时间(0.05–3.00秒)，在浏览器本地免费生成动图。",
+        keywords: "多图合成 GIF 免费, 照片制作 GIF, GIF 帧速度调节",
+        badge: "支持 2–20 张 · 单张独立时长调节(0.05–3.00s)",
+        h1Pre: "将多张照片合成为 ",
+        h1Accent: "动态 GIF 动图",
+        h1Post: "",
+        lead: "一次拖入最多 20 张图片自由调整顺序，并为每张照片单独调节 0.05–3.00 秒停留时间，免费导出高清 GIF 与 WebM。",
+        navLabel: "多图合成 GIF",
+        faq: [
+          ["每张图片可以设置不同的停留时间吗？", "可以。左侧每张图片卡片下方都支持 −/+ 与数字输入，范围 0.05–3.00 秒。"],
+          ["最多支持多少张图片？", "单次支持 2–20 张图片在浏览器本地合成，无需上传服务器。"],
+        ],
+      },
+    },
+  },
+};
+
+export function resolveSeoToolRoute(pathname) {
+  const clean = (pathname || "/").replace(/\/+$/, "") || "/";
+  const m = clean.match(/^(?:\/(en|ja|zh))?\/(remove-bg|ai-eraser|photo-metadata|gif-to-mp4|video-to-gif|photo-to-gif)$/);
+  if (!m) return null;
+  const lang = m[1] || "ko";
+  const slug = m[2];
+  const kind = HOME_SEO_TOOLS[slug] ? "home" : "motion-gif";
+  return { kind, slug, lang };
+}
+
+function buildToolAlternatePaths(slug) {
+  return {
+    ko: `/${slug}`,
+    en: `/en/${slug}`,
+    ja: `/ja/${slug}`,
+    zh: `/zh/${slug}`,
+  };
+}
+
+export function rewriteMotionGifSeoHtml({ html, slug, lang = "ko", origin }) {
+  const tool = MOTION_GIF_SEO_TOOLS[slug];
+  if (!tool) return html;
+  const safeLang = SUPPORTED_LANGS.includes(lang) ? lang : "ko";
+  const c = tool.copy[safeLang] || tool.copy.ko;
+  const altPaths = buildToolAlternatePaths(slug);
+  const canonicalPath = altPaths[safeLang];
+  const canonicalUrl = `${origin}${canonicalPath}`;
+  const ogImg = `${origin}${tool.ogImage}`;
+
+  const alternatesHtml = SUPPORTED_LANGS.map(
+    (code) => `  <link rel="alternate" hreflang="${HREFLANG[code]}" href="${escapeHtml(`${origin}${altPaths[code]}`)}" />`,
+  ).join("\n") + `\n  <link rel="alternate" hreflang="x-default" href="${escapeHtml(`${origin}${altPaths.ko}`)}" />`;
+
+  const jsonLd = JSON.stringify([
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: c.title,
+      description: c.desc,
+      url: canonicalUrl,
+      applicationCategory: "MultimediaApplication",
+      operatingSystem: "Any",
+      inLanguage: HTML_LANG[safeLang],
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: c.faq.map(([q, a]) => ({
+        "@type": "Question",
+        name: q,
+        acceptedAnswer: { "@type": "Answer", text: a },
+      })),
+    },
+  ]).replace(/</g, "\\u003c");
+
+  let out = html;
+  const replaceSafe = (source, regex, replacement) => source.replace(regex, () => replacement);
+  out = replaceSafe(
+    out,
+    /<html\s+lang="[^"]*"\s+data-theme="dark">/i,
+    `<html lang="${HTML_LANG[safeLang]}" data-theme="dark" data-seo-slug="${slug}" data-initial-mode="${tool.mode}" data-ssr-lang="${safeLang}">`,
+  );
+  out = out.replace(
+    /(<meta\s+name="viewport"[^>]*>)/i,
+    (m) => `${m}\n  <base href="/motion-gif/" />`,
+  );
+  out = replaceSafe(out, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(c.title)}</title>`);
+  out = replaceSafe(
+    out,
+    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="description" content="${escapeHtml(c.desc)}" />\n  <meta name="keywords" content="${escapeHtml(c.keywords)}" />`,
+  );
+  out = replaceSafe(
+    out,
+    /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+    `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n${alternatesHtml}`,
+  );
+  out = replaceSafe(out, /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`);
+  out = replaceSafe(out, /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapeHtml(c.title)}" />`);
+  out = replaceSafe(out, /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapeHtml(c.desc)}" />`);
+  out = replaceSafe(out, /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${escapeHtml(ogImg)}" />\n  <meta property="og:locale" content="${HTML_LANG[safeLang].replace("-", "_")}" />`);
+  out = replaceSafe(out, /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image:alt" content="${escapeHtml(c.title)}" />`);
+  out = replaceSafe(out, /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapeHtml(c.title)}" />`);
+  out = replaceSafe(out, /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escapeHtml(c.desc)}" />`);
+  out = replaceSafe(out, /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${escapeHtml(ogImg)}" />`);
+  out = replaceSafe(out, /<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image:alt" content="${escapeHtml(c.title)}" />`);
+  out = replaceSafe(
+    out,
+    /<\/head>/i,
+    `  <script type="application/ld+json">${jsonLd}</script>\n</head>`,
+  );
+  out = replaceSafe(
+    out,
+    /<div class="hero-badge" data-i18n="heroBadge">[\s\S]*?<\/div>/i,
+    `<div class="hero-badge" data-i18n="heroBadge">${escapeHtml(c.badge)}</div>`,
+  );
+  out = replaceSafe(
+    out,
+    /<h1><span data-i18n="heroTitlePre">[\s\S]*?<\/h1>/i,
+    `<h1><span data-i18n="heroTitlePre">${escapeHtml(c.h1Pre)}</span><span class="accent" data-i18n="heroTitleAccent">${escapeHtml(c.h1Accent)}</span><span data-i18n="heroTitlePost">${escapeHtml(c.h1Post)}</span></h1>`,
+  );
+  out = replaceSafe(
+    out,
+    /<p data-i18n="heroDesc">[\s\S]*?<\/p>/i,
+    `<p data-i18n="heroDesc">${escapeHtml(c.lead)}</p>`,
+  );
+  const ssrFaqHtml = c.faq
+    .map(([q, a], idx) => `<details class="faq-item" data-seo-faq="1" data-seo-faq-idx="${idx}"${idx === 0 ? " open" : ""}><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`)
+    .join("\n        ");
+  out = replaceSafe(
+    out,
+    /<div class="faq-list">\s*<details class="faq-item" open>/i,
+    `<div class="faq-list">\n        ${ssrFaqHtml}\n        <details class="faq-item">`,
+  );
+  // Pre-localize footer tool links in SSR HTML for crawlers
+  const langPrefix = safeLang === "ko" ? "" : `/${safeLang}`;
+  out = replaceSafe(
+    out,
+    /<a href="\/gif-to-mp4" data-seo-link="gif-to-mp4"[^>]*>[\s\S]*?<\/a>/i,
+    `<a href="${langPrefix}/gif-to-mp4" data-seo-link="gif-to-mp4" data-i18n="linkGifToMp4">${escapeHtml(MOTION_GIF_SEO_TOOLS["gif-to-mp4"].copy[safeLang].navLabel)}</a>`,
+  );
+  out = replaceSafe(
+    out,
+    /<a href="\/video-to-gif" data-seo-link="video-to-gif"[^>]*>[\s\S]*?<\/a>/i,
+    `<a href="${langPrefix}/video-to-gif" data-seo-link="video-to-gif" data-i18n="linkVideoToGif">${escapeHtml(MOTION_GIF_SEO_TOOLS["video-to-gif"].copy[safeLang].navLabel)}</a>`,
+  );
+  out = replaceSafe(
+    out,
+    /<a href="\/photo-to-gif" data-seo-link="photo-to-gif"[^>]*>[\s\S]*?<\/a>/i,
+    `<a href="${langPrefix}/photo-to-gif" data-seo-link="photo-to-gif" data-i18n="linkPhotoToGif">${escapeHtml(MOTION_GIF_SEO_TOOLS["photo-to-gif"].copy[safeLang].navLabel)}</a>`,
+  );
+  out = replaceSafe(
+    out,
+    /<a href="\/remove-bg" data-seo-link="remove-bg"[^>]*>[\s\S]*?<\/a>/i,
+    `<a href="${langPrefix}/remove-bg" data-seo-link="remove-bg" data-i18n="linkRemoveBg">${escapeHtml(HOME_SEO_TOOLS["remove-bg"].copy[safeLang].navLabel)}</a>`,
+  );
+  out = replaceSafe(
+    out,
+    /<a href="\/ai-eraser" data-seo-link="ai-eraser"[^>]*>[\s\S]*?<\/a>/i,
+    `<a href="${langPrefix}/ai-eraser" data-seo-link="ai-eraser" data-i18n="linkAiEraser">${escapeHtml(HOME_SEO_TOOLS["ai-eraser"].copy[safeLang].navLabel)}</a>`,
+  );
+  out = replaceSafe(
+    out,
+    /<a href="\/photo-metadata" data-seo-link="photo-metadata"[^>]*>[\s\S]*?<\/a>/i,
+    `<a href="${langPrefix}/photo-metadata" data-seo-link="photo-metadata" data-i18n="linkPhotoMeta">${escapeHtml(HOME_SEO_TOOLS["photo-metadata"].copy[safeLang].navLabel)}</a>`,
+  );
+  out = replaceSafe(
+    out,
+    /<a href="\/" data-i18n="footerHome">[\s\S]*?<\/a>/i,
+    `<a href="${safeLang === "ko" ? "/" : `/${safeLang}`}" data-i18n="footerHome">${escapeHtml(safeLang === "ko" ? "AI 사진 업스케일 · 누끼" : safeLang === "ja" ? "AI画像高画質化・背景透過" : safeLang === "zh" ? "AI 图片放大与抠图" : "AI Photo Upscale & Cutout")}</a>`,
+  );
+  return out;
+}
+
+export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" }) {
   const t = COPY[lang] || COPY.ko;
-  const canonicalPath = LANG_PATHS[lang] || "/";
-  const appMeta = APP_OG_META[appParam]?.[lang] || APP_OG_META[appParam]?.ko || null;
-  const ogImagePath = APP_OG_IMAGES[appParam] || "/assets/demo-hd.jpg";
+  const seoTool = HOME_SEO_TOOLS[seoSlug] || null;
+  const seoCopy = seoTool ? (seoTool.copy[lang] || seoTool.copy.ko) : null;
+  const alternatePaths = seoTool ? buildToolAlternatePaths(seoSlug) : LANG_PATHS;
+  const canonicalPath = alternatePaths[lang] || LANG_PATHS[lang] || "/";
+  const appMeta = !seoTool ? (APP_OG_META[appParam]?.[lang] || APP_OG_META[appParam]?.ko || null) : null;
+  const ogImagePath = seoTool ? seoTool.ogImage : (APP_OG_IMAGES[appParam] || "/assets/demo-hd.jpg");
   const extraCopy = {
     ko: {
       heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI 지우개 · 메타데이터`,
@@ -216,33 +873,221 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
       a5: "You can inspect camera make/model, lens, exposure settings, GPS coordinates (with map link), and embedded AI generation prompts from Stable Diffusion (A1111), ComfyUI, and NovelAI. Clicking 'Strip All Metadata' produces a clean file verified to have 0 metadata tags, entirely inside your browser.",
       q6: "Do I need to install anything? How much data is downloaded on first run?",
       a6: "No installation, extension, or signup is required. Opening the page downloads 0 MB of AI models. Only when you run a tool is its ONNX model cached once inside your browser (Cache API): Photo Standard is 4.6 MB, Anime 6B is 17.1 MB, ORMBG Precise cutout is 84 MB, and optional GFPGAN Face Restore is ~336 MB. Subsequent runs load from local cache instantly with 0 MB transfer.",
+      uiMaskTool: "Mask tool",
+      uiPaint: "Paint",
+      uiUnmask: "Unmask",
+      uiSize: "Size",
+      uiAutoCorner: "Auto Corner Mark",
+      uiAutoCornerTitle: "Auto-select bottom-right corner mark",
+      uiUndo: "Undo",
+      uiClear: "Clear",
+      uiEditResult: "Edit Result",
+      uiEraserHint: "Paint areas to remove · Right-click drag to unmask · Multiple separate areas are cropped individually for crisp restoration.",
+      uiMetaEmpty: "Upload an image to inspect EXIF, GPS, and AI prompts locally",
+      uiMetaCamera: "📷 Camera & GPS",
+      uiMetaPrompt: "🤖 Embedded AI Prompt",
+      uiMetaCopyPrompt: "Copy Prompt",
+      uiMetaRaw: "View all raw metadata tags",
+      uiBatchTitle: "Batch Queue",
+      uiBatchRun: "Run Batch",
+      uiBatchZip: "Download ZIP",
+      uiBatchClear: "Clear Queue",
+      uiBatchHint: "Drop up to 10 images to batch-process with the selected mode (Upscale, Remove BG, Auto Corner Eraser, or Metadata Strip) and download as one ZIP.",
+      uiSendCamera: "3D Camera",
+      uiSendCameraTitle: "Send result to 3D Camera Studio",
+      uiAdvertise: "Advertise · Sponsor",
+      uiFooterToolsAria: "Direct tool links",
+      uiErrNeedMask: "Paint over the area to remove or click Auto Corner Mark first.",
+      uiRunStripMeta: "Stripping all metadata...",
+      uiRunEraserPrep: "Preparing AI Eraser...",
+      uiRunBtnMeta: "Strip All Metadata",
+      uiRunBtnErase: "Erase Marked Area",
+    },
+    ja: {
+      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI消しゴム · メタデータ`,
+      eraserTitle: "AI画像消しゴム（人物・不要物・ロゴ除去）",
+      eraserBadge: "無料無制限",
+      eraserDesc: "写真に写り込んだ不要な人物・通行人・ロゴ・文字・シミをブラシでなぞるだけで自然に消去します。複数箇所を塗っても各領域を512×512で個別補完し、それ以外の元画質を100%保持します。",
+      eraserWhere: "端末ブラウザ内（送信なし）",
+      eraserCost: "無料無制限（初回キャッシュ）",
+      eraserMode: "自由ブラシ · ✦ 右下マーク自動選択",
+      eraserBest: "人物・通行人除去、ロゴ・文字・不要物消去",
+      metaTitle: "メタデータ確認・完全削除",
+      metaBadge: "0.01秒ローカル",
+      metaDesc: "写真に埋め込まれたGPS位置情報（緯度・経度）、カメラEXIF、Stable Diffusion・ComfyUI・NovelAIのAIプロンプトを即確認し、ワンクリックで0件まで完全削除します。",
+      metaWhere: "端末ブラウザ内（送信なし）",
+      metaCost: "無料無制限",
+      metaMode: "JPEG EXIF · PNG AIチャンク · WebP",
+      metaBest: "SNS投稿前のGPS削除、AIプロンプト確認",
+      q4: "AI消しゴムで人物や不要物だけ消すと、写真全体の画質が落ちませんか？",
+      a4: "いいえ。塗った箇所の周辺だけを512×512で個別補完し、マスク内部のみ元画像へ合成します。塗っていない背景や人物は1ピクセルも劣化しません。",
+      q5: "メタデータビューアでどんな情報を確認・削除できますか？",
+      a5: "カメラ機種・レンズ・露出設定・GPS座標や、Stable Diffusion(A1111)・ComfyUI・NovelAIの埋め込みプロンプトを確認できます。「メタデータ完全削除」を押すと全タグが0件になった安全な画像をローカル生成します。",
+      q6: "アプリのインストールは必要ですか？初回実行時のデータ容量は？",
+      a6: "インストール・拡張機能・会員登録は不要です。ページを開いただけではAIモデルを読み込みません（0MB）。実行した機能のみブラウザ内Cache APIへ初回1回だけ保存されます（実写標準4.6MB・アニメ6B 17.1MB・ORMBG精密84MB・顔補正GFPGAN約336MB）。",
+      uiMaskTool: "マスクツール",
+      uiPaint: "塗る",
+      uiUnmask: "マスク消し",
+      uiSize: "太さ",
+      uiAutoCorner: "右下マーク自動選択",
+      uiAutoCornerTitle: "右下のコーナーマーク領域を自動選択します",
+      uiUndo: "元に戻す",
+      uiClear: "リセット",
+      uiEditResult: "結果を続けて編集",
+      uiEraserHint: "消したい箇所を赤いブラシで塗ってください · 右ドラッグでマスク解除 · 複数箇所も個別に鮮明補完します",
+      uiMetaEmpty: "画像を読み込むとEXIF・GPS・AIプロンプトを即解析します",
+      uiMetaCamera: "📷 撮影・機種・GPS情報",
+      uiMetaPrompt: "🤖 埋め込みAIプロンプト",
+      uiMetaCopyPrompt: "プロンプトをコピー",
+      uiMetaRaw: "全メタデータタグを表示",
+      uiBatchTitle: "一括処理キュー",
+      uiBatchRun: "一括実行",
+      uiBatchZip: "ZIP保存",
+      uiBatchClear: "キューを空にする",
+      uiBatchHint: "最大10枚をまとめて読み込み、選択中のモード（高画質化・背景透過・右下消しゴム・メタデータ削除）で一括処理してZIP保存できます。",
+      uiSendCamera: "3Dカメラ",
+      uiSendCameraTitle: "結果画像を3Dカメラスタジオへ送る",
+      uiAdvertise: "広告・スポンサー案内",
+      uiFooterToolsAria: "機能別ショートカット",
+      uiErrNeedMask: "消したい領域をブラシで塗るか、先に「✦ 右下マーク自動選択」を押してください。",
+      uiRunStripMeta: "EXIF・GPS・AIメタデータを完全削除中...",
+      uiRunEraserPrep: "AI消しゴムを準備中...",
+      uiRunBtnMeta: "メタデータ完全削除",
+      uiRunBtnErase: "AI消しゴムを実行",
+    },
+    zh: {
+      heroModesPill: `${t.modeUpscale} · ${t.modeRemoveBg} · AI 橡皮擦 · 元数据`,
+      eraserTitle: "AI 图片橡皮擦（消除人物·物体·水印）",
+      eraserBadge: "免费无限制",
+      eraserDesc: "用画笔涂抹照片中多余的路人、物体、标志、文字或瑕疵即可无痕消除。同时涂抹多处时每块区域均按 512×512 独立修复，未涂抹部分原图画质 100% 保留。",
+      eraserWhere: "本地浏览器（不上传）",
+      eraserCost: "免费无限制（首次缓存）",
+      eraserMode: "自由画笔 · ✦ 右下角自动选区",
+      eraserBest: "消除路人、去除局部杂物与角标",
+      metaTitle: "元数据查看与一键清除",
+      metaBadge: "0.01秒本地",
+      metaDesc: "立即查看图片隐藏的 GPS 经纬度坐标、相机 EXIF 及 Stable Diffusion·ComfyUI·NovelAI 生成提示词，一键彻底清除全部隐私标签至 0 条。",
+      metaWhere: "本地浏览器（不上传）",
+      metaCost: "免费无限制",
+      metaMode: "JPEG EXIF · PNG AI 块 · WebP",
+      metaBest: "发图前清除 GPS 隐私、查看 AI 提示词",
+      q4: "使用 AI 橡皮擦消除人物或杂物会让整张原图变糊吗？",
+      a4: "不会。工具仅对涂抹区域周边做 512×512 独立局部修复，并将修复内容精准回填到涂抹蒙版内，未涂抹的背景与人物 1 像素都不改动。",
+      q5: "元数据工具可以查看和清除哪些信息？",
+      a5: "可查看拍摄设备、镜头、曝光参数、GPS 定位以及 Stable Diffusion(A1111)、ComfyUI、NovelAI 嵌入的 AI 提示词。点击“彻底清除元数据”即可在本地生成 0 标签的干净图片。",
+      q6: "需要安装软件吗？首次运行会下载多少流量？",
+      a6: "无需安装软件、插件或注册。打开网页时不预下载模型（0MB），仅在点击运行对应功能时将 ONNX 模型缓存到本地浏览器一次（实拍标准 4.6MB、动漫 6B 17.1MB、ORMBG 精细抠图 84MB、可选人脸修复 GFPGAN 约 336MB），之后离线复用零流量。",
+      uiMaskTool: "蒙版工具",
+      uiPaint: "涂抹",
+      uiUnmask: "擦除选区",
+      uiSize: "大小",
+      uiAutoCorner: "右下角自动选区",
+      uiAutoCornerTitle: "自动选中右下角角标区域",
+      uiUndo: "撤销",
+      uiClear: "清空",
+      uiEditResult: "继续编辑结果",
+      uiEraserHint: "在图片上用红色画笔涂抹需要消除的区域 · 右键拖动可取消选区 · 多个区域将分别精细修复",
+      uiMetaEmpty: "上传图片即可在本地 0.01 秒解析 EXIF、GPS 与 AI 提示词",
+      uiMetaCamera: "📷 相机·设备·GPS 信息",
+      uiMetaPrompt: "🤖 隐藏的 AI 提示词",
+      uiMetaCopyPrompt: "复制提示词",
+      uiMetaRaw: "查看全部原始元数据标签",
+      uiBatchTitle: "批量处理队列",
+      uiBatchRun: "开始批处理",
+      uiBatchZip: "下载 ZIP",
+      uiBatchClear: "清空队列",
+      uiBatchHint: "一次拖入最多 10 张图片，按当前所选模式（超清放大·抠图·右下角自动消除·元数据清除）批量处理并打包下载 ZIP。",
+      uiSendCamera: "3D 运镜",
+      uiSendCameraTitle: "将结果发送到 3D 相机运镜工作室",
+      uiAdvertise: "广告合作 · 赞助说明",
+      uiFooterToolsAria: "功能直达链接",
+      uiErrNeedMask: "请先用画笔涂抹需要消除的区域，或点击“✦ 右下角自动选区”。",
+      uiRunStripMeta: "正在彻底清除 EXIF · GPS · AI 元数据...",
+      uiRunEraserPrep: "正在准备 AI 橡皮擦...",
+      uiRunBtnMeta: "彻底清除元数据",
+      uiRunBtnErase: "执行 AI 消除",
     },
   };
+  extraCopy.ko = {
+    ...extraCopy.ko,
+    uiMaskTool: "마스크 도구",
+    uiPaint: "칠하기",
+    uiUnmask: "마스크 지우기",
+    uiSize: "크기",
+    uiAutoCorner: "우하단 마크 자동 선택",
+    uiAutoCornerTitle: "우하단 코너 마크(✦) 영역을 자동 선택합니다",
+    uiUndo: "되돌리기",
+    uiClear: "초기화",
+    uiEditResult: "결과 이어서 편집",
+    uiEraserHint: "사진 위에서 지울 영역을 빨간 브러시로 칠하세요 · 우클릭 드래그로 마스크 부분 지우기 · 여러 영역을 칠하면 각각 개별 크롭해 선명하게 복원합니다",
+    uiMetaEmpty: "이미지를 올리면 EXIF·GPS·AI 프롬프트를 즉시 분석합니다",
+    uiMetaCamera: "📷 촬영·기기·GPS 정보",
+    uiMetaPrompt: "🤖 숨겨진 AI 프롬프트",
+    uiMetaCopyPrompt: "프롬프트 복사",
+    uiMetaRaw: "전체 메타데이터 태그 보기",
+    uiBatchTitle: "일괄 처리 큐",
+    uiBatchRun: "일괄 실행",
+    uiBatchZip: "ZIP 다운로드",
+    uiBatchClear: "큐 비우기",
+    uiBatchHint: "최대 10장까지 한 번에 올려 선택한 모드(업스케일 · 배경 제거 · AI 지우개 우하단 자동 · 메타데이터 삭제)로 일괄 처리 후 ZIP으로 저장할 수 있습니다",
+    uiSendCamera: "3D 카메라",
+    uiSendCameraTitle: "결과 이미지를 3D 카메라 스튜디오 레퍼런스로 바로 적용",
+    uiAdvertise: "배너 광고 · 스폰서 안내",
+    uiFooterToolsAria: "기능별 바로가기",
+    uiErrNeedMask: "지울 영역을 사진 위에서 빨간 브러시로 칠하거나 '✦ 우하단 마크 자동 선택'을 먼저 눌러주세요.",
+    uiRunStripMeta: "EXIF · GPS · AI 메타데이터 완전 삭제 중...",
+    uiRunEraserPrep: "AI 지우개 준비 중...",
+    uiRunBtnMeta: "메타데이터 완전 삭제",
+    uiRunBtnErase: "AI 지우개 실행",
+  };
   const ex = extraCopy[lang] || extraCopy.en;
+
+  const faqItems = [
+    ...(seoCopy ? seoCopy.faq : []),
+    [t.guideQ1, t.guideA1],
+    [t.guideQ2, t.guideA2],
+    [t.guideQ3, t.guideA3],
+    [ex.q4, ex.a4],
+    [ex.q5, ex.a5],
+    [ex.q6, ex.a6],
+  ];
 
   const head = buildHead({
     lang,
     origin,
-    title: appMeta ? appMeta.title : t.pageTitle,
-    description: appMeta ? appMeta.desc : t.metaDescription,
-    keywords: t.metaKeywords,
-    faqItems: [
-      [t.guideQ1, t.guideA1],
-      [t.guideQ2, t.guideA2],
-      [t.guideQ3, t.guideA3],
-      [ex.q4, ex.a4],
-      [ex.q5, ex.a5],
-      [ex.q6, ex.a6],
-    ],
+    title: seoCopy ? seoCopy.title : (appMeta ? appMeta.title : t.pageTitle),
+    description: seoCopy ? seoCopy.desc : (appMeta ? appMeta.desc : t.metaDescription),
+    keywords: seoCopy ? seoCopy.keywords : t.metaKeywords,
+    faqItems,
     canonicalPath,
+    alternatePaths,
     env,
     ogImagePath,
   });
 
   const bootConfig = JSON.stringify({
     lang,
+    initialMode: seoTool ? seoTool.mode : "upscale",
+    seoSlug: seoSlug || "",
+    seoMeta: seoCopy
+      ? {
+          title: seoCopy.title,
+          desc: seoCopy.desc,
+          demoBanner: seoCopy.demoBanner,
+          demoSpecs: seoCopy.demoSpecs,
+          shareTitle: seoCopy.shareTitle,
+          shareDesc: seoCopy.shareDesc,
+        }
+      : null,
+    uiExtra: {
+      errNeedMask: ex.uiErrNeedMask,
+      runStripMeta: ex.uiRunStripMeta,
+      runEraserPrep: ex.uiRunEraserPrep,
+      runBtnMeta: ex.uiRunBtnMeta,
+      runBtnErase: ex.uiRunBtnErase,
+    },
     copy: t,
-    paths: LANG_PATHS,
+    paths: alternatePaths,
     demoImageUrl: "/assets/demo-hd.jpg?v=2",
     modelUrl: "/models/realesr-general-x4v3.onnx",
     animeModelUrl: "https://huggingface.co/deepghs/imgutils-models/resolve/main/real_esrgan/RealESRGAN_x4plus_anime_6B.onnx",
@@ -277,9 +1122,120 @@ export function renderHomePage({ lang, origin, env, appParam = "" }) {
   const langMenuHtml = langItems
     .map(([code, label]) => {
       const active = code === lang;
-      return `<a class="lang-option${active ? " is-active" : ""}" href="${LANG_PATHS[code]}" data-lang="${code}" role="menuitemradio" aria-checked="${active}"><span>${label}</span>${active ? '<span class="lang-check" aria-hidden="true">✓</span>' : ""}</a>`;
+      const href = alternatePaths[code] || LANG_PATHS[code];
+      return `<a class="lang-option${active ? " is-active" : ""}" href="${href}" data-lang="${code}" role="menuitemradio" aria-checked="${active}"><span>${label}</span>${active ? '<span class="lang-check" aria-hidden="true">✓</span>' : ""}</a>`;
     })
     .join("");
+
+  const initialMode = seoTool ? seoTool.mode : "upscale";
+  const initialDemoBanner = seoCopy ? seoCopy.demoBanner : t.demoBanner;
+  const initialDemoSpecs = seoCopy ? seoCopy.demoSpecs : t.demoSpecs;
+
+  const engineCardsMap = {
+    webgpu: `          <article class="engine-card${!seoSlug || seoSlug === "remove-bg" ? " engine-card--featured" : ""}">
+            <div class="engine-card-top">
+              <div class="engine-title-wrap">
+                <span class="bento-icon bento-icon--sage" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+                    <rect x="9" y="9" width="6" height="6"></rect>
+                  </svg>
+                </span>
+                <h3>${escapeHtml(t.rowWebGpuEngine)}</h3>
+              </div>
+              <span class="engine-tag engine-tag--lime">${escapeHtml(t.engineWebGpuBadge)}</span>
+            </div>
+            <p>${escapeHtml(t.rowWebGpuDesc)}</p>
+            <dl class="engine-specs-list">
+              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(t.rowWebGpuWhere)}</dd></div>
+              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(t.rowWebGpuCost)}</dd></div>
+              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(t.rowWebGpuScales)}</dd></div>
+              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(t.rowWebGpuBest)}</dd></div>
+            </dl>
+          </article>`,
+    kandinsky: `          <article class="engine-card">
+            <div class="engine-card-top">
+              <div class="engine-title-wrap">
+                <span class="bento-icon bento-icon--sand" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m12 3 1.9 5.8L20 10.7l-5.2 2.4L12 19l-2.8-5.9L4 10.7l6.1-1.9L12 3Z"></path>
+                  </svg>
+                </span>
+                <h3>${escapeHtml(t.rowKandinskyEngine)}</h3>
+              </div>
+              <span class="engine-tag">${escapeHtml(t.engineKandinskyBadge)}</span>
+            </div>
+            <p>${escapeHtml(t.rowKandinskyDesc)}</p>
+            <dl class="engine-specs-list">
+              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(t.rowKandinskyWhere)}</dd></div>
+              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(t.rowKandinskyCost)}</dd></div>
+              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(t.rowKandinskyScales)}</dd></div>
+              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(t.rowKandinskyBest)}</dd></div>
+            </dl>
+          </article>`,
+    eraser: `          <article class="engine-card${seoSlug === "ai-eraser" ? " engine-card--featured" : ""}">
+            <div class="engine-card-top">
+              <div class="engine-title-wrap">
+                <span class="bento-icon bento-icon--sage" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path>
+                    <path d="M22 21H7"></path>
+                    <path d="m5 11 9 9"></path>
+                  </svg>
+                </span>
+                <h3>${escapeHtml(ex.eraserTitle)}</h3>
+              </div>
+              <span class="engine-tag engine-tag--lime">${escapeHtml(ex.eraserBadge)}</span>
+            </div>
+            <p>${escapeHtml(ex.eraserDesc)}</p>
+            <dl class="engine-specs-list">
+              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(ex.eraserWhere)}</dd></div>
+              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(ex.eraserCost)}</dd></div>
+              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(ex.eraserMode)}</dd></div>
+              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(ex.eraserBest)}</dd></div>
+            </dl>
+          </article>`,
+    metadata: `          <article class="engine-card${seoSlug === "photo-metadata" ? " engine-card--featured" : ""}">
+            <div class="engine-card-top">
+              <div class="engine-title-wrap">
+                <span class="bento-icon bento-icon--sand" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="m9 12 2 2 4-4"></path>
+                  </svg>
+                </span>
+                <h3>${escapeHtml(ex.metaTitle)}</h3>
+              </div>
+              <span class="engine-tag">${escapeHtml(ex.metaBadge)}</span>
+            </div>
+            <p>${escapeHtml(ex.metaDesc)}</p>
+            <dl class="engine-specs-list">
+              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(ex.metaWhere)}</dd></div>
+              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(ex.metaCost)}</dd></div>
+              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(ex.metaMode)}</dd></div>
+              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(ex.metaBest)}</dd></div>
+            </dl>
+          </article>`,
+  };
+  const cardOrder = seoSlug === "ai-eraser"
+    ? ["eraser", "webgpu", "metadata", "kandinsky"]
+    : seoSlug === "photo-metadata"
+      ? ["metadata", "eraser", "webgpu", "kandinsky"]
+      : ["webgpu", "kandinsky", "eraser", "metadata"];
+  const orderedEngineCardsHtml = cardOrder.map((k) => engineCardsMap[k]).join("\n\n");
+  const seoStepsHtml = seoCopy?.steps?.length
+    ? `    <section class="seo-steps-section" aria-label="${escapeHtml(seoCopy.stepsHeading)}">
+      <div class="container">
+        <div class="section-head">
+          <h2>${escapeHtml(seoCopy.stepsHeading)}</h2>
+          <p class="lead">${escapeHtml(seoCopy.desc)}</p>
+        </div>
+        <div class="seo-steps-grid">
+          ${seoCopy.steps.map(([stTitle, stDesc]) => `<article class="seo-step-card"><h3>${escapeHtml(stTitle)}</h3><p>${escapeHtml(stDesc)}</p></article>`).join("\n          ")}
+        </div>
+      </div>
+    </section>\n`
+    : "";
 
   return `<!doctype html>
 <html lang="${HTML_LANG[lang]}">
@@ -288,7 +1244,7 @@ ${head}
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand-switcher" role="tablist" aria-label="Studio apps">
-        <a class="brand brand-tab is-active" href="${canonicalPath}" data-app-tab="upscale" role="tab" aria-selected="true">
+        <a class="brand brand-tab is-active" href="${LANG_PATHS[lang]}" data-app-tab="upscale" role="tab" aria-selected="true">
           <span class="brand-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="3"></rect>
@@ -394,8 +1350,8 @@ ${head}
               <span class="lime-pill">${escapeHtml(t.engineWebGpuBadge)}</span>
               <span class="soft-pill">${escapeHtml(ex.heroModesPill)}</span>
             </div>
-            <h1>${escapeHtml(t.heroTitle)}</h1>
-            <p class="lead">${escapeHtml(t.heroLead)}</p>
+            <h1>${escapeHtml(seoCopy ? seoCopy.h1 : t.heroTitle)}</h1>
+            <p class="lead">${escapeHtml(seoCopy ? seoCopy.lead : t.heroLead)}</p>
           </div>
         </div>
 
@@ -423,7 +1379,7 @@ ${head}
                 </div>
                 <span class="compare-tag compare-tag--left" id="compare-tag-left">${escapeHtml(t.demoBeforeLabel)}</span>
                 <span class="compare-tag compare-tag--right" id="compare-tag-right">${escapeHtml(t.demoAfterLabel)}</span>
-                <div class="compare-demo-banner" id="compare-demo-banner">${escapeHtml(t.demoBanner)}</div>
+                <div class="compare-demo-banner" id="compare-demo-banner">${escapeHtml(initialDemoBanner)}</div>
                 <input
                   id="compare-slider"
                   class="compare-range"
@@ -450,7 +1406,7 @@ ${head}
 
             <div class="stage-toolbar" id="stage-toolbar">
               <div class="stage-meta">
-                <div class="stage-specs num" id="stage-specs">${escapeHtml(t.demoSpecs)}</div>
+                <div class="stage-specs num" id="stage-specs">${escapeHtml(initialDemoSpecs)}</div>
                 <div class="stage-zoom-hint">${escapeHtml(t.zoomHint)}</div>
               </div>
               <div class="stage-buttons">
@@ -492,8 +1448,8 @@ ${head}
                     <span id="download-btn-label">${escapeHtml(t.btnDownload)}</span>
                   </button>
                 </div>
-                <button type="button" class="tool-btn" id="send-to-camera-btn" disabled title="${lang === "ko" ? "결과 이미지를 3D 카메라 스튜디오 레퍼런스로 바로 적용" : "Send result to 3D Camera Studio"}">
-                  <span>${lang === "ko" ? "3D 카메라" : "3D Camera"}</span>
+                <button type="button" class="tool-btn" id="send-to-camera-btn" disabled title="${escapeHtml(ex.uiSendCameraTitle)}">
+                  <span>${escapeHtml(ex.uiSendCamera)}</span>
                 </button>
                 <a class="tool-btn" id="send-to-depth3d-btn" href="/depth-3d/?lang=${lang}" title="${lang === "ko" ? "사진 1장을 Three.js 3D 입체 패럴랙스 영상으로 변환" : "Turn 1 photo into a 3D depth parallax video"}">
                   <span>${lang === "ko" ? "3D 입체 영상" : lang === "ja" ? "3D立体動画" : lang === "zh" ? "3D 立体视频" : "3D Depth Video"}</span>
@@ -517,10 +1473,10 @@ ${head}
               <div class="dock-group dock-group--mode">
                 <div class="field-label">${escapeHtml(t.modeSectionLabel)}</div>
                 <div class="mode-track" role="radiogroup" aria-label="${escapeHtml(t.modeSectionLabel)}">
-                  <button type="button" class="mode-pill is-selected" data-mode="upscale" role="radio" aria-checked="true">${escapeHtml(t.modeUpscale)}</button>
-                  <button type="button" class="mode-pill" data-mode="remove-bg" role="radio" aria-checked="false">${escapeHtml(t.modeRemoveBg)}</button>
-                  <button type="button" class="mode-pill" data-mode="erase" role="radio" aria-checked="false">${escapeHtml(lang === "ko" ? "AI 지우개" : lang === "ja" ? "AI消しゴム" : lang === "zh" ? "AI消除" : "AI Eraser")}</button>
-                  <button type="button" class="mode-pill" data-mode="metadata" role="radio" aria-checked="false">${escapeHtml(lang === "ko" ? "메타데이터" : lang === "ja" ? "メタデータ" : lang === "zh" ? "元数据" : "Metadata")}</button>
+                  <button type="button" class="mode-pill${initialMode === "upscale" ? " is-selected" : ""}" data-mode="upscale" role="radio" aria-checked="${initialMode === "upscale"}">${escapeHtml(t.modeUpscale)}</button>
+                  <button type="button" class="mode-pill${initialMode === "remove-bg" ? " is-selected" : ""}" data-mode="remove-bg" role="radio" aria-checked="${initialMode === "remove-bg"}">${escapeHtml(t.modeRemoveBg)}</button>
+                  <button type="button" class="mode-pill${initialMode === "erase" ? " is-selected" : ""}" data-mode="erase" role="radio" aria-checked="${initialMode === "erase"}">${escapeHtml(lang === "ko" ? "AI 지우개" : lang === "ja" ? "AI消しゴム" : lang === "zh" ? "AI消除" : "AI Eraser")}</button>
+                  <button type="button" class="mode-pill${initialMode === "metadata" ? " is-selected" : ""}" data-mode="metadata" role="radio" aria-checked="${initialMode === "metadata"}">${escapeHtml(lang === "ko" ? "메타데이터" : lang === "ja" ? "メタデータ" : lang === "zh" ? "元数据" : "Metadata")}</button>
                 </div>
               </div>
 
@@ -627,44 +1583,44 @@ ${head}
             <div class="dock-eraser-row" id="eraser-controls" hidden>
               <div class="eraser-head">
                 <div class="eraser-brush-wrap">
-                  <div class="eraser-tool-group" role="group" aria-label="${lang === "ko" ? "마스크 도구" : "Mask tool"}">
-                    <button type="button" class="tool-btn eraser-tool-btn is-selected" data-eraser-tool="paint" aria-pressed="true">🖌 ${lang === "ko" ? "칠하기" : "Paint"}</button>
-                    <button type="button" class="tool-btn eraser-tool-btn" data-eraser-tool="erase" aria-pressed="false">🩹 ${lang === "ko" ? "마스크 지우기" : "Unmask"}</button>
+                  <div class="eraser-tool-group" role="group" aria-label="${escapeHtml(ex.uiMaskTool)}">
+                    <button type="button" class="tool-btn eraser-tool-btn is-selected" data-eraser-tool="paint" aria-pressed="true">🖌 ${escapeHtml(ex.uiPaint)}</button>
+                    <button type="button" class="tool-btn eraser-tool-btn" data-eraser-tool="erase" aria-pressed="false">🩹 ${escapeHtml(ex.uiUnmask)}</button>
                   </div>
-                  <label class="field-label" for="eraser-brush-size">${lang === "ko" ? "크기" : "Size"}</label>
+                  <label class="field-label" for="eraser-brush-size">${escapeHtml(ex.uiSize)}</label>
                   <input id="eraser-brush-size" class="range-input eraser-range" type="range" min="8" max="96" step="2" value="32">
                   <output class="num field-value" id="eraser-brush-val">32px</output>
                 </div>
                 <div class="eraser-actions">
-                  <button type="button" class="tool-btn eraser-auto-btn" id="eraser-auto-corner-btn" title="${lang === "ko" ? "우하단 코너 마크(✦) 영역을 자동 선택합니다" : "Auto-select bottom-right corner mark"}">✦ ${lang === "ko" ? "우하단 마크 자동 선택" : "Auto Corner Mark"}</button>
-                  <button type="button" class="tool-btn" id="eraser-undo-btn" disabled>${lang === "ko" ? "되돌리기" : "Undo"}</button>
-                  <button type="button" class="tool-btn" id="eraser-clear-btn" disabled>${lang === "ko" ? "초기화" : "Clear"}</button>
-                  <button type="button" class="tool-btn" id="eraser-continue-btn" hidden>${lang === "ko" ? "결과 이어서 편집" : "Edit Result"}</button>
+                  <button type="button" class="tool-btn eraser-auto-btn" id="eraser-auto-corner-btn" title="${escapeHtml(ex.uiAutoCornerTitle)}">✦ ${escapeHtml(ex.uiAutoCorner)}</button>
+                  <button type="button" class="tool-btn" id="eraser-undo-btn" disabled>${escapeHtml(ex.uiUndo)}</button>
+                  <button type="button" class="tool-btn" id="eraser-clear-btn" disabled>${escapeHtml(ex.uiClear)}</button>
+                  <button type="button" class="tool-btn" id="eraser-continue-btn" hidden>${escapeHtml(ex.uiEditResult)}</button>
                 </div>
               </div>
-              <p class="eraser-hint">${lang === "ko" ? "사진 위에서 지울 영역을 빨간 브러시로 칠하세요 · 우클릭 드래그로 마스크 부분 지우기 · 여러 영역을 칠하면 각각 개별 크롭해 선명하게 복원합니다" : "Paint areas to remove · Right-click drag to unmask · Multiple separate areas are cropped individually for crisp restoration."}</p>
+              <p class="eraser-hint">${escapeHtml(ex.uiEraserHint)}</p>
             </div>
 
             <div class="dock-meta-row" id="metadata-controls" hidden>
               <div class="meta-status-bar" id="meta-status-bar">
-                <span class="meta-badge" id="meta-risk-badge">${lang === "ko" ? "이미지를 올리면 EXIF·GPS·AI 프롬프트를 즉시 분석합니다" : "Upload an image to inspect EXIF, GPS, and AI prompts locally"}</span>
+                <span class="meta-badge" id="meta-risk-badge">${escapeHtml(ex.uiMetaEmpty)}</span>
                 <span class="meta-count num" id="meta-field-count"></span>
               </div>
               <div class="meta-cards" id="meta-cards" hidden>
                 <div class="meta-card">
-                  <div class="meta-card-title">${lang === "ko" ? "📷 촬영·기기·GPS 정보" : "📷 Camera & GPS"}</div>
+                  <div class="meta-card-title">${escapeHtml(ex.uiMetaCamera)}</div>
                   <div class="meta-kv-list" id="meta-camera-list"></div>
                 </div>
                 <div class="meta-card" id="meta-ai-card" hidden>
                   <div class="meta-card-head">
-                    <span class="meta-card-title">${lang === "ko" ? "🤖 숨겨진 AI 프롬프트" : "🤖 Embedded AI Prompt"}</span>
-                    <button type="button" class="tool-btn meta-copy-btn" id="meta-copy-prompt-btn">${lang === "ko" ? "프롬프트 복사" : "Copy Prompt"}</button>
+                    <span class="meta-card-title">${escapeHtml(ex.uiMetaPrompt)}</span>
+                    <button type="button" class="tool-btn meta-copy-btn" id="meta-copy-prompt-btn">${escapeHtml(ex.uiMetaCopyPrompt)}</button>
                   </div>
                   <pre class="meta-prompt-box" id="meta-ai-prompt"></pre>
                 </div>
               </div>
               <details class="meta-raw-details" id="meta-raw-details" hidden>
-                <summary>${lang === "ko" ? "전체 메타데이터 태그 보기" : "View all raw metadata tags"}</summary>
+                <summary>${escapeHtml(ex.uiMetaRaw)}</summary>
                 <div class="meta-raw-list" id="meta-raw-list"></div>
               </details>
             </div>
@@ -672,18 +1628,18 @@ ${head}
             <div class="dock-batch-row" id="batch-panel" hidden>
               <div class="batch-head">
                 <div class="batch-title-wrap">
-                  <span class="batch-title">📦 ${lang === "ko" ? "일괄 처리 큐" : "Batch Queue"}</span>
+                  <span class="batch-title">📦 ${escapeHtml(ex.uiBatchTitle)}</span>
                   <span class="batch-count num" id="batch-count">0 / 20</span>
                   <span class="batch-mode-chip" id="batch-mode-chip"></span>
                 </div>
                 <div class="batch-actions">
-                  <button type="button" class="btn btn--primary batch-run-btn" id="batch-run-btn">▶ ${lang === "ko" ? "일괄 실행" : "Run Batch"}</button>
-                  <button type="button" class="tool-btn tool-btn--save" id="batch-zip-btn" disabled>⬇ ${lang === "ko" ? "ZIP 다운로드" : "Download ZIP"}</button>
-                  <button type="button" class="tool-btn" id="batch-clear-btn">${lang === "ko" ? "큐 비우기" : "Clear Queue"}</button>
+                  <button type="button" class="btn btn--primary batch-run-btn" id="batch-run-btn">▶ ${escapeHtml(ex.uiBatchRun)}</button>
+                  <button type="button" class="tool-btn tool-btn--save" id="batch-zip-btn" disabled>⬇ ${escapeHtml(ex.uiBatchZip)}</button>
+                  <button type="button" class="tool-btn" id="batch-clear-btn">${escapeHtml(ex.uiBatchClear)}</button>
                 </div>
               </div>
               <div class="batch-list" id="batch-list"></div>
-              <p class="batch-hint">${lang === "ko" ? "최대 10장까지 한 번에 올려 선택한 모드(업스케일 · 배경 제거 · AI 지우개 우하단 자동 · 메타데이터 삭제)로 일괄 처리 후 ZIP으로 저장할 수 있습니다" : "Drop up to 10 images to batch-process with the selected mode (Upscale, Remove BG, Auto Corner Eraser, or Metadata Strip) and download as one ZIP."}</p>
+              <p class="batch-hint">${escapeHtml(ex.uiBatchHint)}</p>
             </div>
 
             <div id="notice-box" class="notice-box" role="status" aria-live="polite" hidden></div>
@@ -727,100 +1683,14 @@ ${head}
       </div>
     </section>
 
-    <section id="engines" class="engines-section">
+${seoStepsHtml}    <section id="engines" class="engines-section">
       <div class="container">
         <div class="section-head">
           <h2>${escapeHtml(t.compareHeading)}</h2>
           <p class="lead">${escapeHtml(t.compareLead)}</p>
         </div>
         <div class="engine-bento">
-          <article class="engine-card engine-card--featured">
-            <div class="engine-card-top">
-              <div class="engine-title-wrap">
-                <span class="bento-icon bento-icon--sage" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="4" y="4" width="16" height="16" rx="3"></rect>
-                    <rect x="9" y="9" width="6" height="6"></rect>
-                  </svg>
-                </span>
-                <h3>${escapeHtml(t.rowWebGpuEngine)}</h3>
-              </div>
-              <span class="engine-tag engine-tag--lime">${escapeHtml(t.engineWebGpuBadge)}</span>
-            </div>
-            <p>${escapeHtml(t.rowWebGpuDesc)}</p>
-            <dl class="engine-specs-list">
-              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(t.rowWebGpuWhere)}</dd></div>
-              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(t.rowWebGpuCost)}</dd></div>
-              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(t.rowWebGpuScales)}</dd></div>
-              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(t.rowWebGpuBest)}</dd></div>
-            </dl>
-          </article>
-
-          <article class="engine-card">
-            <div class="engine-card-top">
-              <div class="engine-title-wrap">
-                <span class="bento-icon bento-icon--sand" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m12 3 1.9 5.8L20 10.7l-5.2 2.4L12 19l-2.8-5.9L4 10.7l6.1-1.9L12 3Z"></path>
-                  </svg>
-                </span>
-                <h3>${escapeHtml(t.rowKandinskyEngine)}</h3>
-              </div>
-              <span class="engine-tag">${escapeHtml(t.engineKandinskyBadge)}</span>
-            </div>
-            <p>${escapeHtml(t.rowKandinskyDesc)}</p>
-            <dl class="engine-specs-list">
-              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(t.rowKandinskyWhere)}</dd></div>
-              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(t.rowKandinskyCost)}</dd></div>
-              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(t.rowKandinskyScales)}</dd></div>
-              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(t.rowKandinskyBest)}</dd></div>
-            </dl>
-          </article>
-
-          <article class="engine-card">
-            <div class="engine-card-top">
-              <div class="engine-title-wrap">
-                <span class="bento-icon bento-icon--sage" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path>
-                    <path d="M22 21H7"></path>
-                    <path d="m5 11 9 9"></path>
-                  </svg>
-                </span>
-                <h3>${escapeHtml(ex.eraserTitle)}</h3>
-              </div>
-              <span class="engine-tag engine-tag--lime">${escapeHtml(ex.eraserBadge)}</span>
-            </div>
-            <p>${escapeHtml(ex.eraserDesc)}</p>
-            <dl class="engine-specs-list">
-              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(ex.eraserWhere)}</dd></div>
-              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(ex.eraserCost)}</dd></div>
-              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(ex.eraserMode)}</dd></div>
-              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(ex.eraserBest)}</dd></div>
-            </dl>
-          </article>
-
-          <article class="engine-card">
-            <div class="engine-card-top">
-              <div class="engine-title-wrap">
-                <span class="bento-icon bento-icon--sand" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                    <path d="m9 12 2 2 4-4"></path>
-                  </svg>
-                </span>
-                <h3>${escapeHtml(ex.metaTitle)}</h3>
-              </div>
-              <span class="engine-tag">${escapeHtml(ex.metaBadge)}</span>
-            </div>
-            <p>${escapeHtml(ex.metaDesc)}</p>
-            <dl class="engine-specs-list">
-              <div><dt>${escapeHtml(t.colWhere)}</dt><dd>${escapeHtml(ex.metaWhere)}</dd></div>
-              <div><dt>${escapeHtml(t.colCost)}</dt><dd class="num">${escapeHtml(ex.metaCost)}</dd></div>
-              <div><dt>${escapeHtml(t.colScales)}</dt><dd class="num">${escapeHtml(ex.metaMode)}</dd></div>
-              <div><dt>${escapeHtml(t.colBestFor)}</dt><dd>${escapeHtml(ex.metaBest)}</dd></div>
-            </dl>
-          </article>
+${orderedEngineCardsHtml}
         </div>
       </div>
     </section>
@@ -832,7 +1702,8 @@ ${head}
           <p>${escapeHtml(t.guideIntro)}</p>
         </div>
         <div class="faq-list">
-          <details class="faq-item" open>
+          ${seoCopy ? seoCopy.faq.map(([q, a], idx) => `<details class="faq-item"${idx === 0 ? " open" : ""}><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join("\n          ") : ""}
+          <details class="faq-item"${seoCopy ? "" : " open"}>
             <summary>${escapeHtml(t.guideQ1)}</summary>
             <p>${escapeHtml(t.guideA1)}</p>
           </details>
@@ -894,11 +1765,24 @@ ${head}
         </p>
       </div>
       <div class="footer-links">
-        <a href="/advertise">${lang === "ko" ? "배너 광고 · 스폰서 안내" : "Advertise · Sponsor"}</a>
+        <a href="/advertise">${escapeHtml(ex.uiAdvertise)}</a>
         <a href="/privacy">${escapeHtml(t.footerPrivacy)}</a>
         <a href="/licenses">${escapeHtml(t.footerLicenses)}</a>
       </div>
     </div>
+    <nav class="container footer-tools" aria-label="${escapeHtml(ex.uiFooterToolsAria)}">
+      <a href="${LANG_PATHS[lang]}">${lang === "ko" ? "AI 사진 업스케일" : lang === "ja" ? "AI画像高画質化" : lang === "zh" ? "AI 图片放大" : "AI Photo Upscale"}</a>
+      ${Object.entries(HOME_SEO_TOOLS).map(([slug, item]) => {
+        const p = buildToolAlternatePaths(slug)[lang];
+        const lbl = (item.copy[lang] || item.copy.ko).navLabel;
+        return `<a href="${p}">${escapeHtml(lbl)}</a>`;
+      }).join("\n      ")}
+      ${Object.entries(MOTION_GIF_SEO_TOOLS).map(([slug, item]) => {
+        const p = buildToolAlternatePaths(slug)[lang];
+        const lbl = (item.copy[lang] || item.copy.ko).navLabel;
+        return `<a href="${p}">${escapeHtml(lbl)}</a>`;
+      }).join("\n      ")}
+    </nav>
   </footer>
 
   <div class="share-backdrop" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" hidden>
@@ -1062,8 +1946,13 @@ export function renderRobotsTxt(origin) {
 }
 
 export function renderSitemapXml(origin) {
+  const seoSlugs = [...Object.keys(HOME_SEO_TOOLS), ...Object.keys(MOTION_GIF_SEO_TOOLS)];
+  const seoUrls = seoSlugs.flatMap((slug) =>
+    SUPPORTED_LANGS.map((code) => buildToolAlternatePaths(slug)[code]),
+  );
   const urls = [
     "/", "/en", "/ja", "/zh",
+    ...seoUrls,
     "/lyric-music/", "/srt-studio/", "/3d-studio/", "/camera-studio/",
     "/depth-3d/", "/ideogram-studio/", "/motion-gif/", "/advertise",
     "/privacy", "/licenses",
