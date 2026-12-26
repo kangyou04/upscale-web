@@ -969,3 +969,80 @@ test("step 3 analytics, localhost Umami guards, WebCodecs fast-mp4 fidelity, and
   }
   assert.equal(foundExactIdat, true, "Lossless PNG metadata strip must keep IDAT pixel stream 100% bit-identical");
 });
+
+test("step 4 unified 8-studio navigation, dark/light theme sync, and sub-studio canonical/JSON-LD SEO", async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const pubDir = path.join(testDir, "..", "public");
+
+  // 1. Main hub SSR topbar GNB & footer tools link all 8 studios across all 4 languages
+  for (const [route, langCode] of [["/", "ko"], ["/en", "en"], ["/ja", "ja"], ["/zh", "zh"]]) {
+    const res = await worker.fetch(new Request(`https://upscale.example.com${route}`), ENV);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    for (const studioHref of [
+      `/lyric-music/?lang=${langCode}`,
+      `/srt-studio/?lang=${langCode}`,
+      `/3d-studio/?lang=${langCode}`,
+      `/camera-studio/?lang=${langCode}`,
+      `/ideogram-studio/?lang=${langCode}`,
+      `/motion-gif/?lang=${langCode}`,
+      `/depth-3d/?lang=${langCode}`,
+    ]) {
+      assert.ok(html.includes(`href="${studioHref}"`), `${route} must link ${studioHref} in 8-studio navigation`);
+    }
+  }
+
+  // 2. All 7 standalone sub-studios have canonical, og:url, favicon, valid WebApplication JSON-LD, theme persistence, and cross-studio links
+  const standaloneStudios = [
+    "motion-gif",
+    "depth-3d",
+    "camera-studio",
+    "3d-studio",
+    "lyric-music",
+    "srt-studio",
+    "ideogram-studio",
+  ];
+  for (const studio of standaloneStudios) {
+    const html = fs.readFileSync(path.join(pubDir, studio, "index.html"), "utf8");
+    assert.ok(
+      html.includes(`<link rel="canonical" href="https://upscale-8yz.pages.dev/${studio}/"`),
+      `${studio}/index.html missing canonical tag`,
+    );
+    assert.ok(
+      html.includes(`content="https://upscale-8yz.pages.dev/${studio}/"`),
+      `${studio}/index.html missing og:url tag`,
+    );
+    assert.ok(html.includes('rel="icon" href="/favicon.ico"'), `${studio}/index.html missing favicon`);
+    assert.ok(html.includes("ai-photo-upscale.theme"), `${studio}/index.html must read shared theme key`);
+
+    const ldMatches = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+    assert.equal(ldMatches.length, 1, `${studio}/index.html must contain exactly 1 JSON-LD block`);
+    const parsedLd = JSON.parse(ldMatches[0][1]);
+    assert.equal(parsedLd["@type"], "WebApplication");
+    assert.equal(parsedLd.url, `https://upscale-8yz.pages.dev/${studio}/`);
+  }
+
+  // 3. Motion-GIF SEO routes replace #motion-gif-jsonld cleanly without duplicating JSON-LD blocks
+  const motionHtml = fs.readFileSync(path.join(pubDir, "motion-gif", "index.html"), "utf8");
+  const mockEnv = {
+    ...ENV,
+    ASSETS: {
+      async fetch() {
+        return new Response(motionHtml, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+      },
+    },
+  };
+  for (const seoRoute of ["/gif-to-mp4", "/en/video-to-gif", "/ja/photo-to-gif"]) {
+    const res = await worker.fetch(new Request(`https://upscale.example.com${seoRoute}`), mockEnv);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    const ldBlocks = html.match(/<script[^>]*type="application\/ld\+json"[^>]*>/gi) || [];
+    assert.equal(ldBlocks.length, 1, `${seoRoute} must have exactly 1 JSON-LD script tag (found ${ldBlocks.length})`);
+  }
+
+  // 4. Main hub forwards set-theme to all 5 embedded frames (including ideogramFrame) and motion-gif persists theme
+  const hubJs = fs.readFileSync(path.join(pubDir, "js", "app.js"), "utf8");
+  assert.ok(hubJs.includes('ideogramFrame?.contentWindow?.postMessage({ type: "set-theme"'), "hub app.js must sync theme to ideogramFrame");
+  const motionJs = fs.readFileSync(path.join(pubDir, "motion-gif", "app.js"), "utf8");
+  assert.ok(motionJs.includes('localStorage.setItem("ai-photo-upscale.theme"'), "motion-gif app.js must persist theme to localStorage");
+});

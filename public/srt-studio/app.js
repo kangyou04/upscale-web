@@ -185,6 +185,35 @@ const VOICE_I18N = {
 };
 
 const pageLang = new URLSearchParams(window.location.search).get("lang") || "ko";
+const backStudioLink = $("back-studio-link");
+if (backStudioLink) {
+  backStudioLink.href = pageLang === "ko" ? "/" : `/${pageLang}`;
+  if (pageLang === "en") backStudioLink.textContent = "← Studio";
+  else if (pageLang === "ja") backStudioLink.textContent = "← スタジオ";
+  else if (pageLang === "zh") backStudioLink.textContent = "← 返回工作室";
+}
+function syncVoiceThemeBtn() {
+  const btn = $("theme-toggle-btn");
+  if (!btn) return;
+  const isLight = document.documentElement.dataset.theme === "light";
+  btn.textContent = pageLang === "en" ? (isLight ? "🌙 Dark" : "☀ Light")
+    : pageLang === "ja" ? (isLight ? "🌙 ダーク" : "☀ ライト")
+    : pageLang === "zh" ? (isLight ? "🌙 深色" : "☀ 浅色")
+    : (isLight ? "🌙 다크" : "☀ 라이트");
+}
+syncVoiceThemeBtn();
+$("theme-toggle-btn")?.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("ai-photo-upscale.theme", next); } catch {}
+  syncVoiceThemeBtn();
+});
+window.addEventListener("storage", (e) => {
+  if (e.key === "ai-photo-upscale.theme" && (e.newValue === "light" || e.newValue === "dark")) {
+    document.documentElement.dataset.theme = e.newValue;
+    syncVoiceThemeBtn();
+  }
+});
 if (VOICE_I18N[pageLang]) {
   document.documentElement.lang = pageLang === "zh" ? "zh-CN" : pageLang;
   const dict = VOICE_I18N[pageLang];

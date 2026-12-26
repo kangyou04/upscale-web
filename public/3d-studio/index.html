@@ -7,11 +7,16 @@
   <meta name="description" content="설치·가입 없이 브라우저에서 한글·영어 3D 입체 텍스트와 SVG 로고를 골드·크롬·유리·젤리 질감으로 만들고 투명 배경 고해상도 PNG로 바로 저장하세요.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://upscale-8yz.pages.dev/3d-studio/">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Zero Work Studio">
+  <meta property="og:url" content="https://upscale-8yz.pages.dev/3d-studio/">
   <meta property="og:title" content="무료 3D 텍스트 · 로고 PNG · 회전 영상 메이커 | Zero Work Studio">
+  <meta property="og:description" content="설치·가입 없이 브라우저에서 한글·영어 3D 입체 텍스트와 로고를 골드·크롬·유리 질감으로 만들고 투명 배경 4K PNG·회전 영상으로 바로 저장하세요.">
   <meta property="og:image" content="https://upscale-8yz.pages.dev/assets/og-3d.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://upscale-8yz.pages.dev/assets/og-3d.jpg">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"무료 3D 텍스트 · 로고 PNG 메이커 | Zero Work Studio","description":"설치·가입 없이 브라우저에서 한글·영어 3D 입체 텍스트와 SVG 로고를 골드·크롬·유리·젤리 질감으로 만들고 투명 배경 고해상도 PNG·회전 영상으로 바로 저장하세요.","url":"https://upscale-8yz.pages.dev/3d-studio/","applicationCategory":"MultimediaApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -32,10 +37,13 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand-wrap">
-        <a class="brand" href="/">← 스튜디오</a>
+        <a class="brand" id="back-studio-link" href="/">← 스튜디오</a>
         <span class="title-chip"><span class="icon-box">3D</span> 3D 텍스트 · 로고</span>
       </div>
-      <span class="status-pill"><i class="dot"></i> 기기 내 100% 로컬 WebGL 처리</span>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="status-pill"><i class="dot"></i> 기기 내 100% 로컬 WebGL 처리</span>
+        <button type="button" class="brand" id="theme-toggle-btn" style="cursor:pointer;">☀ 라이트</button>
+      </div>
     </div>
   </header>
 
@@ -303,6 +311,19 @@ Studio</textarea>
         </div>
       </article>
     </section>
+
+    <footer class="studio-footer" style="padding-top:16px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;font-size:12.5px;color:var(--muted);">
+      <span>Zero Work Studio · 3D Text &amp; Logo Maker</span>
+      <nav style="display:flex;flex-wrap:wrap;gap:8px 14px;" aria-label="Zero Work Studio Tools">
+        <a href="/" style="color:inherit;text-decoration:none;font-weight:600;">AI 사진 업스케일 · 누끼</a>
+        <a href="/depth-3d/" style="color:inherit;text-decoration:none;font-weight:600;">3D 입체 사진</a>
+        <a href="/motion-gif/" style="color:inherit;text-decoration:none;font-weight:600;">GIF · 동영상 변환</a>
+        <a href="/camera-studio/" style="color:inherit;text-decoration:none;font-weight:600;">3D 카메라 프롬프트</a>
+        <a href="/srt-studio/" style="color:inherit;text-decoration:none;font-weight:600;">AI 성우 · 자막</a>
+        <a href="/lyric-music/" style="color:inherit;text-decoration:none;font-weight:600;">리릭 뮤직</a>
+        <a href="/privacy" style="color:inherit;text-decoration:none;font-weight:600;">개인정보처리방침</a>
+      </nav>
+    </footer>
   </main>
 
   <script type="module" src="./app.js"></script>

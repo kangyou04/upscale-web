@@ -600,6 +600,8 @@
     $("lang-pills").querySelectorAll("[data-lang]").forEach((b) => {
       b.classList.toggle("is-active", b.dataset.lang === lang);
     });
+    const backLink = document.querySelector('.brand[data-i18n="backStudio"]');
+    if (backLink) backLink.setAttribute("href", lang === "ko" ? "/" : `/${lang}`);
 
     if (studio) {
       const playing = studio.getState().playing;
