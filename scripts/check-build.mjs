@@ -13,6 +13,7 @@ const requiredFiles = [
   "src/ort-version.mjs",
   "public/_headers",
   "public/sw.js",
+  "public/574ae50976ba710c0038b03675a356bc.txt",
   "public/css/tokens.css",
   "public/css/base.css",
   "public/css/app.css",

@@ -1621,4 +1621,16 @@ test("step 10 final full-site integrity: all 46 sitemap URLs, zero non-KO SSR Ha
   assert.ok(camCss.includes('html[data-embed="1"] .site-footer'));
   const ideoHtml = fs.readFileSync(path.join(pubDir, "ideogram-studio", "index.html"), "utf8");
   assert.ok(ideoHtml.includes('"ideogram-height"') && ideoHtml.includes('html[data-embed="1"] .studio-footer'));
+
+  // 9. IndexNow verification key file & batch submission helper integrity
+  const { INDEXNOW_KEY, extractSitemapUrls, buildIndexNowPayload } = await import("../scripts/submit-indexnow.mjs");
+  assert.match(INDEXNOW_KEY, /^[a-f0-9]{32}$/);
+  const keyFileText = fs.readFileSync(path.join(pubDir, `${INDEXNOW_KEY}.txt`), "utf8").trim();
+  assert.equal(keyFileText, INDEXNOW_KEY);
+  const extracted = extractSitemapUrls(smXml, "upscale.example.com");
+  assert.equal(extracted.length, 46);
+  const inPayload = buildIndexNowPayload({ origin: "https://upscale.example.com", key: INDEXNOW_KEY, urls: extracted });
+  assert.equal(inPayload.host, "upscale.example.com");
+  assert.equal(inPayload.keyLocation, `https://upscale.example.com/${INDEXNOW_KEY}.txt`);
+  assert.equal(inPayload.urlList.length, 46);
 });
