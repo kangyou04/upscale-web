@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { outline } from "./print-mesh.js?v=print51";
+import { setupPrint } from "./print-ui.js?v=print51";
 import { check, download, bindProjects, encodeAsset, decodeAsset } from "../js/studio-project.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -1137,12 +1139,14 @@ const uploadTitle = $("svg-name").textContent;
 const uploadHint = $("svg-sub").textContent;
 $("original-color").addEventListener("change", () => rebuildMesh());
 let revision = 0;
-async function rebuildMesh() {
-  const id = ++revision;
+let printer;
+async function rebuildMesh(print = false) {
+  if (!print) printer?.reset();
+  const id = print ? revision : ++revision;
   try {
     const font = state.mode === "text" ? await getActiveFont() : null;
     if (id !== revision) return false;
-    const mats = makeMaterials();
+    const mats = print ? [] : makeMaterials();
     const container = new THREE.Group();
 
     if (state.mode === "text") {
@@ -1153,7 +1157,7 @@ async function rebuildMesh() {
 
       const extrudeOpts = {
         depth: state.depth,
-        bevelEnabled: state.bevel > 0.001,
+        bevelEnabled: !print && state.bevel > 0.001,
         bevelThickness: state.bevel,
         bevelSize: state.bevel * 0.45,
         bevelSegments: 4,
@@ -1171,7 +1175,7 @@ async function rebuildMesh() {
           const shapes = opentypePathToShapes(gPath);
           if (shapes.length) {
             const rawGeom = new THREE.ExtrudeGeometry(shapes, extrudeOpts);
-            const geom = smoothSidesKeepFlatCaps(rawGeom, Math.PI / 5);
+            const geom = print ? rawGeom : smoothSidesKeepFlatCaps(rawGeom, Math.PI / 5);
             const mesh = new THREE.Mesh(geom, mats);
             lineGroup.add(mesh);
           }
@@ -1199,7 +1203,7 @@ async function rebuildMesh() {
       const bevelSize = state.bevel * 7 * unit;
       const extrudeOpts = {
         depth: state.depth * 54 * unit,
-        bevelEnabled: state.bevel > 0.001,
+        bevelEnabled: !print && state.bevel > 0.001,
         bevelThickness: state.bevel * 54 * unit,
         bevelSize,
         // Keep most of the bevel inside the traced outline to protect narrow gaps.
@@ -1209,7 +1213,7 @@ async function rebuildMesh() {
       };
       for (const shape of state.customRasterShapes) {
         const rawGeom = new THREE.ExtrudeGeometry(shape, extrudeOpts);
-        const geom = smoothSidesKeepFlatCaps(rawGeom, Math.PI / 4);
+        const geom = print ? rawGeom : smoothSidesKeepFlatCaps(rawGeom, Math.PI / 4);
         const mesh = new THREE.Mesh(geom, mats);
         container.add(mesh);
       }
@@ -1219,7 +1223,7 @@ async function rebuildMesh() {
       const parsed = loader.parse(svgText);
       const extrudeOpts = {
         depth: state.depth * 24,
-        bevelEnabled: state.bevel > 0.001,
+        bevelEnabled: !print && state.bevel > 0.001,
         bevelThickness: state.bevel * 24,
         bevelSize: state.bevel * 16,
         bevelSegments: 8,
@@ -1230,13 +1234,17 @@ async function rebuildMesh() {
         for (const shape of shapes) {
           const rawGeom = new THREE.ExtrudeGeometry(shape, extrudeOpts);
           rawGeom.scale(1, -1, 1);
-          const geom = smoothSidesKeepFlatCaps(rawGeom, Math.PI / 5);
+          const geom = print ? rawGeom : smoothSidesKeepFlatCaps(rawGeom, Math.PI / 5);
           const mesh = new THREE.Mesh(geom, mats);
           container.add(mesh);
         }
       }
     }
 
+    if (print) {
+      try { return outline(THREE, container); }
+      finally { container.traverse(node => node.geometry?.dispose()); }
+    }
     if (state.mode === "svg" && logoAsset && $("original-color").checked) {
       mapLogo(container);
       mats[0].dispose();
@@ -1248,6 +1256,7 @@ async function rebuildMesh() {
     loaderEl.hidden = true;
     return true;
   } catch (err) {
+    if (print) throw err;
     if (id !== revision) return false;
     loaderEl.hidden = false;
     loaderEl.textContent = sDict.renderErr(err?.message || err);
@@ -1901,37 +1910,26 @@ $("project-open").textContent = labels[2];
 $("export-stl").title = labels[7];
 const feedback = (msg) => { $("studio-feedback").textContent = msg; };
 
-for (const format of ["glb", "stl"]) {
-  const btn = $("export-" + format);
-  btn.onclick = async () => {
-    btn.disabled = true;
-    feedback(format.toUpperCase() + " …");
-    try {
-      clearTimeout(rebuildTimer);
-      check(!state.isRecordingVideo && await rebuildMesh());
-      // Export only the centered object, excluding the stage, camera and animation.
-      const object = rootGroup.children[0].clone();
-      const size = new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3());
-      const extent = Math.max(size.x, size.y, size.z);
-      check(extent > 0 && Number.isFinite(extent));
-      let data;
-      if (format === "glb") {
-        const { GLTFExporter } = await import("three/addons/exporters/GLTFExporter.js");
-        data = await new GLTFExporter().parseAsync(object, { binary: true, maxTextureSize: 2048 });
-      } else {
-        const { STLExporter } = await import("three/addons/exporters/STLExporter.js");
-        object.scale.multiplyScalar(100 / extent);
-        object.position.multiplyScalar(100 / extent);
-        object.updateMatrixWorld(true);
-        data = new STLExporter().parse(object, { binary: true });
-      }
-      check(data.byteLength > 84);
-      download(new Blob([data], { type: format === "glb" ? "model/gltf-binary" : "model/stl" }), "zero-logo." + format);
-      feedback(format === "stl" ? labels[7] : "GLB · " + (data.byteLength / 1048576).toFixed(2) + " MB");
-    } catch { feedback(labels[6]); }
-    finally { btn.disabled = false; }
-  };
-}
+printer = setupPrint(THREE, pageLang, () => rebuildMesh(true));
+$("export-glb").onclick = async () => {
+  const btn = $("export-glb");
+  btn.disabled = true;
+  feedback("GLB …");
+  try {
+    clearTimeout(rebuildTimer);
+    check(!state.isRecordingVideo && await rebuildMesh());
+    const object = rootGroup.children[0].clone();
+    const size = new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3());
+    const extent = Math.max(size.x, size.y, size.z);
+    check(extent > 0 && Number.isFinite(extent));
+    const { GLTFExporter } = await import("three/addons/exporters/GLTFExporter.js");
+    const data = await new GLTFExporter().parseAsync(object, { binary: true, maxTextureSize: 2048 });
+    check(data.byteLength > 84);
+    download(new Blob([data], { type: "model/gltf-binary" }), "zero-logo.glb");
+    feedback("GLB · " + (data.byteLength / 1048576).toFixed(2) + " MB");
+  } catch { feedback(labels[6]); }
+  finally { btn.disabled = false; }
+};
 
 const ranges = ["depth", "bevel", "light", "rough", "arch", "wave", "sweep-width", "sweep-speed", "sweep-angle"];
 const selects = ["video-motion", "video-duration", "video-bg", "export-size"];
@@ -1951,6 +1949,7 @@ async function captureLogo() {
     ranges: ranges.map((name) => Number($(name + "-range").value)),
     selects: selects.map((name) => $(name).value), seamless: $("video-seamless").checked,
     effects: Object.values(effects).map((key) => state[key]),
+    print: printer.settings(),
     logo: await encodeAsset(logo), font: await encodeAsset(font),
   };
 }
@@ -2009,6 +2008,7 @@ async function restoreLogo(p) {
     state[key] = Boolean(p.effects[i]);
     $(id).classList.toggle("is-active", state[key]);
   });
+  printer.restore(p.print);
   selectMode(p.mode);
   check(await rebuildMesh());
 }

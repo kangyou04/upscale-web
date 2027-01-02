@@ -336,3 +336,28 @@ html[data-theme="light"] .spec-col-title--lime { color: #1f4d2e; }
   .btn-random-color { grid-column: 1 / -1; height: 38px; }
   .sliders-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+#print-panel {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 14px; padding: 0 14px; font-size: 13px; color: var(--ink);
+}
+#print-panel summary { padding: 13px 0; font-weight: 750; cursor: pointer; }
+#print-panel summary small { color: var(--ink-2); margin-left: 6px; }
+#print-panel p { margin: 0 0 12px; color: var(--ink-2); }
+.print-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; align-items: end; }
+.print-grid input, .print-actions button {
+  font: inherit; color: var(--ink); background: var(--surface); min-height: 44px;
+  border: 1px solid var(--border-strong); border-radius: 9px; padding: 7px;
+}
+.print-grid input { display: block; margin-top: 4px; width: 100%; }
+.print-plate { display: flex; gap: 8px; align-items: center; min-height: 46px; cursor: pointer; }
+.print-plate input { margin: 0; accent-color: var(--primary); width: 18px; height: 18px; }
+.print-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.print-actions button { cursor: pointer; flex: 1 1 auto; font-weight: 700; }
+#print-save { background: var(--primary); color: var(--on-primary); }
+#print-panel button:disabled { opacity: .6; cursor: progress; }
+#print-result { display: flex; align-items: center; gap: 10px; padding: 8px 0; flex-wrap: wrap; }
+#print-preview { width: min(180px,100%); border-radius: 6px; background: #232830; }
+#print-status { flex: 1 1 210px; white-space: pre-line; font-size: 13px; }
+#print-status[data-warning] { color: #9a4400; }
+html[data-theme="dark"] #print-status[data-warning] { color: #ffc582; }

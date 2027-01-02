@@ -34,6 +34,8 @@ const requiredFiles = [
   "public/js/studio-project.js",
   "public/css/studio-tools.css",
   "public/3d-studio/app.js",
+  "public/3d-studio/print-mesh.js",
+  "public/3d-studio/print-ui.js",
   "public/camera-studio/app.js",
   "public/camera-studio/studio3d.js",
   "public/js/sponsors.js",
