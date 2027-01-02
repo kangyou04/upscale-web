@@ -43,19 +43,19 @@ export async function buildZipBlob(entries) {
   let offset = 0;
 
   // Deduplicate filenames safely
-  const usedNames = new Map();
+  const usedNames = new Set();
 
   for (const item of entries) {
     if (!item?.blob) continue;
-    let safeName = String(item.name || "image.png").replace(/[\\/:*?"<>|]+/g, "_");
-    const count = usedNames.get(safeName) || 0;
-    usedNames.set(safeName, count + 1);
-    if (count > 0) {
-      const dot = safeName.lastIndexOf(".");
-      safeName = dot > 0
-        ? `${safeName.slice(0, dot)}-${count + 1}${safeName.slice(dot)}`
-        : `${safeName}-${count + 1}`;
+    const original = String(item.name || "image.png").replace(/[\\/:*?"<>|]+/g, "_");
+    const dot = original.lastIndexOf(".");
+    const stem = dot > 0 ? original.slice(0, dot) : original;
+    const ext = dot > 0 ? original.slice(dot) : "";
+    let safeName = original;
+    for (let n = 2; usedNames.has(safeName.normalize().toLowerCase()); n++) {
+      safeName = stem + "-" + n + ext;
     }
+    usedNames.add(safeName.normalize().toLowerCase());
 
     const nameBytes = encoder.encode(safeName);
     const dataBytes = new Uint8Array(await item.blob.arrayBuffer());

@@ -1,103 +1,30 @@
-let ortPromise = null;
+import {
+  buildReferenceBlobFromResult,
+  canvasToBlob,
+  fetchCachedModelBytes,
+  fitFileForRemoteUpload,
+  getOrt,
+  hasWorkingWebGpu,
+} from "./ort-runtime.js";
+
 let bgSessionState = null;
-let bgBytesCache = null;
 const BG_CACHE_NAME = "ai-studio-models-v3";
 const MODEL_SIZE = 1024;
 const IMAGENET_MEAN = [0.485, 0.456, 0.406];
 const IMAGENET_STD = [0.229, 0.224, 0.225];
-
-async function getOrt(wasmPath) {
-  if (!ortPromise) {
-    ortPromise = import("/vendor/ort/ort.webgpu.min.mjs").then((mod) => {
-      const ort = mod.default || mod;
-      ort.env.wasm.wasmPaths = wasmPath;
-      ort.env.wasm.numThreads = 1;
-      ort.env.wasm.proxy = false;
-      ort.env.logLevel = "error";
-      return ort;
-    });
-  }
-  return ortPromise;
-}
+const MAX_REMOTE_BG_SIDE = 4096;
+const MAX_REMOTE_BG_BYTES = 18 * 1024 * 1024;
 
 export async function fetchModelBytesWithCache(modelUrl, signal, onProgress) {
-  if (bgBytesCache && bgBytesCache.url === modelUrl) {
-    onProgress?.({ stage: "download", percent: 35 });
-    return bgBytesCache.bytes;
-  }
-  let cache = null;
-  try {
-    if ("caches" in window) {
-      cache = await caches.open(BG_CACHE_NAME);
-      const cached = await cache.match(modelUrl);
-      if (cached && cached.ok) {
-        onProgress?.({ stage: "download", percent: 35 });
-        const bytes = new Uint8Array(await cached.arrayBuffer());
-        bgBytesCache = { url: modelUrl, bytes };
-        return bytes;
-      }
-    }
-  } catch {
-    // Cache API unavailable; fall back to direct fetch.
-  }
-
-  const response = await fetch(modelUrl, { signal, mode: "cors" });
-  if (!response.ok) {
-    throw new Error(`Failed to fetch cutout model (${response.status})`);
-  }
-
-  const total = Number(response.headers.get("content-length") || 0);
-  if (!response.body || !total) {
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    bgBytesCache = { url: modelUrl, bytes };
-    try {
-      await cache?.put(modelUrl, new Response(bytes, { headers: { "content-type": "application/octet-stream" } }));
-    } catch {
-      // Ignore storage quota errors.
-    }
-    onProgress?.({ stage: "download", percent: 35 });
-    return bytes;
-  }
-
-  const reader = response.body.getReader();
-  let bytes = new Uint8Array(total);
-  let loaded = 0;
-  const totalMb = (total / 1048576).toFixed(0);
-
-  while (true) {
-    if (signal?.aborted) {
-      await reader.cancel();
-      throw new DOMException("Aborted", "AbortError");
-    }
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (loaded + value.byteLength > bytes.length) {
-      const grown = new Uint8Array(Math.max(loaded + value.byteLength, bytes.length * 2));
-      grown.set(bytes.subarray(0, loaded), 0);
-      bytes = grown;
-    }
-    bytes.set(value, loaded);
-    loaded += value.byteLength;
-    const pct = Math.min(38, Math.max(4, Math.round((loaded / total) * 38)));
-    onProgress?.({
-      stage: "download",
-      percent: pct,
-      loadedMb: (loaded / 1048576).toFixed(0),
-      totalMb,
-    });
-  }
-
-  if (loaded < bytes.length) {
-    bytes = bytes.subarray(0, loaded);
-  }
-
-  bgBytesCache = { url: modelUrl, bytes };
-  try {
-    await cache?.put(modelUrl, new Response(bytes, { headers: { "content-type": "application/octet-stream" } }));
-  } catch {
-    // Ignore storage quota errors.
-  }
-  return bytes;
+  return fetchCachedModelBytes({
+    cacheName: BG_CACHE_NAME,
+    url: modelUrl,
+    signal,
+    onProgress,
+    progressMaxPct: 38,
+    cachedPct: 35,
+    errorLabel: "cutout model",
+  });
 }
 
 async function createSession(ort, bytes, preferredProvider) {
@@ -112,11 +39,16 @@ async function getBgSession({ modelUrl, wasmPath, signal, onProgress, forceWasm 
   if (bgSessionState && bgSessionState.url === modelUrl && (!forceWasm || bgSessionState.provider === "wasm")) {
     return bgSessionState;
   }
+  if (bgSessionState?.session) {
+    try { await bgSessionState.session.release?.(); } catch {}
+    bgSessionState = null;
+  }
   const ort = await getOrt(wasmPath);
   const bytes = await fetchModelBytesWithCache(modelUrl, signal, onProgress);
   onProgress?.({ stage: "init", percent: 44 });
 
-  if (!forceWasm && typeof navigator !== "undefined" && navigator.gpu) {
+  const canWebGpu = !forceWasm && (await hasWorkingWebGpu());
+  if (canWebGpu) {
     try {
       const created = await createSession(ort, bytes, "webgpu");
       bgSessionState = { ...created, url: modelUrl };
@@ -131,12 +63,7 @@ async function getBgSession({ modelUrl, wasmPath, signal, onProgress, forceWasm 
 }
 
 function canvasToPngBlob(canvas) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("PNG encoding failed"));
-    }, "image/png");
-  });
+  return canvasToBlob(canvas, "image/png");
 }
 
 function sigmoid(x) {
@@ -281,8 +208,12 @@ export async function removeBackgroundOnServer({ file, signal, onProgress }) {
   const startedAt = performance.now();
   onProgress?.({ stage: "server", percent: 22 });
 
+  const uploadFile = await fitFileForRemoteUpload(file, {
+    maxInputSide: MAX_REMOTE_BG_SIDE,
+    maxBytes: MAX_REMOTE_BG_BYTES,
+  });
   const form = new FormData();
-  form.append("file", file, file.name || "input.png");
+  form.append("file", uploadFile, uploadFile.name || "input.png");
 
   const res = await fetch("/api/remove-bg", {
     method: "POST",
@@ -291,29 +222,30 @@ export async function removeBackgroundOnServer({ file, signal, onProgress }) {
   });
 
   if (!res.ok) {
-    const err = new Error(`AI 2.0 background removal failed (${res.status})`);
-    err.code = res.status === 429 ? "AI20_DAILY_LIMIT" : "BG_SERVER_LIMIT";
+    let payload = null;
+    try {
+      payload = await res.clone().json();
+    } catch {
+      payload = null;
+    }
+    const err = new Error(payload?.message || `AI 2.0 background removal failed (${res.status})`);
+    const serverCode = typeof payload?.error === "string" ? payload.error : "";
+    if (
+      serverCode === "GPU_CONCURRENT_LIMIT" ||
+      serverCode === "GPU_BURST_LIMIT" ||
+      serverCode === "AI20_EMERGENCY_DISABLED" ||
+      serverCode === "AI20_DAILY_LIMIT"
+    ) {
+      err.code = serverCode;
+    } else {
+      err.code = res.status === 413 ? "GPU_UPLOAD_SIZE" : res.status === 429 ? "AI20_DAILY_LIMIT" : "BG_SERVER_LIMIT";
+    }
     throw err;
   }
 
   onProgress?.({ stage: "server", percent: 84 });
   const resultBlob = await res.blob();
-
-  const [srcBmp, resBmp] = await Promise.all([createImageBitmap(file), createImageBitmap(resultBlob)]);
-  let referenceBlob;
-  try {
-    const canvas = document.createElement("canvas");
-    canvas.width = resBmp.width;
-    canvas.height = resBmp.height;
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(srcBmp, 0, 0, resBmp.width, resBmp.height);
-    referenceBlob = await canvasToPngBlob(canvas);
-  } finally {
-    srcBmp.close?.();
-    resBmp.close?.();
-  }
+  const referenceBlob = await buildReferenceBlobFromResult(file, resultBlob);
 
   onProgress?.({ stage: "done", percent: 100 });
   return {

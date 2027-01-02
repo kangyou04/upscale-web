@@ -326,6 +326,9 @@ if (isEmbedded) {
     if (event.data?.type === "set-theme" && (event.data.theme === "dark" || event.data.theme === "light")) {
       document.documentElement.dataset.theme = event.data.theme;
     }
+    if (event.data?.type === "zws-visibility") {
+      embedHidden = event.data.active === false;
+    }
   });
   const postHeight = () => {
     const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
@@ -566,7 +569,6 @@ const state = {
   iconKey: "sparkle",
   customSvgText: null,
   customRasterShapes: null,
-  customRasterTexture: null,
   matKey: "gold",
   frontColor: "#ffd447",
   sideColor: "#c87d00",
@@ -1204,9 +1206,10 @@ function applyMotionPose(motion, t, baseRotY, basePosY) {
   }
 }
 
+let embedHidden = false;
 function animate(now = performance.now()) {
   requestAnimationFrame(animate);
-  if (state.isRecordingVideo) return;
+  if (state.isRecordingVideo || document.hidden || embedHidden) return;
   const durMs = Math.max(1, Number($("video-duration")?.value || 4)) * 1000;
   if (state.autoSpin) {
     const previewMotion = state.videoMotion === "static" ? "spin360" : state.videoMotion;

@@ -3273,10 +3273,21 @@
 
     let lastTs = performance.now();
     let rafId = null;
+    let embedHidden = false;
+    window.addEventListener("message", (ev) => {
+      if (ev.origin !== window.location.origin) return;
+      if (ev.data?.type === "zws-visibility") {
+        embedHidden = ev.data.active === false;
+        if (!embedHidden) {
+          lastTs = performance.now();
+          drawFrame();
+        }
+      }
+    });
     function tick(ts) {
       const dt = Math.min(0.05, (ts - lastTs) / 1000);
       lastTs = ts;
-      if (isRecordingVideo) {
+      if (isRecordingVideo || document.hidden || embedHidden) {
         rafId = requestAnimationFrame(tick);
         return;
       }

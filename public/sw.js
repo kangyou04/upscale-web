@@ -44,6 +44,7 @@ self.addEventListener("fetch", (event) => {
   if (request.headers.has("range")) return;
 
   if (request.mode === "navigate") {
+    const cacheKey = `${url.pathname}${url.search}`;
     event.respondWith(
       (async () => {
         try {
@@ -53,13 +54,14 @@ self.addEventListener("fetch", (event) => {
             event.waitUntil(
               caches
                 .open(SHELL_CACHE)
-                .then((cache) => cache.put(url.pathname, clone))
+                .then((cache) => cache.put(cacheKey, clone))
                 .catch(() => {})
             );
           }
           return res;
         } catch {
           return (
+            (await caches.match(cacheKey, { cacheName: SHELL_CACHE })) ||
             (await caches.match(url.pathname, { cacheName: SHELL_CACHE })) ||
             (await caches.match("/", { cacheName: SHELL_CACHE })) ||
             Response.error()

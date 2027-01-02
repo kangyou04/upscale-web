@@ -77,7 +77,7 @@ export const COPY = {
     demoBeforeLabel: "저화질 원본",
     demoAfterLabel: "4× 고화질 예시",
     demoBanner: "좌우로 드래그해 차이를 확인하고, 내 사진이나 샘플로 직접 실행해 보세요",
-    demoSpecs: "프리뷰 데모 · 사진을 올리면 즉시 업스케일됩니다",
+    demoSpecs: "예시 사진 · 사진을 올린 뒤 업스케일 실행을 누르세요",
     sliderAria: "원본과 결과 비교 위치 조절",
     btnLoupe: "1:1 세부 비교",
     btnFullscreen: "전체 화면",
@@ -121,7 +121,7 @@ export const COPY = {
       "기본 브라우저 WebGPU 모드는 사진이 외부 서버로 전송되지 않고 내 기기 메모리에서만 처리되며, 고화질 AI 2.0 모드를 직접 선택한 경우에만 원격 GPU 서버로 전송되고 임시 캐시는 자동 삭제됩니다",
     guideQ2: "큰 사진도 안전하게 업스케일할 수 있나요?",
     guideA2:
-      "브라우저 메모리 보호를 위해 WebGPU 모드는 긴 변 1536px 이하로 자동 맞춤 뒤 타일 단위로 확대하며, AI 2.0 모드는 출력 긴 변 8192px 한도 내에서 자동 조정됩니다",
+      "브라우저 메모리 보호를 위해 WebGPU 모드는 긴 변 1536px 이하로 자동 맞춤 뒤 타일 단위로 확대하며, AI 2.0 모드는 출력 긴 변 {maxOutput}px 한도 내에서 자동 조정됩니다",
     guideQ3: "구형 스마트폰이나 노트북에서도 작동하나요?",
     guideA3:
       "WebGPU를 지원하는 최신 브라우저에서는 GPU로 빠르게 동작하며, 미지원 환경에서는 자동으로 WebAssembly(CPU) 호환 모드로 전환되어 추가 설치 없이 사용할 수 있습니다",
@@ -132,6 +132,9 @@ export const COPY = {
     errNoImage: "먼저 이미지를 올려주세요",
     errFileType: "PNG, JPG, WebP 형식의 이미지만 지원합니다",
     errFileSize: "파일 크기는 25MB 이하만 업로드할 수 있습니다",
+    errDecode: "사진을 읽을 수 없습니다. 다른 이미지 파일을 선택해 주세요.",
+    errGpuUploadSize: "AI 2.0 전송 용량이 20MB를 넘습니다. 먼저 용량을 줄이거나 브라우저 모드를 선택하세요.",
+    batchLocalOnly: "일괄 처리는 브라우저 WebGPU를 선택하세요.",
     errWebGpuScale1: "×1 원본 크기 보정은 AI 2.0 모드에서 지원합니다",
     errKandinskyLimit:
       "원격 AI 2.0 무료 GPU 한도가 소진되었거나 대기열이 혼잡하므로 무제한 무료인 브라우저 WebGPU 모드로 바로 실행해 보세요",
@@ -224,7 +227,7 @@ export const COPY = {
     demoBeforeLabel: "Low-res input",
     demoAfterLabel: "4× crisp demo",
     demoBanner: "Drag the handle to compare, or upload your own photo to upscale live",
-    demoSpecs: "Interactive demo · Upload any photo to run live upscaling",
+    demoSpecs: "Preview · Upload a photo, then select Upscale",
     sliderAria: "Adjust before and after comparison position",
     btnLoupe: "1:1 Loupe",
     btnFullscreen: "Fullscreen",
@@ -268,7 +271,7 @@ export const COPY = {
       "In Browser WebGPU mode, photos never leave your device — only when you explicitly pick AI 2.0 are images sent to the remote GPU server, where temporary cache files expire automatically",
     guideQ2: "What is the maximum photo resolution?",
     guideA2:
-      "To prevent browser memory crashes, WebGPU mode fits inputs to 1536 px on the longest side in tiles, while AI 2.0 mode caps outputs at 8192 px",
+      "To prevent browser memory crashes, WebGPU mode fits inputs to 1536 px on the longest side in tiles, while AI 2.0 mode caps outputs at {maxOutput} px",
     guideQ3: "Does it work without WebGPU?",
     guideA3:
       "Modern browsers accelerate inference via WebGPU, and devices without WebGPU automatically fall back to WebAssembly CPU execution",
@@ -279,6 +282,9 @@ export const COPY = {
     errNoImage: "Upload an image first",
     errFileType: "Only PNG, JPG, and WebP images are supported",
     errFileSize: "Please choose a file under 25MB",
+    errDecode: "Can't read this photo. Choose another file.",
+    errGpuUploadSize: "The AI 2.0 request exceeds 20 MB. Compress the photo first or use browser mode.",
+    batchLocalOnly: "Select Browser WebGPU to run a batch.",
     errWebGpuScale1: "×1 Enhance is available in AI 2.0 mode",
     errKandinskyLimit:
       "Remote AI 2.0 free GPU quota is exhausted or busy — switch to Browser WebGPU for unlimited free upscaling",
@@ -371,7 +377,7 @@ export const COPY = {
     demoBeforeLabel: "低解像度元画像",
     demoAfterLabel: "4× 高画質デモ",
     demoBanner: "左右にドラッグして比較し、ご自身の写真やサンプルで試してください",
-    demoSpecs: "インタラクティブデモ · 画像を選ぶとすぐ実行できます",
+    demoSpecs: "プレビュー · 画像を選択し、高画質化を実行してください",
     sliderAria: "比較スライダーの位置を調整",
     btnLoupe: "1:1 細部比較",
     btnFullscreen: "全画面",
@@ -415,7 +421,7 @@ export const COPY = {
       "標準のブラウザWebGPUモードでは画像は外部送信されず、AI 2.0モードを選んだ場合のみリモートGPUで処理され一時キャッシュは自動削除されます",
     guideQ2: "大きい写真も拡大できますか？",
     guideA2:
-      "ブラウザのメモリ保護のためWebGPUモードでは長辺1536px以内に調整してからタイル処理を行い、AI 2.0モードは出力長辺8192pxが上限です",
+      "ブラウザのメモリ保護のためWebGPUモードでは長辺1536px以内に調整してからタイル処理を行い、AI 2.0モードは出力長辺{maxOutput}pxが上限です",
     guideQ3: "WebGPU非対応の端末でも使えますか？",
     guideA3:
       "WebGPU非対応環境では自動的にWebAssembly（CPU）互換モードへ切り替わりそのまま利用できます",
@@ -426,6 +432,9 @@ export const COPY = {
     errNoImage: "先に画像をアップロードしてください",
     errFileType: "PNG、JPG、WebP形式のみ対応しています",
     errFileSize: "ファイルサイズは25MB以下にしてください",
+    errDecode: "画像を読み込めません。別の画像を選んでください。",
+    errGpuUploadSize: "AI 2.0への送信サイズが20MBを超えています。圧縮するかブラウザモードを選択してください。",
+    batchLocalOnly: "一括処理にはブラウザ WebGPU を選択してください。",
     errWebGpuScale1: "×1原寸補正はAI 2.0モードで利用できます",
     errKandinskyLimit:
       "AI 2.0の無料GPU枠上限または混雑中のため、無制限・無料のブラウザWebGPUモードをお試しください",
@@ -518,7 +527,7 @@ export const COPY = {
     demoBeforeLabel: "低清原图",
     demoAfterLabel: "4× 高清示例",
     demoBanner: "左右拖动查看清晰度变化，或上传照片立即实测",
-    demoSpecs: "交互演示 · 上传任意照片即可实时放大",
+    demoSpecs: "预览 · 上传图片后点击放大按钮",
     sliderAria: "调整前后对比滑块位置",
     btnLoupe: "1:1 细节对比",
     btnFullscreen: "全屏查看",
@@ -562,7 +571,7 @@ export const COPY = {
       "默认浏览器 WebGPU 模式下图片不会上传至任何服务器，仅当您手动选择 AI 2.0 模式时才会发送至远程 GPU 且临时缓存会自动清除",
     guideQ2: "支持多大的图片分辨率？",
     guideA2:
-      "为避免浏览器内存溢出，WebGPU 模式会将长边控制在 1536px 以内后分块放大，AI 2.0 模式输出长边上限为 8192px",
+      "为避免浏览器内存溢出，WebGPU 模式会将长边控制在 1536px 以内后分块放大，AI 2.0 模式输出长边上限为 {maxOutput}px",
     guideQ3: "不支持 WebGPU 的设备也能用吗？",
     guideA3:
       "不支持 WebGPU 的浏览器会自动切换至 WebAssembly (CPU) 模式，无需安装插件即可使用",
@@ -573,6 +582,9 @@ export const COPY = {
     errNoImage: "请先上传图片",
     errFileType: "仅支持 PNG、JPG、WebP 格式图片",
     errFileSize: "请上传 25MB 以内的图片文件",
+    errDecode: "无法读取图片，请选择其他文件。",
+    errGpuUploadSize: "AI 2.0 请求超过 20 MB，请先压缩图片或切换到浏览器模式。",
+    batchLocalOnly: "批量处理请选择浏览器 WebGPU。",
     errWebGpuScale1: "×1 原尺寸画质增强仅支持 AI 2.0 模式",
     errKandinskyLimit: "远程 AI 2.0 免费额度已用完或排队繁忙，请直接切换至免费无限的浏览器 WebGPU 模式",
     errBgServerLimit: "远程 AI 2.0 服务器繁忙，请切换至免费无限的本地抠图模式",

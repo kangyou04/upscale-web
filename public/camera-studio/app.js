@@ -1088,6 +1088,13 @@
     });
   });
 
+  function camMsg(ko, en, ja, zh) {
+    if (activeLang === "en") return en;
+    if (activeLang === "ja") return ja;
+    if (activeLang === "zh") return zh;
+    return ko;
+  }
+
   $("btn-previs-bridge")?.addEventListener("click", (e) => {
     includePrevisBridge = !includePrevisBridge;
     const btn = e.currentTarget;
@@ -1095,12 +1102,27 @@
     btn.setAttribute("aria-pressed", String(includePrevisBridge));
     isManualPromptEdit = false;
     updateStudioPrompt();
-    showToast(includePrevisBridge ? "프리비즈 MP4 실사 연동 문구를 프롬프트에 포함했습니다" : "프리비즈 연동 문구를 해제했습니다");
+    showToast(
+      includePrevisBridge
+        ? camMsg(
+            "프리비즈 MP4 실사 연동 문구를 프롬프트에 포함했습니다",
+            "Included Previs MP4 reference bridge in the prompt",
+            "プレビズMP4連動文言をプロンプトに追加しました",
+            "已在提示词中加入预演 MP4 参考联动说明",
+          )
+        : camMsg(
+            "프리비즈 연동 문구를 해제했습니다",
+            "Removed Previs reference bridge from prompt",
+            "プレビズ連動文言を解除しました",
+            "已取消预演参考联动说明",
+          ),
+    );
   });
 
   $("btn-copy-quick-prompt")?.addEventListener("click", (e) => {
     trackCameraEvent("camera_prompt_copy", { target: "quick" });
-    copyText($("prompt-output").value, ui().copyToast, e.currentTarget, "📋 프롬프트 복사");
+    const resetLabel = e.currentTarget.textContent || ui().copyBtn || "Copy Prompt";
+    copyText($("prompt-output").value, ui().copyToast, e.currentTarget, resetLabel);
   });
 
   $("move-quick-tags")?.querySelectorAll("[data-qtag]").forEach((btn) => {
@@ -1288,33 +1310,6 @@
     btn.addEventListener("click", () => setOutputMode(btn.dataset.outmode));
   });
 
-  // Interactive Before/After 3D-vs-AI Comparison Slider in Image Composition Guide
-  const imgCompareStage = $("img-guide-compare");
-  const imgCompareRange = $("img-guide-compare-range");
-  if (imgCompareStage && imgCompareRange) {
-    const setCompareSplit = (pct) => {
-      const num = Number(pct);
-      const clamped = Math.max(0, Math.min(100, Number.isFinite(num) ? num : 50));
-      imgCompareStage.style.setProperty("--split", `${clamped}%`);
-      imgCompareRange.value = String(clamped);
-    };
-    imgCompareRange.addEventListener("input", () => setCompareSplit(imgCompareRange.value));
-    let draggingCompare = false;
-    const updateFromPointer = (clientX) => {
-      const rect = imgCompareStage.getBoundingClientRect();
-      if (!rect.width) return;
-      setCompareSplit(((clientX - rect.left) / rect.width) * 100);
-    };
-    imgCompareStage.addEventListener("pointerdown", (e) => {
-      draggingCompare = true;
-      updateFromPointer(e.clientX);
-    });
-    window.addEventListener("pointermove", (e) => {
-      if (draggingCompare) updateFromPointer(e.clientX);
-    });
-    window.addEventListener("pointerup", () => { draggingCompare = false; });
-  }
-
   // Clean 3D Composition PNG Export (UI & minimap excluded)
   const stillPngBtn = $("btn-export-still-png");
   if (stillPngBtn) {
@@ -1363,7 +1358,7 @@
       if (!studio?.[methodName] || btn.disabled) return;
       const origLabel = btn.textContent;
       btn.disabled = true;
-      btn.textContent = ui().extractingBtn || "추출 중...";
+      btn.textContent = ui().extractingBtn || camMsg("추출 중...", "Exporting...", "抽出中...", "正在导出...");
       try {
         const aspect = $("previs-aspect")?.value || "16:9";
         const res = await studio[methodName]({ aspect });
@@ -1378,15 +1373,44 @@
           setTimeout(() => URL.revokeObjectURL(url), 15000);
           if (cnPreviewBar && cnPreviewImg) {
             cnPreviewImg.src = res.dataUrl;
-            if (cnPreviewLabel) cnPreviewLabel.textContent = `${labelText} 추출 완료`;
-            if (cnPreviewMeta) cnPreviewMeta.textContent = `${res.filename} · ${res.width}×${res.height} · ComfyUI / ControlNet 바로 사용`;
+            if (cnPreviewLabel) {
+              cnPreviewLabel.textContent = camMsg(
+                `${labelText} 추출 완료`,
+                `${labelText} exported`,
+                `${labelText} 書き出し完了`,
+                `${labelText} 导出完成`,
+              );
+            }
+            if (cnPreviewMeta) {
+              cnPreviewMeta.textContent = camMsg(
+                `${res.filename} · ${res.width}×${res.height} · ComfyUI / ControlNet 바로 사용`,
+                `${res.filename} · ${res.width}×${res.height} · Ready for ComfyUI / ControlNet`,
+                `${res.filename} · ${res.width}×${res.height} · ComfyUI / ControlNet 対応`,
+                `${res.filename} · ${res.width}×${res.height} · 可直接用于 ComfyUI / ControlNet`,
+              );
+            }
             cnPreviewBar.hidden = false;
           }
           trackCameraEvent(eventName, { aspect, width: res.width, height: res.height });
-          showToast(`${labelText} 저장 완료 (${res.width}×${res.height})`);
+          showToast(
+            camMsg(
+              `${labelText} 저장 완료 (${res.width}×${res.height})`,
+              `${labelText} saved (${res.width}×${res.height})`,
+              `${labelText} 保存完了 (${res.width}×${res.height})`,
+              `${labelText} 已保存 (${res.width}×${res.height})`,
+            ),
+          );
         }
       } catch (err) {
-        showToast(err?.message || `${labelText} 추출 실패`);
+        showToast(
+          err?.message ||
+            camMsg(
+              `${labelText} 추출 실패`,
+              `${labelText} export failed`,
+              `${labelText} の書き出しに失敗しました`,
+              `${labelText} 导出失败`,
+            ),
+        );
       } finally {
         btn.disabled = false;
         btn.textContent = origLabel;
@@ -1953,7 +1977,18 @@
       studio.setDualActiveSlot(prevSlot);
       updateStudioPrompt();
     }
-    copyText(txt, `CAM ${slotName} 프롬프트를 복사했습니다`, btnEl, `${slotName} 프롬프트 복사`);
+    const resetLabel = btnEl?.textContent || `CAM ${slotName}`;
+    copyText(
+      txt,
+      camMsg(
+        `CAM ${slotName} 프롬프트를 복사했습니다`,
+        `Copied CAM ${slotName} prompt`,
+        `CAM ${slotName} プロンプトをコピーしました`,
+        `已复制 CAM ${slotName} 提示词`,
+      ),
+      btnEl,
+      resetLabel,
+    );
     trackCameraEvent("camera_prompt_copy", { target: slotName === "B" ? "dual_b" : "dual_a", model: activeModel });
   }
 
@@ -1966,7 +2001,21 @@
     renderStudioControls();
     updateStudioPrompt();
     trackCameraEvent("camera_dual_toggle", { enabled: next });
-    showToast(next ? "듀얼 카메라 비교 시작 · 좌(CAM A) / 우(CAM B)를 각각 드래그해 비교하세요" : "듀얼 카메라 비교를 종료했습니다");
+    showToast(
+      next
+        ? camMsg(
+            "듀얼 카메라 비교 시작 · 좌(CAM A) / 우(CAM B)를 각각 드래그해 비교하세요",
+            "Dual Cam A/B active · Drag left (CAM A) and right (CAM B) to compare",
+            "デュアルカメラ比較開始 · 左(CAM A) / 右(CAM B)をドラッグして比較",
+            "已开启双机位对比 · 分别拖动左(CAM A)与右(CAM B)视图对比",
+          )
+        : camMsg(
+            "듀얼 카메라 비교를 종료했습니다",
+            "Exited Dual Camera comparison",
+            "デュアルカメラ比較を終了しました",
+            "已退出双机位对比",
+          ),
+    );
   });
 
   $("btn-dual-close")?.addEventListener("click", () => {
@@ -2266,7 +2315,18 @@
     const encoded = encodePresetParam(compact);
     const shareUrl = `${window.location.origin}/camera-studio/?preset=${encoded}`;
     trackCameraEvent("camera_preset_share_link", { move: snap.moveId, lens: snap.baseLensMm });
-    copyText(shareUrl, "프리셋 공유 링크를 복사했습니다! 링크를 열면 동일한 각도·렌즈가 바로 적용됩니다", e.currentTarget, "🔗 링크 공유");
+    const resetShareLabel = e.currentTarget.textContent || "Share Link";
+    copyText(
+      shareUrl,
+      camMsg(
+        "프리셋 공유 링크를 복사했습니다! 링크를 열면 동일한 각도·렌즈가 바로 적용됩니다",
+        "Preset share link copied! Opening it restores the exact camera angle & lens.",
+        "プリセット共有リンクをコピーしました！同じ角度・レンズをすぐ復元できます",
+        "已复制预设分享链接！打开即可直接恢复相同机位与镜头",
+      ),
+      e.currentTarget,
+      resetShareLabel,
+    );
   });
 
   // ==================== STORYBOARD MULTI-CUT SHOT LIST ====================

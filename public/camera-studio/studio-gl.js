@@ -19,6 +19,9 @@ function loadXbotGLTF() {
         loader.load(XBOT_CDN_URL, (gltf) => resolve(gltf), undefined, reject);
       }
     );
+  }).catch((err) => {
+    cachedXbotPromise = null;
+    throw err;
   });
   return cachedXbotPromise;
 }
@@ -1300,6 +1303,21 @@ function createStudioGL(glCanvas) {
     updateSelectionRing();
   }
 
+  function disposeObjectTree(obj) {
+    if (!obj) return;
+    obj.traverse?.((node) => {
+      if (node.geometry && typeof node.geometry.dispose === "function") {
+        node.geometry.dispose();
+      }
+      if (node.material) {
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        for (const mat of mats) {
+          if (mat && typeof mat.dispose === "function") mat.dispose();
+        }
+      }
+    });
+  }
+
   function setProps(propSpecs = [], selectedUid = null) {
     const list = Array.isArray(propSpecs) ? propSpecs : [];
     lastPropSpecs = list;
@@ -1308,6 +1326,7 @@ function createStudioGL(glCanvas) {
     for (const [uid, entry] of propMap.entries()) {
       if (!activeIds.has(uid)) {
         propsGroup.remove(entry.instance.group);
+        disposeObjectTree(entry.instance.group);
         propMap.delete(uid);
       }
     }
@@ -1315,7 +1334,10 @@ function createStudioGL(glCanvas) {
     list.forEach((spec, idx) => {
       let entry = propMap.get(spec.uid);
       if (!entry || entry.type !== spec.type) {
-        if (entry) propsGroup.remove(entry.instance.group);
+        if (entry) {
+          propsGroup.remove(entry.instance.group);
+          disposeObjectTree(entry.instance.group);
+        }
         const instance = createPropInstance({ ...spec, tintIndex: idx }, () => {
           window.dispatchEvent(new Event("cineprompt-mannequin-ready"));
         });

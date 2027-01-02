@@ -1,3 +1,5 @@
+import { buildReferenceBlobFromResult, fitFileForRemoteUpload } from "./ort-runtime.js";
+
 function parseSseEventBlock(block) {
   const lines = block.split(/\r?\n/);
   let event = "message";
@@ -20,55 +22,16 @@ function resolveFileUrl(spaceUrl, fileObj) {
   return null;
 }
 
-async function buildReferenceBlobFromResult(sourceFile, resultBlob) {
-  const [srcBmp, resBmp] = await Promise.all([createImageBitmap(sourceFile), createImageBitmap(resultBlob)]);
-  try {
-    const canvas = document.createElement("canvas");
-    canvas.width = resBmp.width;
-    canvas.height = resBmp.height;
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(srcBmp, 0, 0, resBmp.width, resBmp.height);
-    return await new Promise((resolve, reject) => {
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Reference encode failed"))), "image/png");
-    });
-  } finally {
-    srcBmp.close?.();
-    resBmp.close?.();
-  }
-}
-
 const CLOUDRUN_MAX_OUTPUT_SIDE = 4096;
+const CLOUDRUN_MAX_UPLOAD_BYTES = 18 * 1024 * 1024;
 
 async function fitFileForCloudRun(file, scale) {
   const safeScale = Math.max(1, Number(scale) || 1);
   const maxInputSide = Math.max(256, Math.floor(CLOUDRUN_MAX_OUTPUT_SIDE / safeScale));
-  let bmp;
-  try {
-    bmp = await createImageBitmap(file);
-  } catch {
-    return file;
-  }
-  try {
-    const longest = Math.max(bmp.width, bmp.height);
-    if (longest <= maxInputSide) return file;
-    const ratio = maxInputSide / longest;
-    const w = Math.max(1, Math.round(bmp.width * ratio));
-    const h = Math.max(1, Math.round(bmp.height * ratio));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bmp, 0, 0, w, h);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!blob) return file;
-    return new File([blob], (file.name || "input").replace(/\.[^.]+$/, "") + ".png", { type: "image/png" });
-  } finally {
-    bmp.close?.();
-  }
+  return fitFileForRemoteUpload(file, {
+    maxInputSide,
+    maxBytes: CLOUDRUN_MAX_UPLOAD_BYTES,
+  });
 }
 
 async function upscaleWithCloudRunProxy({ file, scale, creativity, signal, onProgress }) {
@@ -88,8 +51,24 @@ async function upscaleWithCloudRunProxy({ file, scale, creativity, signal, onPro
   });
 
   if (!res.ok) {
-    const err = new Error(`Cloud Run Kandinsky request failed (${res.status})`);
-    err.code = res.status === 429 ? "AI20_DAILY_LIMIT" : "KANDINSKY_LIMIT";
+    let payload = null;
+    try {
+      payload = await res.clone().json();
+    } catch {
+      payload = null;
+    }
+    const err = new Error(payload?.message || `Cloud Run Kandinsky request failed (${res.status})`);
+    const serverCode = typeof payload?.error === "string" ? payload.error : "";
+    if (
+      serverCode === "GPU_CONCURRENT_LIMIT" ||
+      serverCode === "GPU_BURST_LIMIT" ||
+      serverCode === "AI20_EMERGENCY_DISABLED" ||
+      serverCode === "AI20_DAILY_LIMIT"
+    ) {
+      err.code = serverCode;
+    } else {
+      err.code = res.status === 413 ? "GPU_UPLOAD_SIZE" : res.status === 429 ? "AI20_DAILY_LIMIT" : "KANDINSKY_LIMIT";
+    }
     throw err;
   }
 
@@ -131,7 +110,14 @@ export async function upscaleWithKandinsky({ backend = "hf", spaceUrl, file, sca
     throw err;
   }
 
-  const uploadedPaths = await uploadRes.json();
+  let uploadedPaths;
+  try {
+    uploadedPaths = await uploadRes.json();
+  } catch {
+    const err = new Error("Invalid JSON from Kandinsky upload.");
+    err.code = "KANDINSKY_LIMIT";
+    throw err;
+  }
   const uploadedPath = Array.isArray(uploadedPaths) ? uploadedPaths[0] : null;
   if (!uploadedPath) {
     const err = new Error("Missing uploaded path from Kandinsky server.");
@@ -156,7 +142,15 @@ export async function upscaleWithKandinsky({ backend = "hf", spaceUrl, file, sca
     throw err;
   }
 
-  const { event_id: eventId } = await callRes.json();
+  let callJson;
+  try {
+    callJson = await callRes.json();
+  } catch {
+    const err = new Error("Invalid JSON from Kandinsky enhance call.");
+    err.code = "KANDINSKY_LIMIT";
+    throw err;
+  }
+  const { event_id: eventId } = callJson || {};
   if (!eventId) {
     const err = new Error("Missing event_id from Kandinsky server.");
     err.code = "KANDINSKY_LIMIT";
@@ -181,30 +175,41 @@ export async function upscaleWithKandinsky({ backend = "hf", spaceUrl, file, sca
   let buffer = "";
   let completedPayload = null;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
 
-    let boundary = buffer.indexOf("\n\n");
-    while (boundary !== -1) {
-      const block = buffer.slice(0, boundary).trim();
-      buffer = buffer.slice(boundary + 2);
-      if (block) {
-        const parsed = parseSseEventBlock(block);
-        if (parsed.event === "error") {
-          const err = new Error(parsed.data || "Kandinsky Space returned an error.");
-          err.code = "KANDINSKY_LIMIT";
-          throw err;
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary !== -1) {
+        const block = buffer.slice(0, boundary).trim();
+        buffer = buffer.slice(boundary + 2);
+        if (block) {
+          const parsed = parseSseEventBlock(block);
+          if (parsed.event === "error") {
+            const err = new Error(parsed.data || "Kandinsky Space returned an error.");
+            err.code = "KANDINSKY_LIMIT";
+            throw err;
+          }
+          if (parsed.event === "complete") {
+            try {
+              completedPayload = JSON.parse(parsed.data);
+            } catch {
+              const err = new Error("Invalid SSE JSON payload from Kandinsky server.");
+              err.code = "KANDINSKY_LIMIT";
+              throw err;
+            }
+            break;
+          }
         }
-        if (parsed.event === "complete") {
-          completedPayload = JSON.parse(parsed.data);
-          break;
-        }
+        boundary = buffer.indexOf("\n\n");
       }
-      boundary = buffer.indexOf("\n\n");
+      if (completedPayload) break;
     }
-    if (completedPayload) break;
+  } finally {
+    await reader.cancel().catch(() => {});
+    try { reader.releaseLock(); } catch {}
   }
 
   if (!Array.isArray(completedPayload) || !Array.isArray(completedPayload[0]) || completedPayload[0].length < 2) {

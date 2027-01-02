@@ -2,6 +2,9 @@ import { resolveLangFromPath } from "./src/i18n.mjs";
 import { renderAdvertisePage, renderFeedbackAdminPage, renderHomePage, renderLegalPage, renderRobotsTxt, renderSitemapXml, renderWebManifest, resolveSeoToolRoute, rewriteMotionGifSeoHtml } from "./src/pages.mjs";
 
 const AI20_DAILY_LIMIT = 0; // 0 = unlimited (override via env.AI20_DAILY_LIMIT)
+const AI20_BURST_LIMIT = 6; // Anti-bot burst ceiling per IP per 60s (never impacts normal users)
+const AI20_BURST_WINDOW_MS = 60_000;
+const GPU_INFLIGHT_TTL_MS = 120_000;
 const FEEDBACK_DAILY_LIMIT = 5;
 const ADMIN_AUTH_MAX_FAILS = 10;
 const MAX_FEEDBACK_BYTES = 16 * 1024;
@@ -9,6 +12,74 @@ const MAX_GPU_UPLOAD_BYTES = 20 * 1024 * 1024;
 const memoryQuotaFallback = new Map();
 const memoryFeedbackFallback = new Map();
 const adminFailFallback = new Map();
+const gpuBurstWindows = new Map();
+const activeGpuIps = new Map();
+const gpuUsageByDate = new Map();
+
+function isEmergencyDisabled(env) {
+  const raw = String(env?.AI20_EMERGENCY_DISABLE || "").trim().toLowerCase();
+  return raw === "1" || raw === "true" || raw === "yes";
+}
+
+function resolveBurstLimit(env) {
+  if (env?.AI20_BURST_LIMIT !== undefined && env?.AI20_BURST_LIMIT !== "") {
+    const parsed = Number(env.AI20_BURST_LIMIT);
+    if (Number.isInteger(parsed) && parsed >= 0) return parsed;
+  }
+  return AI20_BURST_LIMIT;
+}
+
+function getGpuDayStats(date) {
+  let stats = gpuUsageByDate.get(date);
+  if (!stats) {
+    stats = { date, enhance: 0, removeBg: 0, errors: 0, burstBlocked: 0, concurrentBlocked: 0 };
+    gpuUsageByDate.set(date, stats);
+    if (gpuUsageByDate.size > 14) {
+      const oldest = gpuUsageByDate.keys().next().value;
+      if (oldest) gpuUsageByDate.delete(oldest);
+    }
+  }
+  return stats;
+}
+
+async function persistGpuDayStats(env, stats) {
+  if (!env?.FEEDBACK_KV) return;
+  try {
+    await env.FEEDBACK_KV.put(`stats:gpu:${stats.date}`, JSON.stringify(stats), { expirationTtl: 60 * 60 * 24 * 45 });
+  } catch {
+    // Never block GPU responses on telemetry storage.
+  }
+}
+
+function checkAndRecordBurst(ipHash, limit) {
+  if (limit <= 0) return true;
+  const now = Date.now();
+  const prev = gpuBurstWindows.get(ipHash) || [];
+  const recent = prev.filter((ts) => now - ts < AI20_BURST_WINDOW_MS);
+  if (recent.length >= limit) {
+    gpuBurstWindows.set(ipHash, recent);
+    return false;
+  }
+  recent.push(now);
+  gpuBurstWindows.set(ipHash, recent);
+  if (gpuBurstWindows.size > 2000) {
+    const firstKey = gpuBurstWindows.keys().next().value;
+    if (firstKey) gpuBurstWindows.delete(firstKey);
+  }
+  return true;
+}
+
+function acquireGpuInflight(ipHash) {
+  const now = Date.now();
+  const prevTs = activeGpuIps.get(ipHash);
+  if (prevTs && now - prevTs < GPU_INFLIGHT_TTL_MS) return false;
+  activeGpuIps.set(ipHash, now);
+  return true;
+}
+
+function releaseGpuInflight(ipHash) {
+  activeGpuIps.delete(ipHash);
+}
 
 function isAllowedApiOrigin(request, siteOrigin) {
   const reqOrigin = (request.headers.get("origin") || "").trim();
@@ -92,22 +163,29 @@ function htmlResponse(html, status = 200, extraHeaders = {}) {
   });
 }
 
-function timingSafeEqualStr(a, b) {
+async function timingSafeEqualStr(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
-  const maxLen = Math.max(a.length, b.length);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < maxLen; i += 1) {
-    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  const enc = new TextEncoder();
+  const [da, db] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  if (typeof crypto.subtle.timingSafeEqual === "function") {
+    return crypto.subtle.timingSafeEqual(da, db);
   }
+  const ba = new Uint8Array(da);
+  const bb = new Uint8Array(db);
+  let diff = 0;
+  for (let i = 0; i < ba.length; i += 1) diff |= ba[i] ^ bb[i];
   return diff === 0;
 }
 
-function verifyFeedbackAdmin(request, env) {
+async function verifyFeedbackAdmin(request, env) {
   const expected = env?.FEEDBACK_ADMIN_KEY?.trim();
   if (!expected) return { ok: false, status: 503, error: "Admin passcode not configured" };
   const auth = request.headers.get("authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  if (!token || !timingSafeEqualStr(token, expected)) {
+  if (!token || !(await timingSafeEqualStr(token, expected))) {
     return { ok: false, status: 401, error: "Unauthorized" };
   }
   return { ok: true };
@@ -151,7 +229,19 @@ async function readAdminFailRate(request, origin) {
 
 async function writeAdminFailRate(cacheUrl, fails) {
   adminFailFallback.set(cacheUrl, fails);
-  await writeIpQuota(cacheUrl, fails);
+  try {
+    if (typeof caches !== "undefined" && caches?.default) {
+      const res = new Response(JSON.stringify({ used: fails }), {
+        headers: {
+          "content-type": "application/json",
+          "cache-control": "public, max-age=86400",
+        },
+      });
+      await caches.default.put(new Request(cacheUrl), res);
+    }
+  } catch {
+    // Ignore edge cache put errors in non-edge runtimes.
+  }
 }
 
 async function clearAdminFailRate(cacheUrl) {
@@ -377,6 +467,9 @@ export default {
     }
 
     if (pathname === "/api/admin/feedback") {
+      if (!isAllowedApiOrigin(request, origin)) {
+        return Response.json({ error: "Forbidden origin" }, { status: 403, headers: { "cache-control": "no-store" } });
+      }
       const failState = await readAdminFailRate(request, origin);
       if (failState.fails >= ADMIN_AUTH_MAX_FAILS) {
         return Response.json(
@@ -384,7 +477,7 @@ export default {
           { status: 429, headers: { "cache-control": "no-store" } },
         );
       }
-      const auth = verifyFeedbackAdmin(request, env);
+      const auth = await verifyFeedbackAdmin(request, env);
       if (!auth.ok) {
         if (auth.status === 401) {
           await writeAdminFailRate(failState.cacheUrl, failState.fails + 1);
@@ -420,10 +513,60 @@ export default {
       return Response.json({ error: "Method Not Allowed" }, { status: 405 });
     }
 
+    if (pathname === "/api/admin/gpu-stats") {
+      if (request.method !== "GET") {
+        return Response.json({ error: "Method Not Allowed" }, { status: 405 });
+      }
+      if (!isAllowedApiOrigin(request, origin)) {
+        return Response.json({ error: "Forbidden origin" }, { status: 403, headers: { "cache-control": "no-store" } });
+      }
+      const failState = await readAdminFailRate(request, origin);
+      if (failState.fails >= ADMIN_AUTH_MAX_FAILS) {
+        return Response.json({ error: "Too many failed authentication attempts" }, { status: 429, headers: { "cache-control": "no-store" } });
+      }
+      const auth = await verifyFeedbackAdmin(request, env);
+      if (!auth.ok) {
+        if (auth.status === 401) await writeAdminFailRate(failState.cacheUrl, failState.fails + 1);
+        return Response.json({ error: auth.error }, { status: auth.status, headers: { "cache-control": "no-store" } });
+      }
+      await clearAdminFailRate(failState.cacheUrl);
+      const today = getKstDateKey();
+      let todayStats = getGpuDayStats(today);
+      if (env?.FEEDBACK_KV) {
+        try {
+          const kvSaved = await env.FEEDBACK_KV.get(`stats:gpu:${today}`, "json");
+          if (kvSaved && typeof kvSaved === "object") {
+            todayStats = {
+              ...todayStats,
+              enhance: Math.max(todayStats.enhance, Number(kvSaved.enhance) || 0),
+              removeBg: Math.max(todayStats.removeBg, Number(kvSaved.removeBg) || 0),
+              errors: Math.max(todayStats.errors, Number(kvSaved.errors) || 0),
+              burstBlocked: Math.max(todayStats.burstBlocked, Number(kvSaved.burstBlocked) || 0),
+              concurrentBlocked: Math.max(todayStats.concurrentBlocked, Number(kvSaved.concurrentBlocked) || 0),
+            };
+          }
+        } catch {}
+      }
+      return Response.json(
+        {
+          ok: true,
+          date: today,
+          ai20DailyLimit: resolveDailyLimit(env),
+          burstLimitPerMin: resolveBurstLimit(env),
+          emergencyDisabled: isEmergencyDisabled(env),
+          activeInflight: activeGpuIps.size,
+          stats: todayStats,
+        },
+        { headers: { "cache-control": "no-store" } },
+      );
+    }
+
     if (pathname === "/api/health") {
       const defaultGpuUrl = "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run";
       const gpuUrl = (env?.KANDINSKY_CLOUDRUN_URL || defaultGpuUrl).trim().replace(/\/+$/, "");
+      const emergencyDisabled = isEmergencyDisabled(env);
       const kandinskyBackend =
+        !emergencyDisabled &&
         (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" &&
         gpuUrl &&
         (env?.KANDINSKY_API_KEY || env?.CLOUDRUN_API_KEY)
@@ -434,6 +577,7 @@ export default {
         engines: ["webgpu", "kandinsky"],
         kandinskyBackend,
         ai20DailyLimit: resolveDailyLimit(env),
+        ai20EmergencyDisabled: emergencyDisabled,
         kandinskySpaceUrl: (env?.KANDINSKY_SPACE_URL || "https://kangyou04-ai-photo-upscale.hf.space").replace(/\/+$/, ""),
       });
     }
@@ -466,6 +610,12 @@ export default {
           : (env?.KANDINSKY_CLOUDRUN_URL || defaultModalUrl)
       ).trim().replace(/\/+$/, "");
       const activeApiKey = (useSgCloudRun ? env.CLOUDRUN_API_KEY : env?.KANDINSKY_API_KEY || "").trim();
+      if (isEmergencyDisabled(env)) {
+        return Response.json(
+          { error: "AI20_EMERGENCY_DISABLED" },
+          { status: 503, headers: { "cache-control": "no-store" } },
+        );
+      }
       if ((env?.KANDINSKY_BACKEND || "cloudrun") !== "cloudrun" || !cloudrunBase || !activeApiKey) {
         return Response.json({ error: "Dedicated AI 2.0 GPU backend is not configured." }, { status: 503 });
       }
@@ -481,99 +631,129 @@ export default {
         return Response.json({ error: "Payload too large" }, { status: 413 });
       }
 
-      // Server-side per-IP daily quota enforcement (active only when limit > 0)
-      const quota = await readIpQuota(request, env, origin);
-      if (quota.limit > 0 && quota.used >= quota.limit) {
+      const dayStats = getGpuDayStats(getKstDateKey());
+      const clientIpHash = await hashIp(getClientIp(request));
+
+      // Anti-abuse guard #1: block concurrent duplicate submission from the same IP (never affects single normal clicks)
+      if (!acquireGpuInflight(clientIpHash)) {
+        dayStats.concurrentBlocked += 1;
         return Response.json(
-          {
-            error: "AI20_DAILY_LIMIT",
-            date: quota.date,
-            limit: quota.limit,
-            used: quota.used,
-            remaining: 0,
-          },
-          {
-            status: 429,
-            headers: {
-              "cache-control": "no-store",
-              "x-ai20-limit": String(quota.limit),
-              "x-ai20-remaining": "0",
-            },
-          },
+          { error: "GPU_CONCURRENT_LIMIT" },
+          { status: 429, headers: { "cache-control": "no-store", "retry-after": "5" } },
         );
       }
 
-      const upstreamHeaders = new Headers();
-      const rawContentType = request.headers.get("content-type");
-      if (rawContentType) upstreamHeaders.set("content-type", rawContentType);
-      if (activeApiKey) {
-        upstreamHeaders.set("authorization", `Bearer ${activeApiKey}`);
-      }
-      const targetEndpoint = pathname === "/api/remove-bg" ? "/v1/remove-bg" : "/v1/enhance";
-      let upstreamRes;
       try {
-        upstreamRes = await fetch(`${cloudrunBase}${targetEndpoint}`, {
-          method: "POST",
-          headers: upstreamHeaders,
-          body: bodyBytes,
+        // Anti-abuse guard #2: sliding 60s burst rate limit for automated flood scripts
+        const burstLimit = resolveBurstLimit(env);
+        if (!checkAndRecordBurst(clientIpHash, burstLimit)) {
+          dayStats.burstBlocked += 1;
+          return Response.json(
+            { error: "GPU_BURST_LIMIT", limitPerMin: burstLimit },
+            { status: 429, headers: { "cache-control": "no-store", "retry-after": "30" } },
+          );
+        }
+
+        // Server-side per-IP daily quota enforcement (active only when limit > 0; remains 0 = unlimited by policy)
+        const quota = await readIpQuota(request, env, origin);
+        if (quota.limit > 0 && quota.used >= quota.limit) {
+          return Response.json(
+            {
+              error: "AI20_DAILY_LIMIT",
+              date: quota.date,
+              limit: quota.limit,
+              used: quota.used,
+              remaining: 0,
+            },
+            {
+              status: 429,
+              headers: {
+                "cache-control": "no-store",
+                "x-ai20-limit": String(quota.limit),
+                "x-ai20-remaining": "0",
+              },
+            },
+          );
+        }
+
+        const upstreamHeaders = new Headers();
+        const rawContentType = request.headers.get("content-type");
+        if (rawContentType) upstreamHeaders.set("content-type", rawContentType);
+        if (activeApiKey) {
+          upstreamHeaders.set("authorization", `Bearer ${activeApiKey}`);
+        }
+        const targetEndpoint = pathname === "/api/remove-bg" ? "/v1/remove-bg" : "/v1/enhance";
+        let upstreamRes;
+        try {
+          const timeoutSignal = typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(90_000) : undefined;
+          upstreamRes = await fetch(`${cloudrunBase}${targetEndpoint}`, {
+            method: "POST",
+            headers: upstreamHeaders,
+            body: bodyBytes,
+            ...(timeoutSignal ? { signal: timeoutSignal } : {}),
+          });
+        } catch (err) {
+          dayStats.errors += 1;
+          await persistGpuDayStats(env, dayStats);
+          const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
+          return Response.json(
+            { error: isTimeout ? "Upstream GPU backend timed out" : "Upstream GPU backend unavailable" },
+            { status: isTimeout ? 504 : 502, headers: { "cache-control": "no-store" } },
+          );
+        }
+
+        if (upstreamRes.ok) {
+          if (isEnhance) dayStats.enhance += 1;
+          else dayStats.removeBg += 1;
+        } else {
+          dayStats.errors += 1;
+        }
+        await persistGpuDayStats(env, dayStats);
+
+        let remaining = quota.remaining;
+        if (upstreamRes.ok && quota.limit > 0) {
+          const nextUsed = quota.used + 1;
+          await writeIpQuota(quota.cacheUrl, nextUsed);
+          remaining = Math.max(0, quota.limit - nextUsed);
+        }
+
+        const rawUpstreamType = upstreamRes.headers.get("content-type") || "application/octet-stream";
+        const safeContentType = rawUpstreamType.toLowerCase().startsWith("text/html")
+          ? "application/octet-stream"
+          : rawUpstreamType;
+        const responseHeaders = new Headers();
+        responseHeaders.set("content-type", safeContentType);
+        responseHeaders.set("x-content-type-options", "nosniff");
+        responseHeaders.set("cache-control", "no-store");
+        if (quota.limit > 0) {
+          responseHeaders.set("x-ai20-limit", String(quota.limit));
+          responseHeaders.set("x-ai20-remaining", String(remaining));
+        }
+        for (const h of ["x-input-size", "x-output-size", "x-elapsed-ms"]) {
+          const v = upstreamRes.headers.get(h);
+          if (v) responseHeaders.set(h, v);
+        }
+        return new Response(upstreamRes.body, {
+          status: upstreamRes.status,
+          headers: responseHeaders,
         });
-      } catch {
-        return Response.json({ error: "Upstream GPU backend unavailable" }, { status: 502, headers: { "cache-control": "no-store" } });
+      } finally {
+        releaseGpuInflight(clientIpHash);
       }
-
-      let remaining = quota.remaining;
-      if (upstreamRes.ok && quota.limit > 0) {
-        const nextUsed = quota.used + 1;
-        await writeIpQuota(quota.cacheUrl, nextUsed);
-        remaining = Math.max(0, quota.limit - nextUsed);
-      }
-
-      const rawUpstreamType = upstreamRes.headers.get("content-type") || "application/octet-stream";
-      const safeContentType = rawUpstreamType.toLowerCase().startsWith("text/html")
-        ? "application/octet-stream"
-        : rawUpstreamType;
-      const responseHeaders = new Headers();
-      responseHeaders.set("content-type", safeContentType);
-      responseHeaders.set("x-content-type-options", "nosniff");
-      responseHeaders.set("cache-control", "no-store");
-      if (quota.limit > 0) {
-        responseHeaders.set("x-ai20-limit", String(quota.limit));
-        responseHeaders.set("x-ai20-remaining", String(remaining));
-      }
-      for (const h of ["x-input-size", "x-output-size", "x-elapsed-ms"]) {
-        const v = upstreamRes.headers.get(h);
-        if (v) responseHeaders.set(h, v);
-      }
-      return new Response(upstreamRes.body, {
-        status: upstreamRes.status,
-        headers: responseHeaders,
-      });
-    }
-
-    if (pathname === "/api/analytics-config" && request.method === "GET") {
-      return Response.json(
-        {
-          umamiWebsiteId: env?.UMAMI_WEBSITE_ID || "",
-          umamiSrc: env?.UMAMI_SRC || "https://cloud.umami.is/script.js",
-          posthogKey: env?.POSTHOG_KEY || "",
-          posthogHost: env?.POSTHOG_HOST || "https://us.i.posthog.com",
-        },
-        { headers: { "cache-control": "public, max-age=300" } },
-      );
     }
 
     if (pathname === "/" || pathname === "/en" || pathname === "/ja" || pathname === "/zh") {
       if (!isReadMethod(request)) return methodNotAllowedHtml();
       const lang = resolveLangFromPath(pathname);
       const appParam = url.searchParams.get("app") || "";
-      return htmlResponse(renderHomePage({ lang, origin, env, appParam }));
+      return htmlResponse(renderHomePage({ lang, origin, env, appParam, ai20DailyLimit: resolveDailyLimit(env) }));
     }
 
     const seoRoute = resolveSeoToolRoute(pathname);
     if (seoRoute) {
       if (!isReadMethod(request)) return methodNotAllowedHtml();
       if (seoRoute.kind === "home") {
-        return htmlResponse(renderHomePage({ lang: seoRoute.lang, origin, env, seoSlug: seoRoute.slug }));
+        return htmlResponse(renderHomePage({ lang: seoRoute.lang, origin, env, seoSlug: seoRoute.slug, ai20DailyLimit: resolveDailyLimit(env) }));
       }
       if (seoRoute.kind === "motion-gif" && env?.ASSETS) {
         const assetReq = new Request(new URL("/motion-gif/index.html", request.url), { method: "GET" });

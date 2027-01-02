@@ -1289,6 +1289,8 @@ export async function compressImageInBrowser(options = {}) {
     format: actualFmt,
     mime: resultBlob.type || actualMime,
     qualityUsed,
+    targetMaxKB: targetBytes > 0 ? Math.round(targetBytes / 1024) : 0,
+    targetMet: targetBytes > 0 ? resultBlob.size <= targetBytes : null,
     elapsedMs: Math.round(performance.now() - startedAt),
     provider: "local",
     originalBytes: sourceFile?.size || 0,

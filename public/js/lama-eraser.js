@@ -1,108 +1,30 @@
-let ortPromise = null;
+import { fetchCachedModelBytes, getOrt, hasWorkingWebGpu } from "./ort-runtime.js";
+
 let lamaSessionState = null;
-let lamaBytesCache = null;
 const LAMA_CACHE_NAME = "ai-studio-models-v3";
 const LAMA_SIZE = 512;
 export const DEFAULT_LAMA_MODEL_URL =
   "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx";
 
-async function getOrt(wasmPath) {
-  if (!ortPromise) {
-    ortPromise = import("/vendor/ort/ort.webgpu.min.mjs").then((mod) => {
-      const ort = mod.default || mod;
-      ort.env.wasm.wasmPaths = wasmPath;
-      ort.env.wasm.numThreads = 1;
-      ort.env.wasm.proxy = false;
-      ort.env.logLevel = "error";
-      return ort;
-    });
-  }
-  return ortPromise;
-}
-
 async function fetchLamaBytesWithCache(modelUrl, signal, onProgress) {
-  if (lamaBytesCache && lamaBytesCache.url === modelUrl) {
-    onProgress?.({ stage: "download", percent: 40 });
-    return lamaBytesCache.bytes;
-  }
-
-  let cache = null;
-  try {
-    if ("caches" in window) {
-      cache = await caches.open(LAMA_CACHE_NAME);
-      const cached = await cache.match(modelUrl);
-      if (cached && cached.ok) {
-        onProgress?.({ stage: "download", percent: 40 });
-        const bytes = new Uint8Array(await cached.arrayBuffer());
-        lamaBytesCache = { url: modelUrl, bytes };
-        return bytes;
-      }
-    }
-  } catch {
-    // Cache API unavailable; fall back to direct fetch.
-  }
-
-  const response = await fetch(modelUrl, { signal, mode: "cors" });
-  if (!response.ok) {
-    throw new Error(`Failed to fetch LaMa model (${response.status})`);
-  }
-
-  const total = Number(response.headers.get("content-length") || 0);
-  if (!response.body || !total) {
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    lamaBytesCache = { url: modelUrl, bytes };
-    try {
-      await cache?.put(
-        modelUrl,
-        new Response(bytes, { headers: { "content-type": "application/octet-stream" } }),
-      );
-    } catch {}
-    onProgress?.({ stage: "download", percent: 40 });
-    return bytes;
-  }
-
-  const reader = response.body.getReader();
-  let bytes = new Uint8Array(total);
-  let loaded = 0;
-  const totalMb = (total / 1048576).toFixed(0);
-
-  while (true) {
-    if (signal?.aborted) {
-      await reader.cancel();
-      throw new DOMException("Aborted", "AbortError");
-    }
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (loaded + value.byteLength > bytes.length) {
-      const grown = new Uint8Array(Math.max(loaded + value.byteLength, bytes.length * 2));
-      grown.set(bytes.subarray(0, loaded), 0);
-      bytes = grown;
-    }
-    bytes.set(value, loaded);
-    loaded += value.byteLength;
-    const pct = Math.min(42, Math.max(4, Math.round((loaded / total) * 42)));
-    onProgress?.({ stage: "download", percent: pct, loadedMb: (loaded / 1048576).toFixed(0), totalMb });
-  }
-
-  if (loaded < bytes.length) {
-    bytes = bytes.subarray(0, loaded);
-  }
-
-  lamaBytesCache = { url: modelUrl, bytes };
-  try {
-    await cache?.put(
-      modelUrl,
-      new Response(bytes, { headers: { "content-type": "application/octet-stream" } }),
-    );
-  } catch {
-    // Ignore storage quota errors.
-  }
-  return bytes;
+  return fetchCachedModelBytes({
+    cacheName: LAMA_CACHE_NAME,
+    url: modelUrl,
+    signal,
+    onProgress,
+    progressMaxPct: 42,
+    cachedPct: 40,
+    errorLabel: "LaMa model",
+  });
 }
 
 async function getLamaSession(modelUrl, wasmPath, signal, onProgress) {
   if (lamaSessionState && lamaSessionState.url === modelUrl) {
     return lamaSessionState;
+  }
+  if (lamaSessionState?.session) {
+    try { await lamaSessionState.session.release?.(); } catch {}
+    lamaSessionState = null;
   }
   const [ort, bytes] = await Promise.all([
     getOrt(wasmPath),
@@ -112,7 +34,8 @@ async function getLamaSession(modelUrl, wasmPath, signal, onProgress) {
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
   onProgress?.({ stage: "init", percent: 55 });
 
-  const providers = "gpu" in navigator ? ["webgpu", "wasm"] : ["wasm"];
+  const canWebGpu = await hasWorkingWebGpu();
+  const providers = canWebGpu ? ["webgpu", "wasm"] : ["wasm"];
   let lastError = null;
   for (const ep of providers) {
     try {

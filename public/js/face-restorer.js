@@ -1,88 +1,43 @@
 // Browser-native Face Detection (YOLOFace 8n ONNX) + Face Restoration (GFPGAN v1.4 ONNX)
 // 100% local in-browser WebGPU/WASM with Cache API persistence — zero server cost.
 
+import { fetchCachedModelBytes, getOrt, hasWorkingWebGpu } from "./ort-runtime.js";
+
 const FACE_CACHE_NAME = "ai-studio-face-models-v1";
 const DET_URL = "https://huggingface.co/facefusion/models-3.0.0/resolve/main/yoloface_8n.onnx";
 const GFPGAN_URL = "https://huggingface.co/facefusion/models-3.0.0/resolve/main/gfpgan_1.4.onnx";
 
-let ortPromise = null;
 const sessionMap = new Map();
-const bytesMap = new Map();
-
-async function getOrt(wasmPath) {
-  if (!ortPromise) {
-    ortPromise = import("/vendor/ort/ort.webgpu.min.mjs").then((mod) => {
-      const ort = mod.default || mod;
-      ort.env.wasm.wasmPaths = wasmPath;
-      ort.env.wasm.numThreads = 1;
-      ort.env.wasm.proxy = false;
-      ort.env.logLevel = "error";
-      return ort;
-    });
-  }
-  return ortPromise;
-}
 
 async function fetchCachedBytes(url, signal, onProgress, tag) {
-  if (bytesMap.has(url)) return bytesMap.get(url);
-  let cache = null;
-  try {
-    if ("caches" in window) {
-      cache = await caches.open(FACE_CACHE_NAME);
-      const hit = await cache.match(url);
-      if (hit && hit.ok) {
-        const bytes = new Uint8Array(await hit.arrayBuffer());
-        bytesMap.set(url, bytes);
-        return bytes;
-      }
-    }
-  } catch {}
-
-  const res = await fetch(url, { signal, mode: "cors" });
-  if (!res.ok) throw new Error(`Failed to fetch ${tag} model (${res.status})`);
-  const total = Number(res.headers.get("content-length") || 0);
-  if (!res.body || !total) {
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    bytesMap.set(url, bytes);
-    try { await cache?.put(url, new Response(bytes, { headers: { "content-type": "application/octet-stream" } })); } catch {}
-    return bytes;
-  }
-
-  const reader = res.body.getReader();
-  let bytes = new Uint8Array(total);
-  let loaded = 0;
-  while (true) {
-    if (signal?.aborted) {
-      await reader.cancel();
-      throw new DOMException("Aborted", "AbortError");
-    }
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (loaded + value.byteLength > bytes.length) {
-      const grown = new Uint8Array(Math.max(loaded + value.byteLength, bytes.length * 2));
-      grown.set(bytes.subarray(0, loaded), 0);
-      bytes = grown;
-    }
-    bytes.set(value, loaded);
-    loaded += value.byteLength;
-    onProgress?.({ stage: "face_download", tag, loaded, total, percent: Math.round((loaded / total) * 100) });
-  }
-  if (loaded < bytes.length) {
-    bytes = bytes.subarray(0, loaded);
-  }
-  bytesMap.set(url, bytes);
-  try { await cache?.put(url, new Response(bytes, { headers: { "content-type": "application/octet-stream" } })); } catch {}
-  return bytes;
+  return fetchCachedModelBytes({
+    cacheName: FACE_CACHE_NAME,
+    url,
+    signal,
+    onProgress,
+    progressStage: "face_download",
+    progressMaxPct: 100,
+    cachedPct: 100,
+    errorLabel: `${tag} model`,
+    extraProgress: { tag },
+  });
 }
 
 async function getFaceSession(url, wasmPath, signal, onProgress, tag, forceWasm = false) {
   const key = `${url}:${forceWasm ? "wasm" : "auto"}`;
   if (sessionMap.has(key)) return sessionMap.get(key);
+  if (forceWasm) {
+    const autoKey = `${url}:auto`;
+    const prev = sessionMap.get(autoKey);
+    if (prev?.session) {
+      try { await prev.session.release?.(); } catch {}
+      sessionMap.delete(autoKey);
+    }
+  }
   const ort = await getOrt(wasmPath);
   const bytes = await fetchCachedBytes(url, signal, onProgress, tag);
-  const providers = (!forceWasm && typeof navigator !== "undefined" && navigator.gpu)
-    ? [["webgpu"], ["wasm"]]
-    : [["wasm"]];
+  const canWebGpu = !forceWasm && (await hasWorkingWebGpu());
+  const providers = canWebGpu ? [["webgpu"], ["wasm"]] : [["wasm"]];
   let lastErr = null;
   for (const ep of providers) {
     try {
@@ -151,28 +106,31 @@ async function detectFaces(srcCanvas, wasmPath, signal, onProgress) {
   }
 
   const outTensor = outputs[det.session.outputNames[0]];
-  const data = await outTensor.getData();
-  const dims = outTensor.dims; // [1, 20, 8400] or [1, 5, 8400]
-  const numAnchors = dims[2] || 8400;
   const boxes = [];
+  try {
+    const data = await outTensor.getData();
+    const dims = outTensor.dims; // [1, 20, 8400] or [1, 5, 8400]
+    const numAnchors = dims[2] || 8400;
 
-  for (let i = 0; i < numAnchors; i += 1) {
-    const conf = data[4 * numAnchors + i];
-    if (conf < 0.42) continue;
-    const cx = (data[0 * numAnchors + i] - padX) / ratio;
-    const cy = (data[1 * numAnchors + i] - padY) / ratio;
-    const bw = data[2 * numAnchors + i] / ratio;
-    const bh = data[3 * numAnchors + i] / ratio;
-    if (bw < 18 || bh < 18) continue;
-    boxes.push({
-      x1: cx - bw / 2,
-      y1: cy - bh / 2,
-      x2: cx + bw / 2,
-      y2: cy + bh / 2,
-      cx, cy, bw, bh, conf,
-    });
+    for (let i = 0; i < numAnchors; i += 1) {
+      const conf = data[4 * numAnchors + i];
+      if (conf < 0.42) continue;
+      const cx = (data[0 * numAnchors + i] - padX) / ratio;
+      const cy = (data[1 * numAnchors + i] - padY) / ratio;
+      const bw = data[2 * numAnchors + i] / ratio;
+      const bh = data[3 * numAnchors + i] / ratio;
+      if (bw < 18 || bh < 18) continue;
+      boxes.push({
+        x1: cx - bw / 2,
+        y1: cy - bh / 2,
+        x2: cx + bw / 2,
+        y2: cy + bh / 2,
+        cx, cy, bw, bh, conf,
+      });
+    }
+  } finally {
+    outTensor?.dispose?.();
   }
-  outTensor.dispose?.();
 
   boxes.sort((a, b) => b.conf - a.conf);
   const kept = [];
@@ -236,11 +194,15 @@ export async function restoreFacesOnBlob({ blob, imageBlob, wasmPath, signal, on
   if (!srcBlob) throw new Error("Missing image blob for face restoration");
   const bmp = await createImageBitmap(srcBlob);
   const workCanvas = document.createElement("canvas");
-  workCanvas.width = bmp.width;
-  workCanvas.height = bmp.height;
-  const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
-  workCtx.drawImage(bmp, 0, 0);
-  bmp.close?.();
+  let workCtx;
+  try {
+    workCanvas.width = bmp.width;
+    workCanvas.height = bmp.height;
+    workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
+    workCtx.drawImage(bmp, 0, 0);
+  } finally {
+    bmp.close?.();
+  }
 
   const reportDownload = (p) => {
     if (p?.stage === "face_download") {
@@ -299,20 +261,23 @@ export async function restoreFacesOnBlob({ blob, imageBlob, wasmPath, signal, on
     }
 
     const outTensor = outputs[gfp.session.outputNames[0]];
-    const outData = await outTensor.getData();
     const outImg = cropCtx.createImageData(F, F);
-    const dst = outImg.data;
-    for (let i = 0; i < area; i += 1) {
-      const p = i * 4;
-      const r = (outData[i] * 0.5 + 0.5) * 255;
-      const g = (outData[area + i] * 0.5 + 0.5) * 255;
-      const b = (outData[2 * area + i] * 0.5 + 0.5) * 255;
-      dst[p] = r <= 0 ? 0 : r >= 255 ? 255 : Math.round(r);
-      dst[p + 1] = g <= 0 ? 0 : g >= 255 ? 255 : Math.round(g);
-      dst[p + 2] = b <= 0 ? 0 : b >= 255 ? 255 : Math.round(b);
-      dst[p + 3] = 255;
+    try {
+      const outData = await outTensor.getData();
+      const dst = outImg.data;
+      for (let i = 0; i < area; i += 1) {
+        const p = i * 4;
+        const r = (outData[i] * 0.5 + 0.5) * 255;
+        const g = (outData[area + i] * 0.5 + 0.5) * 255;
+        const b = (outData[2 * area + i] * 0.5 + 0.5) * 255;
+        dst[p] = r <= 0 ? 0 : r >= 255 ? 255 : Math.round(r);
+        dst[p + 1] = g <= 0 ? 0 : g >= 255 ? 255 : Math.round(g);
+        dst[p + 2] = b <= 0 ? 0 : b >= 255 ? 255 : Math.round(b);
+        dst[p + 3] = 255;
+      }
+    } finally {
+      outTensor?.dispose?.();
     }
-    outTensor.dispose?.();
 
     const faceCanvas = document.createElement("canvas");
     faceCanvas.width = F; faceCanvas.height = F;

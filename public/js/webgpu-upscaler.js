@@ -1,19 +1,11 @@
-import * as ort from "/vendor/ort/ort.webgpu.min.mjs";
+import { canvasToBlob, fetchCachedModelBytes, getOrt, hasWorkingWebGpu } from "./ort-runtime.js";
 
 const sessionCache = new Map();
 const loadingPromises = new Map();
 const UPSCALE_CACHE_NAME = "ai-studio-upscale-models-v1";
 
 export async function probeBrowserAccelerator() {
-  if (typeof navigator !== "undefined" && "gpu" in navigator && navigator.gpu) {
-    try {
-      const adapter = await navigator.gpu.requestAdapter();
-      if (adapter) return "webgpu";
-    } catch {
-      // Fall through to WASM.
-    }
-  }
-  return "wasm";
+  return (await hasWorkingWebGpu()) ? "webgpu" : "wasm";
 }
 
 export function fitDimensions(width, height, maxSide) {
@@ -30,59 +22,22 @@ export function fitDimensions(width, height, maxSide) {
 }
 
 async function fetchModelInput(modelUrl, signal, onProgress) {
-  // Local same-origin models (/models/...) can be passed directly or cached; remote HF models use Cache API
+  // Local same-origin models (/models/...) can be passed directly; remote HF models use shared cached stream fetch
   if (!/^https?:\/\//i.test(modelUrl)) return modelUrl;
-  let cache = null;
-  try {
-    if ("caches" in window) {
-      cache = await caches.open(UPSCALE_CACHE_NAME);
-      const cached = await cache.match(modelUrl);
-      if (cached && cached.ok) {
-        return new Uint8Array(await cached.arrayBuffer());
-      }
-    }
-  } catch {}
-
-  const res = await fetch(modelUrl, { signal, mode: "cors" });
-  if (!res.ok) throw new Error(`Failed to fetch upscale model (${res.status})`);
-  const total = Number(res.headers.get("content-length") || 0);
-  if (!res.body || !total) {
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    try { await cache?.put(modelUrl, new Response(bytes, { headers: { "content-type": "application/octet-stream" } })); } catch {}
-    return bytes;
-  }
-  const reader = res.body.getReader();
-  let bytes = new Uint8Array(total);
-  let loaded = 0;
-  const totalMb = (total / 1048576).toFixed(1);
-  while (true) {
-    if (signal?.aborted) {
-      await reader.cancel();
-      throw new DOMException("Aborted", "AbortError");
-    }
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (loaded + value.byteLength > bytes.length) {
-      const grown = new Uint8Array(Math.max(loaded + value.byteLength, bytes.length * 2));
-      grown.set(bytes.subarray(0, loaded), 0);
-      bytes = grown;
-    }
-    bytes.set(value, loaded);
-    loaded += value.byteLength;
-    onProgress?.({
-      stage: "download",
-      percent: Math.min(18, Math.max(2, Math.round((loaded / total) * 18))),
-      loaded,
-      total,
-      loadedMb: (loaded / 1048576).toFixed(1),
-      totalMb,
-    });
-  }
-  if (loaded < bytes.length) {
-    bytes = bytes.subarray(0, loaded);
-  }
-  try { await cache?.put(modelUrl, new Response(bytes, { headers: { "content-type": "application/octet-stream" } })); } catch {}
-  return bytes;
+  return fetchCachedModelBytes(modelUrl, {
+    cacheName: UPSCALE_CACHE_NAME,
+    signal,
+    onProgress: (info) => {
+      onProgress?.({
+        stage: "download",
+        percent: Math.min(18, Math.max(2, Math.round((info.ratio || 0) * 18))),
+        loaded: info.loaded,
+        total: info.total,
+        loadedMb: info.loadedMb,
+        totalMb: info.totalMb,
+      });
+    },
+  });
 }
 
 async function getSession(modelUrl, wasmPath, signal, onProgress) {
@@ -92,9 +47,7 @@ async function getSession(modelUrl, wasmPath, signal, onProgress) {
   if (loadingPromises.has(modelUrl)) return loadingPromises.get(modelUrl);
 
   const p = (async () => {
-    ort.env.wasm.wasmPaths = wasmPath;
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.simd = true;
+    const ort = await getOrt(wasmPath);
 
     const modelSource = await fetchModelInput(modelUrl, signal, onProgress);
     const preferred = await probeBrowserAccelerator();
@@ -107,7 +60,7 @@ async function getSession(modelUrl, wasmPath, signal, onProgress) {
           executionProviders: providers,
           graphOptimizationLevel: "all",
         });
-        const entry = { session, provider: providers[0] };
+        const entry = { session, provider: providers[0], ort };
         sessionCache.set(modelUrl, entry);
         return entry;
       } catch (err) {
@@ -159,15 +112,6 @@ function buildFeatherWeights(len, fadeLeft, fadeRight) {
   return w;
 }
 
-function canvasToBlob(canvas) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Failed to encode PNG output."));
-    }, "image/png");
-  });
-}
-
 function drawResizedCanvas(sourceCanvas, width, height) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -177,6 +121,80 @@ function drawResizedCanvas(sourceCanvas, width, height) {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(sourceCanvas, 0, 0, width, height);
   return canvas;
+}
+
+export function getDevicePerfProfile() {
+  if (typeof navigator === "undefined") {
+    return { isMobile: false, isConstrained: false, lowMemory: false, maxOutputSide: 6144, maxOutputPixels: 40_000_000 };
+  }
+  const ua = navigator.userAgent || "";
+  const isMobile = /iPhone|iPad|iPod|Android|Mobile/i.test(ua);
+  const isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua);
+  const mem = Number(navigator.deviceMemory || 0);
+  const cores = Number(navigator.hardwareConcurrency || 0);
+  const lowMemory = (mem > 0 && mem <= 4) || (isMobile && cores > 0 && cores <= 4);
+  const isConstrained = isMobile || isSafari || lowMemory;
+  return {
+    isMobile,
+    isConstrained,
+    lowMemory,
+    maxOutputSide: isConstrained ? 4096 : 6144,
+    maxOutputPixels: lowMemory ? 12_000_000 : isConstrained ? 16_000_000 : 40_000_000,
+  };
+}
+
+export function resolveAutoTileSize(provider) {
+  const { isConstrained, lowMemory } = getDevicePerfProfile();
+  if (provider === "webgpu") {
+    if (lowMemory) return 112;
+    if (isConstrained) return 128;
+    return 192;
+  }
+  if (lowMemory) return 64;
+  return isConstrained ? 80 : 96;
+}
+
+export function computeSafeWebGpuDimensions(
+  width,
+  height,
+  maxInputSide = 1536,
+  scale = 4,
+  modelScale = 4,
+  profileOverride = null,
+) {
+  const profile = profileOverride || getDevicePerfProfile();
+  const constrained = Boolean(profile.isConstrained || profile.isMobile || profile.isSafari || profile.lowMemory || profile.isLowMemory);
+  let effectiveMax = maxInputSide;
+  let deviceClamped = false;
+  if (constrained) {
+    const safeCap = Math.max(256, Math.floor((profile.maxOutputSide || 4096) / Math.max(1, modelScale)));
+    if (safeCap < effectiveMax) {
+      effectiveMax = safeCap;
+    }
+  }
+  let fitted = fitDimensions(width, height, effectiveMax);
+  if (constrained) {
+    const outPixels = fitted.width * modelScale * fitted.height * modelScale;
+    const maxPixels = profile.maxOutputPixels || 16_000_000;
+    if (outPixels > maxPixels) {
+      const shrink = Math.sqrt(maxPixels / outPixels);
+      fitted = {
+        width: Math.max(1, Math.floor(fitted.width * shrink)),
+        height: Math.max(1, Math.floor(fitted.height * shrink)),
+        resized: true,
+      };
+    }
+    const desktopFitted = fitDimensions(width, height, maxInputSide);
+    deviceClamped = fitted.width < desktopFitted.width || fitted.height < desktopFitted.height;
+  }
+  return {
+    inputWidth: fitted.width,
+    inputHeight: fitted.height,
+    outputWidth: fitted.width * scale,
+    outputHeight: fitted.height * scale,
+    resized: fitted.resized,
+    deviceClamped,
+  };
 }
 
 export async function upscaleInBrowser({
@@ -191,10 +209,12 @@ export async function upscaleInBrowser({
   const startedAt = performance.now();
   onProgress?.({ stage: "init", percent: 5, done: 0, total: 1 });
 
-  const { session, provider } = await getSession(modelUrl, wasmPath, signal, onProgress);
+  const { session, provider, ort } = await getSession(modelUrl, wasmPath, signal, onProgress);
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
-  const fitted = fitDimensions(imageBitmap.width, imageBitmap.height, maxInputSide);
+  const modelScale = 4;
+  const safePlan = computeSafeWebGpuDimensions(imageBitmap.width, imageBitmap.height, maxInputSide, scale, modelScale);
+  const fitted = { width: safePlan.inputWidth, height: safePlan.inputHeight, resized: safePlan.resized };
   const srcCanvas = document.createElement("canvas");
   srcCanvas.width = fitted.width;
   srcCanvas.height = fitted.height;
@@ -276,9 +296,8 @@ export async function upscaleInBrowser({
     srcCtx.putImageData(fullSrcImg, 0, 0);
   }
 
-  const modelScale = 4;
-  // Upgraded tile size on WebGPU (192px vs 128px) + cosine-feathered overlap blending (zero visible seams)
-  const tileSize = provider === "webgpu" ? 192 : 96;
+  // Adaptive tile size tuned for device RAM / mobile WebGPU / WASM + cosine-feathered overlap blending
+  const tileSize = resolveAutoTileSize(provider);
   const overlap = 16;
   const step = tileSize - overlap;
 
@@ -414,6 +433,26 @@ export async function upscaleInBrowser({
     canvasToBlob(resultCanvas),
     canvasToBlob(referenceCanvas),
   ]);
+
+  // Release large canvas backing stores promptly to avoid mobile Safari OOM
+  srcCanvas.width = 0;
+  srcCanvas.height = 0;
+  fullOutCanvas.width = 0;
+  fullOutCanvas.height = 0;
+  if (resultCanvas !== fullOutCanvas) {
+    resultCanvas.width = 0;
+    resultCanvas.height = 0;
+  }
+  if (referenceSource !== srcCanvas) {
+    referenceSource.width = 0;
+    referenceSource.height = 0;
+  }
+  referenceCanvas.width = 0;
+  referenceCanvas.height = 0;
+  if (alphaCanvas) {
+    alphaCanvas.width = 0;
+    alphaCanvas.height = 0;
+  }
 
   onProgress?.({ stage: "done", percent: 100, done: totalTiles, total: totalTiles, provider });
 

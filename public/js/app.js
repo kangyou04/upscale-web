@@ -12,7 +12,13 @@ import { buildAutoCornerMaskCanvas, eraseInBrowser } from "./lama-eraser.js";
 import { inspectImageMetadata, stripImageMetadata } from "./metadata-inspector.js";
 import { buildZipBlob } from "./zip-builder.js";
 import { upscaleWithKandinsky } from "./kandinsky-client.js";
-import { fitDimensions, probeBrowserAccelerator, upscaleInBrowser } from "./webgpu-upscaler.js";
+import {
+  computeSafeWebGpuDimensions,
+  fitDimensions,
+  getDevicePerfProfile,
+  probeBrowserAccelerator,
+  upscaleInBrowser,
+} from "./webgpu-upscaler.js";
 import { initAnalytics, trackEvent } from "./analytics.js";
 import { consumeStudioHandoffBlob } from "../motion-gif/frame-extractor.js";
 
@@ -88,6 +94,28 @@ const APP_RT_I18N = {
     batchProg: (i, tot, name) => `일괄 처리 중 (${i} / ${tot}): ${name}`,
     batchFail: "처리 실패",
     batchDone: (ok, tot) => `일괄 처리 완료 (${ok} / ${tot}장) — ZIP으로 저장하세요`,
+    batchRetryBtn: (n) => `↻ 미완료 재시도 (${n})`,
+    compressTargetMet: (kb, actualTxt, pct) =>
+      `✓ 목표 ${kb}KB 이하 달성 · 최종 ${actualTxt}${pct > 0 ? ` (-${pct}% 절감)` : ""}`,
+    compressTargetUnmet: (kb, actualTxt) =>
+      `⚠ 목표 ${kb}KB에 도달할 수 없습니다 (최소 ${actualTxt}) — 최대 크기를 줄이거나 WebP/JPG를 선택해 보세요`,
+    compressCustomRangeErr: "목표 용량은 50~5000 KB 범위로 자동 보정되었습니다.",
+    sheetFavLabel: "★ 즐겨찾기",
+    sheetRecentLabel: "최근 사용",
+    historyMode: {
+      upscale: "업스케일",
+      "remove-bg": "배경 제거",
+      erase: "AI 지우개",
+      compress: "용량 압축",
+      metadata: "메타 정리",
+    },
+    historyDownloadTitle: "이 결과 다운로드",
+    historyRemoveTitle: "기록에서 삭제",
+    deviceClampNotice: (w, h, scale) =>
+      `기기 메모리 보호를 위해 출력 해상도가 ${w}×${h} px로 자동 최적화됩니다 (선택 배율 ×${scale} 유지).`,
+    errGpuConcurrent: "현재 원격 AI 2.0 요청을 처리 중입니다. 완료 후 다시 시도하거나 무료 브라우저 WebGPU 모드를 이용해 주세요.",
+    errGpuBurst: "단시간에 요청이 집중되어 잠시 대기 중입니다. 잠시 후 다시 시도하거나 무제한 무료 브라우저 WebGPU 모드를 바로 이용해 주세요.",
+    errGpuEmergency: "원격 AI 2.0 서버가 일시 점검 중입니다. 무제한 무료 브라우저 WebGPU 모드로 즉시 작업하실 수 있습니다.",
     shareTabs: {
       lyric: ["리릭 뮤직 공유하기", "음원과 SRT 가사로 리릭비디오를 무료 제작하는 도구를 공유해 보세요"],
       voice: ["AI 성우·자막 공유하기", "브라우저에서 무료 AI 성우 음성과 오타 0% SRT 자막을 만드는 도구를 공유해 보세요"],
@@ -162,6 +190,28 @@ const APP_RT_I18N = {
     batchProg: (i, tot, name) => `Batch (${i} / ${tot}): ${name}`,
     batchFail: "Failed",
     batchDone: (ok, tot) => `Batch complete (${ok} / ${tot}) — save as ZIP`,
+    batchRetryBtn: (n) => `↻ Retry Remaining (${n})`,
+    compressTargetMet: (kb, actualTxt, pct) =>
+      `✓ Target ≤${kb}KB achieved · Final ${actualTxt}${pct > 0 ? ` (-${pct}% saved)` : ""}`,
+    compressTargetUnmet: (kb, actualTxt) =>
+      `⚠ Cannot reach ${kb}KB target (minimum ${actualTxt}) — try lowering Max Size or switching to WebP/JPG`,
+    compressCustomRangeErr: "Custom target size was clamped to the 50–5000 KB range.",
+    sheetFavLabel: "★ Favorites",
+    sheetRecentLabel: "Recent",
+    historyMode: {
+      upscale: "Upscale",
+      "remove-bg": "Cutout",
+      erase: "AI Eraser",
+      compress: "Compress",
+      metadata: "Clean Meta",
+    },
+    historyDownloadTitle: "Download this result",
+    historyRemoveTitle: "Remove from history",
+    deviceClampNotice: (w, h, scale) =>
+      `Output is optimized to ${w}×${h} px to protect device memory (selected ×${scale} preserved).`,
+    errGpuConcurrent: "Your previous remote AI 2.0 request is still processing. Please wait a moment or use unlimited Browser WebGPU.",
+    errGpuBurst: "Too many remote GPU requests in a short window. Wait briefly or switch to unlimited Browser WebGPU.",
+    errGpuEmergency: "Remote AI 2.0 is temporarily paused for maintenance. Unlimited Browser WebGPU is ready immediately.",
     shareTabs: {
       lyric: ["Share Lyric Music", "Share this free browser tool for creating lyric videos from audio and SRT subtitles"],
       voice: ["Share AI Voice & SRT", "Share this free local AI voiceover and exact-sync SRT subtitle studio"],
@@ -236,6 +286,28 @@ const APP_RT_I18N = {
     batchProg: (i, tot, name) => `一括処理中 (${i} / ${tot}): ${name}`,
     batchFail: "処理失敗",
     batchDone: (ok, tot) => `一括処理完了 (${ok} / ${tot}枚) — ZIPで保存してください`,
+    batchRetryBtn: (n) => `↻ 未完了を再実行 (${n})`,
+    compressTargetMet: (kb, actualTxt, pct) =>
+      `✓ 目標${kb}KB以下を達成 · 最終${actualTxt}${pct > 0 ? ` (-${pct}% 削減)` : ""}`,
+    compressTargetUnmet: (kb, actualTxt) =>
+      `⚠ 目標${kb}KBに到達できません (最小${actualTxt}) — 最大解像度を下げるかWebP/JPGをお試しください`,
+    compressCustomRangeErr: "目標容量は50〜5000 KBの範囲に自動調整されました。",
+    sheetFavLabel: "★ お気に入り",
+    sheetRecentLabel: "最近使用",
+    historyMode: {
+      upscale: "高画質化",
+      "remove-bg": "背景透過",
+      erase: "AI消しゴム",
+      compress: "容量圧縮",
+      metadata: "メタ削除",
+    },
+    historyDownloadTitle: "この結果をダウンロード",
+    historyRemoveTitle: "履歴から削除",
+    deviceClampNotice: (w, h, scale) =>
+      `端末メモリ保護のため出力解像度を ${w}×${h} px に自動最適化します（選択倍率 ×${scale} 維持）。`,
+    errGpuConcurrent: "前のリモートAI 2.0リクエストを処理中です。完了後に再試行するか無料WebGPUモードをご利用ください。",
+    errGpuBurst: "短時間にリクエストが集中しました。少し待つか無制限の無料ブラウザWebGPUモードをご利用ください。",
+    errGpuEmergency: "リモートAI 2.0は一時メンテナンス中です。無制限の無料ブラウザWebGPUモードで今すぐ作業できます。",
     shareTabs: {
       lyric: ["リリック動画を共有", "音源とSRT歌詞からブラウザで無料リリック動画を作れるツールを共有できます"],
       voice: ["AI音声・字幕を共有", "ブラウザ内でAIナレーション音声と高精度SRT字幕を無料作成できるツールを共有"],
@@ -310,6 +382,28 @@ const APP_RT_I18N = {
     batchProg: (i, tot, name) => `正在批量处理 (${i} / ${tot}): ${name}`,
     batchFail: "处理失败",
     batchDone: (ok, tot) => `批量处理完成 (${ok} / ${tot}张) — 请点击下载 ZIP`,
+    batchRetryBtn: (n) => `↻ 重试未完成 (${n})`,
+    compressTargetMet: (kb, actualTxt, pct) =>
+      `✓ 已达到目标 ≤${kb}KB · 最终 ${actualTxt}${pct > 0 ? ` (省 ${pct}%)` : ""}`,
+    compressTargetUnmet: (kb, actualTxt) =>
+      `⚠ 无法压缩至 ${kb}KB 以内 (最低 ${actualTxt}) — 建议降低最大尺寸或切换 WebP/JPG`,
+    compressCustomRangeErr: "自定义目标体积已自动调整至 50–5000 KB 范围。",
+    sheetFavLabel: "★ 收藏",
+    sheetRecentLabel: "最近使用",
+    historyMode: {
+      upscale: "超清放大",
+      "remove-bg": "抠图去背",
+      erase: "AI 消除",
+      compress: "图片压缩",
+      metadata: "清除元数据",
+    },
+    historyDownloadTitle: "下载此结果",
+    historyRemoveTitle: "从历史中删除",
+    deviceClampNotice: (w, h, scale) =>
+      `为保护设备内存，输出分辨率将自动优化为 ${w}×${h} px（保留所选 ×${scale} 倍率）。`,
+    errGpuConcurrent: "您上一个远程 AI 2.0 任务仍在处理中，请稍候或直接使用免费无限制的浏览器 WebGPU 模式。",
+    errGpuBurst: "短时间内请求过于频繁，请稍后再试或立即切换免费无限制的浏览器 WebGPU 模式。",
+    errGpuEmergency: "远程 AI 2.0 正在临时维护，您可以立即使用免费无限制的浏览器 WebGPU 模式。",
     shareTabs: {
       lyric: ["分享歌词视频工作室", "分享这款用音频与 SRT 歌词在浏览器免费制作短视频的工具"],
       voice: ["分享 AI 配音·字幕", "分享这款在浏览器本地免费生成自然配音与精准 SRT 字幕的工具"],
@@ -325,14 +419,13 @@ const RT = APP_RT_I18N[CONFIG.lang] || APP_RT_I18N.en;
 const LANG_STORAGE_KEY = "ai-photo-upscale.lang";
 const THEME_STORAGE_KEY = "ai-photo-upscale.theme";
 const AI20_QUOTA_KEY = "ai-photo-upscale.ai20-quota";
-const AI20_DAILY_LIMIT = 0; // 0 = unlimited
+const ZWS_RECENT_KEY = "zws.recentTools";
+const ZWS_FAV_KEY = "zws.favoriteTools";
+const VALID_STUDIO_TABS = ["upscale", "lyric", "voice", "3d", "camera", "ideogram", "motion-gif", "depth-3d"];
+const AI20_DAILY_LIMIT = CONFIG.ai20DailyLimit ?? 0; // 0 = unlimited
 
 function getTodayKey() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 function getAi20UsedToday() {
@@ -376,7 +469,7 @@ async function syncServerAi20Quota() {
     const data = await res.json();
     if (typeof data?.remaining === "number") {
       serverAi20Remaining = Math.max(0, data.remaining);
-      if (state.engine === "kandinsky") {
+      if (usesRemoteEngine()) {
         const left = getAi20Remaining();
         showNotice(
           formatAi20Message(left > 0 ? T.ai20BetaNotice : T.ai20BetaExhausted, left),
@@ -435,6 +528,9 @@ const el = {
   compressQualityInput: document.getElementById("compress-quality-input"),
   compressQualityOutput: document.getElementById("compress-quality-output"),
   compressTargetButtons: [...document.querySelectorAll("[data-compress-target]")],
+  compressTargetCustom: document.getElementById("compress-target-custom"),
+  compressTargetApplyBtn: document.getElementById("compress-target-apply-btn"),
+  compressTargetStatus: document.getElementById("compress-target-status"),
   compressEdgeButtons: [...document.querySelectorAll("[data-compress-edge]")],
   compressSavingsPill: document.getElementById("compress-savings-pill"),
   creativityGroup: document.getElementById("creativity-group"),
@@ -495,9 +591,25 @@ const el = {
   batchCount: document.getElementById("batch-count"),
   batchModeChip: document.getElementById("batch-mode-chip"),
   batchRunBtn: document.getElementById("batch-run-btn"),
+  batchRetryBtn: document.getElementById("batch-retry-btn"),
   batchZipBtn: document.getElementById("batch-zip-btn"),
   batchClearBtn: document.getElementById("batch-clear-btn"),
   batchList: document.getElementById("batch-list"),
+  historyStrip: document.getElementById("history-strip"),
+  historyCount: document.getElementById("history-count"),
+  historyMem: document.getElementById("history-mem"),
+  historyList: document.getElementById("history-list"),
+  historyClearBtn: document.getElementById("history-clear-btn"),
+  mobileStudioTrigger: document.getElementById("mobile-studio-trigger"),
+  mobileStudioIcon: document.getElementById("mobile-studio-icon"),
+  mobileStudioName: document.getElementById("mobile-studio-name"),
+  studioSheetBtn: document.getElementById("studio-sheet-btn"),
+  studioSheetModal: document.getElementById("studio-sheet-modal"),
+  studioSheetCloseBtn: document.getElementById("studio-sheet-close-btn"),
+  studioSheetQuick: document.getElementById("studio-sheet-quick"),
+  studioSheetGrid: document.getElementById("studio-sheet-grid"),
+  sheetShareBtn: document.getElementById("sheet-share-btn"),
+  sheetFeedbackBtn: document.getElementById("sheet-feedback-btn"),
   metadataControls: document.getElementById("metadata-controls"),
   metaRiskBadge: document.getElementById("meta-risk-badge"),
   metaFieldCount: document.getElementById("meta-field-count"),
@@ -732,10 +844,19 @@ function updateExpectedSpecs() {
     }
     return;
   }
-  const maxSide =
-    state.engine === "webgpu"
-      ? CONFIG.maxWebGpuInputSide
-      : Math.floor(CONFIG.maxKandinskyOutputSide / state.scale);
+  if (state.engine === "webgpu") {
+    const safeDims = computeSafeWebGpuDimensions(width, height, CONFIG.maxWebGpuInputSide, state.scale, 4);
+    el.stageSpecs.textContent = `${T.metaInput} ${width}×${height} → ${T.metaOutput} ${safeDims.outputWidth}×${safeDims.outputHeight} px (×${state.scale})`;
+    if (safeDims.deviceClamped) {
+      showNotice(RT.deviceClampNotice(safeDims.outputWidth, safeDims.outputHeight, state.scale), false);
+    } else if (safeDims.resized) {
+      showNotice(T.warnResized, false);
+    } else if (!el.noticeBox.classList.contains("is-error")) {
+      showNotice("");
+    }
+    return;
+  }
+  const maxSide = Math.floor(CONFIG.maxKandinskyOutputSide / state.scale);
   const fitted = fitDimensions(width, height, maxSide);
   const outW = fitted.width * state.scale;
   const outH = fitted.height * state.scale;
@@ -873,8 +994,6 @@ function syncEngineControls() {
     el.eraserCanvas.hidden = true;
     if (el.eraserCursor) el.eraserCursor.hidden = true;
   }
-  updateBatchModeChip();
-
   const scale1Btn = el.scaleButtons.find((btn) => Number(btn.dataset.scale) === 1);
   if (scale1Btn) {
     scale1Btn.disabled = !isKandinsky;
@@ -883,6 +1002,7 @@ function syncEngineControls() {
     }
   }
 
+  updateBatchModeChip();
   el.scaleButtons.forEach((btn) => {
     const active = Number(btn.dataset.scale) === state.scale;
     btn.classList.toggle("is-selected", active);
@@ -891,10 +1011,10 @@ function syncEngineControls() {
 
   const remoteTransferNote = document.getElementById("remote-transfer-note");
   if (remoteTransferNote) {
-    remoteTransferNote.hidden = !isKandinsky;
+    remoteTransferNote.hidden = !usesRemoteEngine();
   }
 
-  if (isKandinsky && AI20_DAILY_LIMIT > 0) {
+  if (usesRemoteEngine() && AI20_DAILY_LIMIT > 0) {
     const left = getAi20Remaining();
     showNotice(
       formatAi20Message(left > 0 ? T.ai20BetaNotice : T.ai20BetaExhausted, left),
@@ -908,6 +1028,9 @@ function syncEngineControls() {
 }
 
 function clearResultOnly() {
+  ++compressLiveSeq;
+  ++cutoutComposeSeq;
+  clearTimeout(compressSliderTimer);
   revokeUrl("referenceUrl");
   revokeUrl("resultUrl");
   state.referenceBlob = null;
@@ -929,18 +1052,33 @@ function clearResultOnly() {
     el.compressSavingsPill.hidden = true;
     el.compressSavingsPill.textContent = "";
   }
+  if (el.compressTargetStatus) {
+    el.compressTargetStatus.hidden = true;
+    el.compressTargetStatus.textContent = "";
+    el.compressTargetStatus.classList.remove("is-ok", "is-warn");
+  }
   el.loupeImages.forEach((img) => img.removeAttribute("src"));
 }
 
 function resetAll() {
+  ++imageLoadSeq;
   if (state.abortController) {
     state.abortController.abort();
   }
+  clearBatchQueue();
   clearResultOnly();
   revokeUrl("sourceUrl");
   state.sourceBitmap?.close?.();
   state.sourceBitmap = null;
   state.sourceFile = null;
+  eraserState.history = [];
+  eraserState.hasMask = false;
+  if (el.eraserCanvas) {
+    el.eraserCanvas.width = 0;
+    el.eraserCanvas.height = 0;
+    el.eraserCanvas.hidden = true;
+  }
+  updateEraserButtons();
   el.fileInput.value = "";
   el.sourcePreview.removeAttribute("src");
   el.clearBtn.disabled = true;
@@ -948,19 +1086,29 @@ function resetAll() {
   showDemoShowcase();
 }
 
-async function loadImageFile(file) {
-  showNotice("");
-  const allowed = ["image/png", "image/jpeg", "image/webp"];
-  if (!allowed.includes(file.type)) {
-    showNotice(T.errFileType, true);
-    return;
-  }
-  if (file.size > CONFIG.maxFileBytes) {
-    showNotice(T.errFileSize, true);
-    return;
-  }
+function imageFileError(file) {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return T.errFileType;
+  return file.size > CONFIG.maxFileBytes ? T.errFileSize : "";
+}
 
-  const bitmap = await createImageBitmap(file);
+let imageLoadSeq = 0;
+async function loadImageFile(file) {
+  if (state.busy) return false;
+  const seq = ++imageLoadSeq;
+  const error = imageFileError(file);
+  showNotice(error, Boolean(error));
+  if (error) return false;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    if (seq === imageLoadSeq) showNotice(T.errDecode, true);
+    return false;
+  }
+  if (seq !== imageLoadSeq || state.busy) {
+    bitmap.close();
+    return false;
+  }
   clearResultOnly();
   revokeUrl("sourceUrl");
   state.sourceBitmap?.close?.();
@@ -981,6 +1129,7 @@ async function loadImageFile(file) {
   refreshMetadataView(file);
   resetStageZoom();
   updateExpectedSpecs();
+  return true;
 }
 
 async function createSamplePhotoFile() {
@@ -1018,6 +1167,14 @@ async function createSamplePhotoFile() {
 function setBusy(isBusy) {
   state.busy = isBusy;
   el.runBtn.disabled = isBusy;
+  el.navUploadBtn.disabled = isBusy;
+  el.pickFileBtn.disabled = isBusy;
+  el.sampleBtn.disabled = isBusy;
+  el.clearBtn.disabled = isBusy || !state.sourceFile;
+  el.scaleButtons.forEach((btn) => {
+    btn.disabled = isBusy || (btn.dataset.scale === "1" && state.engine !== "kandinsky");
+  });
+  if (el.batchRunBtn) el.batchRunBtn.disabled = isBusy || usesRemoteEngine();
   el.cancelBtn.hidden = !isBusy;
   el.progressOverlay.hidden = !isBusy;
   el.modeButtons.forEach((btn) => {
@@ -1026,7 +1183,7 @@ function setBusy(isBusy) {
   el.engineButtons.forEach((btn) => {
     btn.disabled = isBusy;
   });
-  if (!isBusy) syncEngineControls();
+  if (!isBusy && el.noticeBox.hidden) syncEngineControls();
 }
 
 function setProgress(text, percent, metaText) {
@@ -1280,6 +1437,7 @@ async function runUpscale() {
         );
         el.compressSavingsPill.hidden = false;
       }
+      updateCompressTargetStatus(outcome);
     }
     el.compareDemoBanner.hidden = true;
     el.stageSingle.hidden = true;
@@ -1293,15 +1451,7 @@ async function runUpscale() {
     el.loupeImages[1].src = state.resultUrl;
     const loupeResCapEl = el.loupePanel?.querySelector(".loupe-col:last-child .loupe-caption");
     if (loupeResCapEl) {
-      loupeResCapEl.textContent = isCompress
-        ? RT.tagCompressed(outcome.format || state.compressFormat, outcome.savedPercent)
-        : isBg
-          ? T.afterLabelBg
-          : isErase
-            ? RT.tagErased
-            : isMeta
-              ? RT.tagMetaClean
-              : T.loupeResCaption;
+      loupeResCapEl.textContent = state.mode === "upscale" ? T.loupeResCaption : el.compareTagRight.textContent;
     }
     state.loupe.needsReset = true;
 
@@ -1310,14 +1460,13 @@ async function runUpscale() {
     if (el.saveCompareBtn) el.saveCompareBtn.disabled = isMeta;
     if (el.sendToCompressBtn) el.sendToCompressBtn.disabled = isCompress;
     if (el.sendToCameraBtn) el.sendToCameraBtn.disabled = false;
-    el.clearBtn.disabled = false;
 
     const outBmp = await createImageBitmap(finalResultBlob);
     const outW = outBmp.width;
     const outH = outBmp.height;
     outBmp.close?.();
 
-    if (state.engine === "kandinsky" && !isCompress && !isMeta && !isErase) {
+    if (usesRemoteEngine() && AI20_DAILY_LIMIT > 0) {
       incrementAi20UsedToday();
       if (typeof serverAi20Remaining === "number") {
         serverAi20Remaining = Math.max(0, serverAi20Remaining - 1);
@@ -1344,18 +1493,40 @@ async function runUpscale() {
       : (!isErase && !isMeta && !isCompress && state.engine === "webgpu" && state.upscaleModel === "anime" ? RT.styleAnime : "");
     const cutoutStyleNote = isBg ? formatCutoutStyleNote() : "";
     const cleanProvider = providerLabel === "LOCAL" ? (isMeta ? RT.tagMetaClean : RT.specEraser) : providerLabel;
-    el.stageSpecs.textContent = isCompress
+    const finalSpecsText = isCompress
       ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px · ${RT.compressSummary(outcome.originalText, outcome.compressedText, outcome.savedPercent)} (${(outcome.format || state.compressFormat).toUpperCase()}, ${sec}s)`
       : isBg
         ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (PNG, ${modelNote}${cutoutStyleNote}${providerLabel}, ${sec}s)`
         : (isMeta || isErase)
           ? `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (${cleanProvider}, ${sec}s)`
           : `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outW}×${outH} px (×${state.scale}, ${modelNote}${providerLabel}, ${sec}s${faceNote})`;
+    el.stageSpecs.textContent = finalSpecsText;
+    pushSessionHistory({
+      mode: state.mode,
+      scale: state.scale,
+      width: outW,
+      height: outH,
+      resultBlob: finalResultBlob,
+      referenceBlob: finalReferenceBlob,
+      baseName: (state.sourceFile?.name || "photo").replace(/\.[^.]+$/, ""),
+      ext: isCompress
+        ? normalizeCompressFormat(outcome.format || state.compressFormat)
+        : (saveFormatSelect?.value || "png"),
+      specsText: finalSpecsText,
+      compareRightTag: el.compareTagRight.textContent,
+      isCutout: (isBg && state.cutoutBg === "transparent") || (isCompress && state.compressFormat !== "jpg"),
+    });
   } catch (err) {
     if (err?.name === "AbortError") {
       trackEvent("upscale_abort", { mode: state.mode, engine: state.engine });
       showNotice(T.errAborted, false);
-    } else if (err?.code === "AI20_DAILY_LIMIT") {
+    } else if (err?.code === "GPU_CONCURRENT_LIMIT") {
+      showNotice(RT.errGpuConcurrent, true);
+    } else if (err?.code === "GPU_BURST_LIMIT") {
+      showNotice(RT.errGpuBurst, true);
+    } else if (err?.code === "AI20_EMERGENCY_DISABLED") {
+      showNotice(RT.errGpuEmergency, true);
+    } else if (err?.code === "AI20_DAILY_LIMIT" && AI20_DAILY_LIMIT > 0) {
       serverAi20Remaining = 0;
       try {
         localStorage.setItem(AI20_QUOTA_KEY, JSON.stringify({ date: getTodayKey(), used: AI20_DAILY_LIMIT }));
@@ -1363,9 +1534,11 @@ async function runUpscale() {
         // Ignore storage errors.
       }
       showNotice(formatAi20Message(T.ai20BetaExhausted, 0), true);
-    } else if (err?.code === "BG_SERVER_LIMIT") {
+    } else if (err?.code === "GPU_UPLOAD_SIZE") {
+      showNotice(T.errGpuUploadSize, true);
+    } else if (err?.code === "BG_SERVER_LIMIT" || (isBg && err?.code === "AI20_DAILY_LIMIT")) {
       showNotice(T.errBgServerLimit, true);
-    } else if (err?.code === "KANDINSKY_LIMIT") {
+    } else if (err?.code === "KANDINSKY_LIMIT" || err?.code === "AI20_DAILY_LIMIT") {
       showNotice(T.errKandinskyLimit, true);
     } else {
       console.error("[studio-run-error]", err);
@@ -1627,8 +1800,35 @@ function setActiveAppTab(tab, updateHistory = true) {
     else url.searchParams.delete("app");
     history.replaceState(null, "", url.pathname + url.search);
   }
+  recordRecentTool(activeAppTab);
+  syncStudioSheetUi();
+  broadcastIframeVisibility();
   window.scrollTo({ top: 0, behavior: "instant" });
 }
+
+function broadcastIframeVisibility() {
+  const pageVisible = !document.hidden;
+  const frames = [
+    ["lyric", lyricLoaded, lyricFrame],
+    ["voice", voiceLoaded, voiceFrame],
+    ["3d", studio3dLoaded, studio3dFrame],
+    ["camera", cameraLoaded, cameraFrame],
+    ["ideogram", ideogramLoaded, ideogramFrame],
+    ["motion-gif", motionGifLoaded, motionGifFrame],
+    ["depth-3d", depth3dLoaded, depth3dFrame],
+  ];
+  for (const [id, loaded, frame] of frames) {
+    if (!loaded || !frame?.contentWindow) continue;
+    try {
+      frame.contentWindow.postMessage(
+        { type: "zws-visibility", active: pageVisible && activeAppTab === id },
+        window.location.origin,
+      );
+    } catch {}
+  }
+}
+
+document.addEventListener("visibilitychange", broadcastIframeVisibility);
 
 appTabs.forEach((btn) => {
   btn.addEventListener("click", (event) => {
@@ -1714,9 +1914,7 @@ window.addEventListener("message", (event) => {
   if (event.data?.type === "depth3d-height" && depth3dFrame && typeof event.data.height === "number") {
     depth3dFrame.style.height = `${Math.max(760, Math.ceil(event.data.height) + 16)}px`;
   }
-  if (event.data?.type === "zws-track" && typeof event.data.event === "string") {
-    trackEvent(event.data.event, event.data.props || {});
-  }
+  // Note: "zws-track" postMessage is handled exclusively by initAnalytics() in analytics.js to prevent double-counting.
   if (event.data?.type === "handoff-from-frame" && event.data.blob) {
     const targetMode = VALID_INITIAL_MODES.has(event.data.targetMode) ? event.data.targetMode : "upscale";
     state.mode = targetMode;
@@ -1771,8 +1969,15 @@ if (
 }
 
 el.themeToggleBtn?.addEventListener("click", () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
+  const htmlEl = document.documentElement;
+  const next = htmlEl.dataset.theme === "dark" ? "light" : "dark";
+  htmlEl.classList.add("is-theme-switching");
+  htmlEl.dataset.theme = next;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      htmlEl.classList.remove("is-theme-switching");
+    });
+  });
   try {
     localStorage.setItem(THEME_STORAGE_KEY, next);
     localStorage.setItem("lyric-music-web-mode", next);
@@ -1791,7 +1996,6 @@ el.themeToggleBtn?.addEventListener("click", () => {
 // Multi-platform Share modal
 const shareModal = document.getElementById("share-modal");
 const shareBtn = document.getElementById("share-btn");
-const footerShareBtn = document.getElementById("footer-share-btn");
 const shareCloseBtn = document.getElementById("share-close-btn");
 const shareUrlInput = document.getElementById("share-url-input");
 const shareCopyBtn = document.getElementById("share-copy-btn");
@@ -1868,7 +2072,6 @@ function closeShareModal() {
 }
 
 shareBtn?.addEventListener("click", openShareModal);
-footerShareBtn?.addEventListener("click", openShareModal);
 shareCloseBtn?.addEventListener("click", closeShareModal);
 shareModal?.addEventListener("click", (event) => {
   if (event.target === shareModal) closeShareModal();
@@ -2158,7 +2361,7 @@ function pushEraserHistory() {
   const ctx = el.eraserCanvas.getContext("2d", { willReadFrequently: true });
   const snap = ctx.getImageData(0, 0, el.eraserCanvas.width, el.eraserCanvas.height);
   eraserState.history.push(snap);
-  if (eraserState.history.length > 15) eraserState.history.shift();
+  if (eraserState.history.length > 8) eraserState.history.shift();
 }
 
 function getEraserImageCoords(clientX, clientY) {
@@ -2525,14 +2728,25 @@ el.stageFrame.addEventListener("drop", (event) => {
   handleIncomingFiles(event.dataTransfer?.files);
 });
 
-el.fileInput.addEventListener("change", () => {
-  handleIncomingFiles(el.fileInput.files);
+el.fileInput.addEventListener("change", async () => {
+  const files = Array.from(el.fileInput.files);
+  el.fileInput.value = "";
+  if (!files.length) return;
+  await handleIncomingFiles(files);
+  if (window.matchMedia("(max-width: 48rem)").matches) {
+    const target = el.noticeBox.classList.contains("is-error") ? el.noticeBox : el.stageFrame;
+    target.scrollIntoView({ block: "start", behavior: "instant" });
+    if (target === el.stageFrame) {
+      const offset = Math.min(target.getBoundingClientRect().top - 4, el.runBtn.getBoundingClientRect().bottom - innerHeight + 4);
+      if (offset > 0) window.scrollBy({ top: offset, behavior: "instant" });
+    }
+  }
 });
 
 // ==================== BATCH QUEUE & ZIP DOWNLOAD ====================
 const MAX_BATCH_FILES = 20;
 const batchState = {
-  items: [], // { id, file, name, thumbUrl, status: 'pending'|'running'|'done'|'error', resultBlob, outName, errMsg }
+  items: [], // { file, name, thumbUrl, status: 'pending'|'running'|'done'|'error', resultBlob, outName, errMsg }
   running: false,
 };
 
@@ -2577,7 +2791,7 @@ async function applyCutoutStudioLive() {
       shadow: state.cutoutShadow,
       aspectId: state.cutoutAspect,
     });
-    if (seq !== cutoutComposeSeq) return;
+    if (seq !== cutoutComposeSeq || state.mode !== "remove-bg" || state.busy) return;
     state.rawCutoutMeta = styled.cachedMeta;
 
     revokeUrl("referenceUrl");
@@ -2612,8 +2826,18 @@ async function applyCutoutStudioLive() {
   }
 }
 
+function usesRemoteEngine() {
+  return state.engine === "kandinsky" && (state.mode === "upscale" || state.mode === "remove-bg");
+}
+
 function updateBatchModeChip() {
+  const remote = usesRemoteEngine();
+  if (el.batchRunBtn) el.batchRunBtn.disabled = state.busy || remote;
   if (!el.batchModeChip) return;
+  if (remote) {
+    el.batchModeChip.textContent = T.batchLocalOnly;
+    return;
+  }
   const bgExtra = formatCutoutStyleNote().replace(/,\s*$/, "");
   const labels = {
     upscale: RT.batchUp(state.scale, state.upscaleModel === "anime", state.faceRestore),
@@ -2629,12 +2853,22 @@ function renderBatchQueue() {
   if (!el.batchPanel || !el.batchList) return;
   const total = batchState.items.length;
   el.batchPanel.hidden = total < 2;
-  if (total < 2) return;
+  if (total < 2) {
+    el.batchList.replaceChildren();
+    return;
+  }
 
   const doneCount = batchState.items.filter((it) => it.status === "done" && it.resultBlob).length;
+  const errorCount = batchState.items.filter((it) => it.status === "error").length;
+  const unfinishedCount = total - doneCount;
   if (el.batchCount) el.batchCount.textContent = `${doneCount} / ${total}`;
-  if (el.batchRunBtn) el.batchRunBtn.disabled = batchState.running;
   if (el.batchClearBtn) el.batchClearBtn.disabled = batchState.running;
+  if (el.batchRetryBtn) {
+    const canRetry = !batchState.running && unfinishedCount > 0 && (doneCount > 0 || errorCount > 0);
+    el.batchRetryBtn.hidden = !canRetry;
+    el.batchRetryBtn.disabled = state.busy || usesRemoteEngine();
+    if (canRetry) el.batchRetryBtn.textContent = RT.batchRetryBtn(unfinishedCount);
+  }
   if (el.batchZipBtn) {
     el.batchZipBtn.disabled = batchState.running || doneCount === 0;
     el.batchZipBtn.textContent = RT.batchZipBtn(doneCount);
@@ -2669,18 +2903,24 @@ function clearBatchQueue() {
   renderBatchQueue();
 }
 
-function handleIncomingFiles(fileList) {
-  const files = Array.from(fileList || []).filter((f) => f && f.type && f.type.startsWith("image/"));
+async function handleIncomingFiles(fileList) {
+  if (state.busy) return;
+  const files = Array.from(fileList || []);
   if (!files.length) return;
+  for (const file of files.slice(0, MAX_BATCH_FILES)) {
+    const error = imageFileError(file);
+    if (error) {
+      showNotice(file.name + " · " + error, true);
+      return;
+    }
+  }
   if (files.length === 1) {
     clearBatchQueue();
-    loadImageFile(files[0]);
-    return;
+    return loadImageFile(files[0]);
   }
   clearBatchQueue();
   const sliced = files.slice(0, MAX_BATCH_FILES);
   batchState.items = sliced.map((file, idx) => ({
-    id: `b_${Date.now()}_${idx}`,
     file,
     name: file.name || `image-${idx + 1}.png`,
     thumbUrl: URL.createObjectURL(file),
@@ -2689,15 +2929,29 @@ function handleIncomingFiles(fileList) {
     outName: "",
     errMsg: "",
   }));
-  loadImageFile(sliced[0]);
   renderBatchQueue();
+  if (!await loadImageFile(sliced[0])) return;
   if (files.length > MAX_BATCH_FILES) {
     showNotice(RT.batchCapNotice(MAX_BATCH_FILES), false);
   }
 }
 
-async function runBatchQueue() {
-  if (batchState.running || batchState.items.length < 2) return;
+async function runBatchQueue(options = {}) {
+  const retryOnly = Boolean(options?.retryOnly);
+  if (state.busy || usesRemoteEngine() || batchState.items.length < 2) return;
+  showNotice("");
+  if (!retryOnly) {
+    for (const item of batchState.items) {
+      item.status = "pending";
+      item.resultBlob = null;
+      item.errMsg = "";
+    }
+  }
+  const targetIndices = batchState.items
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => !retryOnly || item.status !== "done" || !item.resultBlob)
+    .map(({ idx }) => idx);
+  if (!targetIndices.length) return;
   batchState.running = true;
   state.abortController = new AbortController();
   const signal = state.abortController.signal;
@@ -2708,20 +2962,20 @@ async function runBatchQueue() {
 
   setBusy(true);
   renderBatchQueue();
-  trackEvent("batch_start", { mode, count: total, scale: state.scale });
+  trackEvent(retryOnly ? "batch_retry_start" : "batch_start", { mode, count: targetIndices.length, total, scale: state.scale });
 
   try {
-    for (let i = 0; i < total; i++) {
+    for (let step = 0; step < targetIndices.length; step++) {
       if (signal.aborted) break;
-      const item = batchState.items[i];
+      const item = batchState.items[targetIndices[step]];
       item.status = "running";
       item.errMsg = "";
       renderBatchQueue();
-      const overallBase = Math.round((i / total) * 100);
+      const overallBase = Math.round((step / targetIndices.length) * 100);
       setProgress(
-        RT.batchProg(i + 1, total, item.name),
+        RT.batchProg(step + 1, targetIndices.length, item.name),
         Math.max(4, overallBase),
-        `${i + 1} / ${total}`,
+        `${step + 1} / ${targetIndices.length}`,
       );
 
       let bmp = null;
@@ -2764,7 +3018,7 @@ async function runBatchQueue() {
             : CONFIG.modelUrl;
           outcome = await upscaleInBrowser({
             imageBitmap: bmp,
-            scale: state.scale === 1 ? 2 : state.scale,
+            scale: state.scale,
             modelUrl: upUrl,
             wasmPath: CONFIG.ortWasmPath,
             maxInputSide: CONFIG.maxWebGpuInputSide,
@@ -2809,12 +3063,17 @@ async function runBatchQueue() {
                 ? "erased"
                 : mode === "remove-bg"
                   ? buildCutoutFilenameSuffix()
-                  : `upscale-x${state.scale === 1 ? 2 : state.scale}`;
+                  : `upscale-x${state.scale}`;
+        signal.throwIfAborted();
         item.resultBlob = finalBlob;
         item.outName = `${baseName}-${suffix}.${actualItemExt}`;
         item.status = "done";
       } catch (err) {
-        if (err?.name === "AbortError") break;
+        if (signal.aborted || err?.name === "AbortError") {
+          item.status = "pending";
+          state.abortController.abort();
+          break;
+        }
         item.status = "error";
         item.errMsg = RT.batchFail;
       } finally {
@@ -2823,6 +3082,10 @@ async function runBatchQueue() {
       }
     }
     const okCount = batchState.items.filter((it) => it.status === "done").length;
+    if (signal.aborted) {
+      trackEvent("batch_abort", { mode, total, okCount });
+      return;
+    }
     setProgress(
       RT.batchDone(okCount, total),
       100,
@@ -2833,25 +3096,31 @@ async function runBatchQueue() {
     batchState.running = false;
     state.abortController = null;
     setBusy(false);
+    if (signal.aborted) showNotice(T.errAborted);
     renderBatchQueue();
   }
 }
 
-el.batchRunBtn?.addEventListener("click", runBatchQueue);
+el.batchRunBtn?.addEventListener("click", () => runBatchQueue({ retryOnly: false }));
+el.batchRetryBtn?.addEventListener("click", () => runBatchQueue({ retryOnly: true }));
 el.batchClearBtn?.addEventListener("click", clearBatchQueue);
 el.batchZipBtn?.addEventListener("click", async () => {
   const ready = batchState.items.filter((it) => it.status === "done" && it.resultBlob);
   if (!ready.length) return;
-  const zipBlob = await buildZipBlob(ready.map((it) => ({ name: it.outName, blob: it.resultBlob })));
-  const url = URL.createObjectURL(zipBlob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `zero-work-batch-${state.mode}-${ready.length}files.zip`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-  trackEvent("batch_zip_download", { mode: state.mode, count: ready.length });
+  try {
+    const zipBlob = await buildZipBlob(ready.map((it) => ({ name: it.outName, blob: it.resultBlob })));
+    const url = URL.createObjectURL(zipBlob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `zero-work-batch-${state.mode}-${ready.length}files.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    trackEvent("batch_zip_download", { mode: state.mode, count: ready.length });
+  } catch (err) {
+    showNotice(err?.message || T.errGeneric, true);
+  }
 });
 
 window.addEventListener("paste", (event) => {
@@ -2868,8 +3137,12 @@ window.addEventListener("paste", (event) => {
 });
 
 el.sampleBtn.addEventListener("click", async () => {
-  const sample = await createSamplePhotoFile();
-  await loadImageFile(sample);
+  try {
+    const sample = await createSamplePhotoFile();
+    await loadImageFile(sample);
+  } catch (err) {
+    showNotice(err?.message || T.errDecode, true);
+  }
 });
 
 el.runBtn.addEventListener("click", runUpscale);
@@ -2970,10 +3243,14 @@ el.loupeToggleBtn.addEventListener("click", () => {
 });
 
 el.fullscreenBtn.addEventListener("click", async () => {
-  if (document.fullscreenElement) {
-    await document.exitFullscreen();
-  } else if (el.stagePanel.requestFullscreen) {
-    await el.stagePanel.requestFullscreen();
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else if (el.stagePanel.requestFullscreen) {
+      await el.stagePanel.requestFullscreen();
+    }
+  } catch {
+    // Ignore unsupported or rejected fullscreen requests (e.g. iOS Safari).
   }
 });
 
@@ -3106,8 +3383,12 @@ el.saveCompareBtn?.addEventListener("click", async () => {
   }
 });
 
+function getHandoffBlob() {
+  return state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null);
+}
+
 el.sendToCompressBtn?.addEventListener("click", async () => {
-  const srcBlob = state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null);
+  const srcBlob = getHandoffBlob();
   if (!srcBlob || state.busy) return;
   const extFromType = srcBlob.type === "image/jpeg" ? "jpg" : srcBlob.type === "image/webp" ? "webp" : "png";
   const baseName = (state.sourceFile?.name || "result").replace(/\.[^.]+$/, "");
@@ -3115,12 +3396,11 @@ el.sendToCompressBtn?.addEventListener("click", async () => {
   trackEvent("handoff_to_compress", { fromMode: state.lastResultMode || state.mode, bytes: srcBlob.size });
   state.mode = "compress";
   syncEngineControls();
-  await loadImageFile(handoffFile);
-  await runUpscale();
+  if (await loadImageFile(handoffFile)) await runUpscale();
 });
 
 el.sendToCameraBtn?.addEventListener("click", () => {
-  const srcBlob = state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null);
+  const srcBlob = getHandoffBlob();
   if (!srcBlob) return;
   trackEvent("upscale_to_camera_ref", { mode: state.lastResultMode || state.mode, scale: state.scale });
   const reader = new FileReader();
@@ -3143,7 +3423,7 @@ el.sendToDepth3dBtn?.addEventListener("click", async (event) => {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   let payload = null;
-  const srcBlob = state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null);
+  const srcBlob = getHandoffBlob();
   if (srcBlob) {
     trackEvent("upscale_to_depth3d", { mode: state.lastResultMode || state.mode, scale: state.scale });
     try {
@@ -3179,7 +3459,7 @@ el.sendToMotionGifBtn?.addEventListener("click", async (event) => {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   let payload = null;
-  const srcBlob = state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null);
+  const srcBlob = getHandoffBlob();
   if (srcBlob) {
     trackEvent("upscale_to_motion_gif", { mode: state.lastResultMode || state.mode, scale: state.scale });
     try {
@@ -3314,7 +3594,7 @@ async function applyCompressStudioLive() {
     saveFormatSelect.value = state.compressFormat;
     syncDownloadLabel();
   }
-  if (state.lastResultMode !== "compress" || !state.sourceBitmap || state.busy) return;
+  if (state.mode !== "compress" || state.lastResultMode !== "compress" || !state.resultBlob || !state.sourceBitmap || state.busy) return;
   const seq = ++compressLiveSeq;
   try {
     const outcome = await compressImageInBrowser({
@@ -3325,7 +3605,7 @@ async function applyCompressStudioLive() {
       targetMaxKB: state.compressTargetKB,
       maxEdge: state.compressMaxEdge,
     });
-    if (seq !== compressLiveSeq) return;
+    if (seq !== compressLiveSeq || state.mode !== "compress" || state.busy) return;
     revokeUrl("referenceUrl");
     revokeUrl("resultUrl");
     state.referenceBlob = outcome.referenceBlob;
@@ -3344,17 +3624,7 @@ async function applyCompressStudioLive() {
     el.loupeImages[0].src = state.referenceUrl;
     el.loupeImages[1].src = state.resultUrl;
     const loupeResCapEl = el.loupePanel?.querySelector(".loupe-col:last-child .loupe-caption");
-    if (loupeResCapEl) {
-      loupeResCapEl.textContent = isCompress
-        ? RT.tagCompressed(outcome.format || state.compressFormat, outcome.savedPercent)
-        : isBg
-          ? T.afterLabelBg
-          : isErase
-            ? RT.tagErased
-            : isMeta
-              ? RT.tagMetaClean
-              : T.loupeResCaption;
-    }
+    if (loupeResCapEl) loupeResCapEl.textContent = el.compareTagRight.textContent;
     state.loupe.needsReset = true;
     if (el.compressSavingsPill) {
       el.compressSavingsPill.textContent = RT.compressSummary(
@@ -3364,10 +3634,57 @@ async function applyCompressStudioLive() {
       );
       el.compressSavingsPill.hidden = false;
     }
+    updateCompressTargetStatus(outcome);
     const sec = ((Number(outcome.elapsedMs) || 0) / 1000).toFixed(1);
     el.stageSpecs.textContent = `${state.sourceBitmap.width}×${state.sourceBitmap.height} → ${outcome.width}×${outcome.height} px · ${RT.compressSummary(outcome.originalText, outcome.compressedText, outcome.savedPercent)} (${actualFmt.toUpperCase()}, ${sec}s)`;
   } catch (err) {
     console.error("[compress-live-error]", err);
+  }
+}
+
+function updateCompressTargetStatus(outcome) {
+  if (!el.compressTargetStatus) return;
+  if (state.compressTargetKB <= 0 || !outcome) {
+    el.compressTargetStatus.hidden = true;
+    el.compressTargetStatus.textContent = "";
+    el.compressTargetStatus.classList.remove("is-ok", "is-warn");
+    return;
+  }
+  const met = outcome.compressedBytes <= state.compressTargetKB * 1024;
+  el.compressTargetStatus.hidden = false;
+  el.compressTargetStatus.classList.toggle("is-ok", met);
+  el.compressTargetStatus.classList.toggle("is-warn", !met);
+  el.compressTargetStatus.textContent = met
+    ? RT.compressTargetMet(state.compressTargetKB, outcome.compressedText, outcome.savedPercent)
+    : RT.compressTargetUnmet(state.compressTargetKB, outcome.compressedText);
+}
+
+function applyCustomCompressTarget() {
+  if (state.busy || !el.compressTargetCustom) return;
+  const raw = el.compressTargetCustom.value.trim();
+  if (!raw) {
+    if (state.compressTargetKB === 0) return;
+    state.compressTargetKB = 0;
+    showNotice("");
+    applyCompressStudioLive();
+    return;
+  }
+  const parsed = Math.round(Number(raw));
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    state.compressTargetKB = 0;
+    el.compressTargetCustom.value = "";
+    applyCompressStudioLive();
+    return;
+  }
+  const clamped = Math.max(50, Math.min(5000, parsed));
+  el.compressTargetCustom.value = String(clamped);
+  if (clamped === parsed && state.compressTargetKB === clamped && state.lastResultMode === "compress" && state.resultBlob) {
+    return;
+  }
+  state.compressTargetKB = clamped;
+  applyCompressStudioLive();
+  if (clamped !== parsed) {
+    showNotice(RT.compressCustomRangeErr, false);
   }
 }
 
@@ -3392,9 +3709,21 @@ el.compressTargetButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     if (state.busy) return;
     state.compressTargetKB = Number(btn.dataset.compressTarget) || 0;
+    if (el.compressTargetCustom) {
+      el.compressTargetCustom.value = state.compressTargetKB > 0 ? String(state.compressTargetKB) : "";
+    }
     applyCompressStudioLive();
   });
 });
+
+el.compressTargetApplyBtn?.addEventListener("click", applyCustomCompressTarget);
+el.compressTargetCustom?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    applyCustomCompressTarget();
+  }
+});
+el.compressTargetCustom?.addEventListener("change", applyCustomCompressTarget);
 
 el.compressEdgeButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -3404,7 +3733,356 @@ el.compressEdgeButtons.forEach((btn) => {
   });
 });
 
+// ==================== MOBILE BOTTOM SHEET + RECENT 3 + FAVORITES ====================
+
+function readStoredToolList(key, maxLen) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || "[]");
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const id of raw) {
+      if (VALID_STUDIO_TABS.includes(id) && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+        if (out.length >= maxLen) break;
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredToolList(key, list) {
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch {}
+}
+
+function recordRecentTool(tabId) {
+  if (!VALID_STUDIO_TABS.includes(tabId)) return;
+  const prev = readStoredToolList(ZWS_RECENT_KEY, 3).filter((id) => id !== tabId);
+  writeStoredToolList(ZWS_RECENT_KEY, [tabId, ...prev].slice(0, 3));
+}
+
+function toggleFavoriteTool(tabId) {
+  if (!VALID_STUDIO_TABS.includes(tabId)) return;
+  const prev = readStoredToolList(ZWS_FAV_KEY, 8);
+  const next = prev.includes(tabId) ? prev.filter((id) => id !== tabId) : [...prev, tabId];
+  writeStoredToolList(ZWS_FAV_KEY, next);
+  syncStudioSheetUi();
+}
+
+function getStudioMetaFromTab(tabId) {
+  const tabEl = appTabs.find((a) => a.dataset.appTab === tabId) || appTabs[0];
+  return {
+    id: tabId,
+    name: tabEl?.querySelector("span:last-child")?.textContent?.trim() || tabId,
+    iconHtml: tabEl?.querySelector(".brand-icon")?.innerHTML || "",
+  };
+}
+
+function syncStudioSheetUi() {
+  const activeMeta = getStudioMetaFromTab(activeAppTab);
+  if (el.mobileStudioIcon && activeMeta.iconHtml) {
+    el.mobileStudioIcon.innerHTML = activeMeta.iconHtml;
+  }
+  if (el.mobileStudioName) {
+    el.mobileStudioName.textContent = activeMeta.name;
+  }
+  const favs = readStoredToolList(ZWS_FAV_KEY, 8);
+  const recent = readStoredToolList(ZWS_RECENT_KEY, 3);
+
+  el.studioSheetGrid?.querySelectorAll("[data-sheet-row]").forEach((row) => {
+    row.classList.toggle("is-active", row.dataset.sheetRow === activeAppTab);
+  });
+  el.studioSheetGrid?.querySelectorAll("[data-fav-tab]").forEach((btn) => {
+    const isFav = favs.includes(btn.dataset.favTab);
+    btn.classList.toggle("is-fav", isFav);
+    btn.setAttribute("aria-pressed", String(isFav));
+    btn.textContent = isFav ? "★" : "☆";
+  });
+
+  if (el.studioSheetQuick) {
+    const blocks = [];
+    if (favs.length) {
+      const chips = favs
+        .map((id) => {
+          const m = getStudioMetaFromTab(id);
+          return `<button type="button" class="studio-quick-chip is-fav" data-sheet-tab="${id}"><span>★</span><span>${escapeMetaHtml(m.name)}</span></button>`;
+        })
+        .join("");
+      blocks.push(`<div class="studio-quick-group"><span class="studio-quick-label">${escapeMetaHtml(RT.sheetFavLabel)}</span>${chips}</div>`);
+    }
+    if (recent.length) {
+      const chips = recent
+        .map((id) => {
+          const m = getStudioMetaFromTab(id);
+          return `<button type="button" class="studio-quick-chip" data-sheet-tab="${id}"><span>${escapeMetaHtml(m.name)}</span></button>`;
+        })
+        .join("");
+      blocks.push(`<div class="studio-quick-group"><span class="studio-quick-label">${escapeMetaHtml(RT.sheetRecentLabel)}</span>${chips}</div>`);
+    }
+    el.studioSheetQuick.hidden = blocks.length === 0;
+    el.studioSheetQuick.innerHTML = blocks.join("");
+  }
+}
+
+let sheetOpenerEl = null;
+
+function openStudioSheet(opener) {
+  if (!el.studioSheetModal) return;
+  sheetOpenerEl = opener || document.activeElement;
+  syncStudioSheetUi();
+  el.studioSheetModal.hidden = false;
+  el.mobileStudioTrigger?.setAttribute("aria-expanded", "true");
+  setTimeout(() => el.studioSheetCloseBtn?.focus(), 30);
+}
+
+function closeStudioSheet() {
+  if (!el.studioSheetModal || el.studioSheetModal.hidden) return;
+  el.studioSheetModal.hidden = true;
+  el.mobileStudioTrigger?.setAttribute("aria-expanded", "false");
+  if (sheetOpenerEl && typeof sheetOpenerEl.focus === "function") {
+    sheetOpenerEl.focus();
+  }
+}
+
+el.mobileStudioTrigger?.addEventListener("click", () => openStudioSheet(el.mobileStudioTrigger));
+el.studioSheetBtn?.addEventListener("click", () => openStudioSheet(el.studioSheetBtn));
+el.studioSheetCloseBtn?.addEventListener("click", closeStudioSheet);
+el.studioSheetModal?.addEventListener("click", (event) => {
+  if (event.target === el.studioSheetModal) {
+    closeStudioSheet();
+    return;
+  }
+  const favBtn = event.target.closest?.("[data-fav-tab]");
+  if (favBtn) {
+    event.stopPropagation();
+    toggleFavoriteTool(favBtn.dataset.favTab);
+    return;
+  }
+  const tabBtn = event.target.closest?.("[data-sheet-tab]");
+  if (tabBtn) {
+    const nextTab = tabBtn.dataset.sheetTab;
+    closeStudioSheet();
+    setActiveAppTab(nextTab, true);
+  }
+});
+el.sheetShareBtn?.addEventListener("click", () => {
+  closeStudioSheet();
+  openShareModal();
+});
+el.sheetFeedbackBtn?.addEventListener("click", () => {
+  closeStudioSheet();
+  openFeedbackModal();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && el.studioSheetModal && !el.studioSheetModal.hidden) {
+    closeStudioSheet();
+  }
+});
+
+// ==================== SESSION RESULT HISTORY (MAX 5, MEMORY-CAPPED) ====================
+const MAX_HISTORY_ITEMS = 5;
+const DEVICE_PERF = getDevicePerfProfile();
+const MAX_HISTORY_BYTES = DEVICE_PERF.isMobile ? 15 * 1024 * 1024 : 40 * 1024 * 1024;
+const sessionHistory = [];
+let activeHistoryId = null;
+let historySeq = 0;
+
+async function createHistoryThumbUrl(blob) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const maxThumb = 96;
+    const scale = Math.min(1, maxThumb / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    c.getContext("2d").drawImage(bmp, 0, 0, w, h);
+    bmp.close?.();
+    const thumbBlob = await new Promise((resolve) =>
+      c.toBlob((b) => resolve(b), "image/webp", 0.72),
+    );
+    if (thumbBlob) return URL.createObjectURL(thumbBlob);
+  } catch {}
+  return URL.createObjectURL(blob);
+}
+
+function getHistoryTotalBytes() {
+  return sessionHistory.reduce((sum, item) => sum + (item.bytes || 0), 0);
+}
+
+function evictHistoryItem(item) {
+  if (!item) return;
+  try {
+    if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
+  } catch {}
+}
+
+function renderSessionHistory() {
+  if (!el.historyStrip || !el.historyList) return;
+  el.historyStrip.hidden = sessionHistory.length === 0;
+  if (el.historyCount) {
+    el.historyCount.textContent = `${sessionHistory.length} / ${MAX_HISTORY_ITEMS}`;
+  }
+  if (el.historyMem) {
+    el.historyMem.textContent = sessionHistory.length ? formatByteSize(getHistoryTotalBytes()) : "";
+  }
+  if (!sessionHistory.length) {
+    el.historyList.replaceChildren();
+    return;
+  }
+  el.historyList.innerHTML = sessionHistory
+    .map(
+      (item) => `<div class="history-card${item.id === activeHistoryId ? " is-active" : ""}" data-history-id="${item.id}">
+        <button type="button" class="history-preview-btn" data-history-action="restore" data-history-id="${item.id}">
+          <img class="history-thumb" src="${item.thumbUrl}" alt="">
+          <span class="history-meta">
+            <span class="history-label">${escapeMetaHtml(item.label)}</span>
+            <span class="history-sub num">${escapeMetaHtml(item.sub)}</span>
+          </span>
+        </button>
+        <div class="history-actions">
+          <button type="button" class="history-icon-btn" data-history-action="download" data-history-id="${item.id}" title="${escapeMetaHtml(RT.historyDownloadTitle)}" aria-label="${escapeMetaHtml(RT.historyDownloadTitle)}">⬇</button>
+          <button type="button" class="history-icon-btn" data-history-action="delete" data-history-id="${item.id}" title="${escapeMetaHtml(RT.historyRemoveTitle)}" aria-label="${escapeMetaHtml(RT.historyRemoveTitle)}">×</button>
+        </div>
+      </div>`,
+    )
+    .join("");
+}
+
+async function pushSessionHistory(entry) {
+  if (!entry?.resultBlob) return;
+  const thumbUrl = await createHistoryThumbUrl(entry.resultBlob);
+  const modeLabel = RT.historyMode?.[entry.mode] || entry.mode;
+  const label = entry.mode === "upscale" ? `${modeLabel} ×${entry.scale}` : modeLabel;
+  const sub = `${entry.width}×${entry.height} · ${formatByteSize(entry.resultBlob.size)}`;
+  const id = `h-${++historySeq}`;
+  const item = {
+    ...entry,
+    id,
+    label,
+    sub,
+    thumbUrl,
+    bytes: (entry.resultBlob?.size || 0) + (entry.referenceBlob?.size || 0),
+  };
+  sessionHistory.unshift(item);
+  activeHistoryId = id;
+
+  while (
+    sessionHistory.length > MAX_HISTORY_ITEMS ||
+    (sessionHistory.length > 1 && getHistoryTotalBytes() > MAX_HISTORY_BYTES)
+  ) {
+    const removed = sessionHistory.pop();
+    evictHistoryItem(removed);
+  }
+  renderSessionHistory();
+}
+
+function restoreHistoryItem(id) {
+  const item = sessionHistory.find((it) => it.id === id);
+  if (!item || state.busy) return;
+  activeHistoryId = item.id;
+  clearResultOnly();
+  state.isDemoShowcase = false;
+  state.lastResultMode = item.mode;
+  state.referenceBlob = item.referenceBlob || item.resultBlob;
+  state.resultBlob = item.resultBlob;
+  state.referenceUrl = URL.createObjectURL(state.referenceBlob);
+  state.resultUrl = URL.createObjectURL(state.resultBlob);
+  el.stageFrame.classList.toggle("is-cutout", Boolean(item.isCutout));
+  el.compareBefore.classList.remove("compare-img--demo-blur");
+  el.compareBefore.src = state.referenceUrl;
+  el.compareAfter.src = state.resultUrl;
+  el.compareTagLeft.hidden = false;
+  el.compareTagRight.hidden = false;
+  el.compareDivider.hidden = false;
+  el.compareSlider.hidden = false;
+  el.compareTagLeft.textContent = T.beforeLabel;
+  el.compareTagRight.textContent = item.compareRightTag || T.afterLabel;
+  el.compareDemoBanner.hidden = true;
+  el.stageSingle.hidden = true;
+  el.compareStage.hidden = false;
+  resetStageZoom();
+  setComparePosition(item.mode === "remove-bg" ? 35 : 50);
+  el.loupeImages[0].src = state.referenceUrl;
+  el.loupeImages[1].src = state.resultUrl;
+  state.loupe.needsReset = true;
+  el.loupeToggleBtn.disabled = false;
+  el.downloadBtn.disabled = false;
+  if (el.saveCompareBtn) el.saveCompareBtn.disabled = item.mode === "metadata";
+  if (el.sendToCompressBtn) el.sendToCompressBtn.disabled = item.mode === "compress";
+  if (el.sendToCameraBtn) el.sendToCameraBtn.disabled = false;
+  if (saveFormatSelect && item.ext) {
+    saveFormatSelect.value = item.ext;
+    syncDownloadLabel();
+  }
+  el.stageSpecs.textContent = item.specsText || item.sub;
+  renderSessionHistory();
+}
+
+function downloadHistoryItem(id) {
+  const item = sessionHistory.find((it) => it.id === id);
+  if (!item?.resultBlob) return;
+  const ext = item.ext || "png";
+  const url = URL.createObjectURL(item.resultBlob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${item.baseName || "result"}-${item.mode}.${ext}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1600);
+}
+
+function clearSessionHistory() {
+  while (sessionHistory.length) {
+    evictHistoryItem(sessionHistory.pop());
+  }
+  activeHistoryId = null;
+  renderSessionHistory();
+}
+
+el.historyList?.addEventListener("click", (event) => {
+  const btn = event.target.closest?.("[data-history-action]");
+  if (!btn) return;
+  const id = btn.dataset.historyId;
+  const action = btn.dataset.historyAction;
+  if (action === "restore") {
+    restoreHistoryItem(id);
+  } else if (action === "download") {
+    downloadHistoryItem(id);
+  } else if (action === "delete") {
+    const idx = sessionHistory.findIndex((it) => it.id === id);
+    if (idx >= 0) {
+      evictHistoryItem(sessionHistory[idx]);
+      sessionHistory.splice(idx, 1);
+      if (activeHistoryId === id) activeHistoryId = null;
+      renderSessionHistory();
+    }
+  }
+});
+
+el.historyClearBtn?.addEventListener("click", clearSessionHistory);
+window.addEventListener("pagehide", clearSessionHistory);
+
+// Persist explicit ?lang= query preference if supplied
+(function persistExplicitLangQuery() {
+  try {
+    const qLang = new URLSearchParams(window.location.search).get("lang");
+    if (qLang && ["ko", "en", "ja", "zh"].includes(qLang)) {
+      localStorage.setItem(LANG_STORAGE_KEY, qLang);
+    }
+  } catch {}
+})();
+
 // Initialize
+recordRecentTool(activeAppTab);
+syncStudioSheetUi();
 syncEngineControls();
 syncServerAi20Quota();
 showDemoShowcase();

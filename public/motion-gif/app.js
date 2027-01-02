@@ -1782,56 +1782,70 @@ async function exportWebm() {
   }
   const btn = $("btn-export-webm");
   btn.disabled = true;
-  const off = document.createElement("canvas");
-  off.width = state.size; off.height = state.size;
-  const og = off.getContext("2d");
-  const stream = off.captureStream(30);
-  const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });
-  const chunks = [];
-  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-  const done = new Promise((resolve) => { rec.onstop = resolve; });
-  rec.start();
-
   const prevBg = state.bgMode;
-  if (state.bgMode === "transparent") state.bgMode = "#0e1117";
+  let stream = null;
+  try {
+    const off = document.createElement("canvas");
+    off.width = state.size; off.height = state.size;
+    const og = off.getContext("2d");
+    stream = off.captureStream(30);
+    const mimeCandidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
+    const mime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m));
+    if (!mime) {
+      showToast(t("toastNoMediaRec"));
+      return;
+    }
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const done = new Promise((resolve) => { rec.onstop = resolve; });
+    rec.start();
 
-  if (state.mode === "multi" && state.multiFrames.length >= 2) {
-    for (let f = 0; f < state.multiFrames.length; f++) {
-      const stepsPerFrame = Math.max(2, Math.round(getFrameDelaySec(f) * 30));
-      for (let s = 0; s < stepsPerFrame; s++) {
-        renderMultiFrame(og, off.width, off.height, f);
+    if (state.bgMode === "transparent") state.bgMode = "#0e1117";
+
+    if (state.mode === "multi" && state.multiFrames.length >= 2) {
+      for (let f = 0; f < state.multiFrames.length; f++) {
+        const stepsPerFrame = Math.max(2, Math.round(getFrameDelaySec(f) * 30));
+        for (let s = 0; s < stepsPerFrame; s++) {
+          renderMultiFrame(og, off.width, off.height, f);
+          await new Promise((r) => setTimeout(r, 1000 / 30));
+        }
+      }
+    } else {
+      const totalFrames = Math.round(state.duration * 30);
+      for (let i = 0; i < totalFrames; i++) {
+        renderSingleFrame(og, off.width, off.height, i / totalFrames);
         await new Promise((r) => setTimeout(r, 1000 / 30));
       }
     }
-  } else {
-    const totalFrames = Math.round(state.duration * 30);
-    for (let i = 0; i < totalFrames; i++) {
-      renderSingleFrame(og, off.width, off.height, i / totalFrames);
-      await new Promise((r) => setTimeout(r, 1000 / 30));
-    }
+
+    rec.stop();
+    await done;
+
+    const ext = mime.includes("mp4") ? "mp4" : "webm";
+    const blob = new Blob(chunks, { type: mime.split(";")[0] });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `zerowork-${state.mode === "multi" ? "slideshow" : state.presetId}-${state.size}px.${ext}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    try {
+      window.umami?.track?.("motion_webm_export", {
+        mode: state.mode,
+        preset: state.mode === "single" ? state.presetId : state.mode,
+        size: state.size,
+      });
+    } catch {}
+    showToast(formatTpl("toastWebmSaved", { kb: (blob.size / 1024).toFixed(0) }));
+  } catch (err) {
+    console.error("[motion-gif-webm]", err);
+    showToast(t("toastNoMediaRec"));
+  } finally {
+    state.bgMode = prevBg;
+    stream?.getTracks().forEach((tr) => tr.stop());
+    btn.disabled = false;
   }
-
-  state.bgMode = prevBg;
-  rec.stop();
-  await done;
-
-  const blob = new Blob(chunks, { type: "video/webm" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `zerowork-${state.mode === "multi" ? "slideshow" : state.presetId}-${state.size}px.webm`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  btn.disabled = false;
-  try {
-    window.umami?.track?.("motion_webm_export", {
-      mode: state.mode,
-      preset: state.mode === "single" ? state.presetId : state.mode,
-      size: state.size,
-    });
-  } catch {}
-  showToast(formatTpl("toastWebmSaved", { kb: (blob.size / 1024).toFixed(0) }));
 }
 
 function handleIncomingFiles(fileList) {
@@ -1869,6 +1883,9 @@ function handleIncomingFiles(fileList) {
       zh: "图片已加载！请选择动效预设与裁剪形状",
     };
     showToast(loadedMsg[activeLang] || loadedMsg.en);
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
   };
   img.src = url;
 }
@@ -2139,11 +2156,18 @@ window.addEventListener("storage", (e) => {
   }
 });
 
+let embedHidden = false;
+let lastFramePreviewKey = "";
+
 window.addEventListener("message", (e) => {
   if (e.origin !== window.location.origin) return;
   if ((e.data?.type === "set-theme" || e.data?.type === "theme") && (e.data.theme === "light" || e.data.theme === "dark")) {
     document.documentElement.dataset.theme = e.data.theme;
     if ($("theme-toggle-btn")) $("theme-toggle-btn").textContent = e.data.theme === "light" ? t("themeDark") : t("themeLight");
+  }
+  if (e.data?.type === "zws-visibility") {
+    embedHidden = e.data.active === false;
+    if (!embedHidden) lastFramePreviewKey = "";
   }
   if (e.data?.type === "set-motion-mode" && ["single", "multi", "video", "gif2vid", "frame"].includes(e.data.mode)) {
     if (state.mode !== e.data.mode) setMode(e.data.mode);
@@ -2186,9 +2210,25 @@ applyLanguage(activeLang);
 if (!hasHandoff && ["multi", "video", "gif2vid", "frame"].includes(INITIAL_MODE_ATTR)) {
   setMode(INITIAL_MODE_ATTR);
 }
+window.addEventListener("pagehide", () => {
+  if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+  if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+  for (const f of state.multiFrames || []) {
+    if (f?.thumbUrl) URL.revokeObjectURL(f.thumbUrl);
+  }
+});
+
 function tick(now) {
+  if (document.hidden || embedHidden) {
+    requestAnimationFrame(tick);
+    return;
+  }
   if (state.mode === "frame" && !state.playing) {
-    renderFrameExtractorPreview();
+    const key = `${state.videoReady}:${state.frameTime.toFixed(3)}:${state.frameIsLast}:${state.videoWidth}x${state.videoHeight}`;
+    if (key !== lastFramePreviewKey) {
+      lastFramePreviewKey = key;
+      renderFrameExtractorPreview();
+    }
     requestAnimationFrame(tick);
     return;
   }

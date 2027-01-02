@@ -21,13 +21,17 @@ function buildHead({
   alternatePaths = LANG_PATHS,
   env,
   ogImagePath = "/assets/demo-hd.jpg",
+  privatePage = false,
 }) {
   const canonicalUrl = `${origin}${canonicalPath}`;
-  const altMap = alternatePaths || LANG_PATHS;
-  const alternates = SUPPORTED_LANGS.map(
-    (code) => `<link rel="alternate" hreflang="${HREFLANG[code]}" href="${escapeHtml(`${origin}${altMap[code] || LANG_PATHS[code]}`)}">`,
-  ).join("\n  ");
-  const xDefaultUrl = `${origin}${altMap.ko || "/"}`;
+  const altLinks = alternatePaths
+    ? [
+        ...SUPPORTED_LANGS.map(
+          (code) => `<link rel="alternate" hreflang="${HREFLANG[code]}" href="${escapeHtml(`${origin}${alternatePaths[code] || LANG_PATHS[code]}`)}">`,
+        ),
+        `<link rel="alternate" hreflang="x-default" href="${escapeHtml(`${origin}${alternatePaths.ko || "/"}`)}">`,
+      ].join("\n  ")
+    : "";
 
   const googleCode = (env?.GOOGLE_SITE_VERIFICATION || "OJrdWqHQaWa2qHXWT5R6n-8FOEnZn3HNh9u1pYyng5Y").trim();
   const naverCode = (env?.NAVER_SITE_VERIFICATION || "be29e182c1531bf83099b3cb178e2236083c2649").trim();
@@ -75,13 +79,13 @@ function buildHead({
   const cfBeaconToken = (env?.CF_WEB_ANALYTICS_TOKEN || "8acdb8e3ed534e3a96d5d813c29ad0c6").trim();
   const isLocalOrigin = origin.includes("127.0.0.1") || origin.includes("localhost");
   const cfBeaconTag =
-    !isLocalOrigin && cfBeaconToken
+    !privatePage && !isLocalOrigin && cfBeaconToken
       ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${escapeHtml(cfBeaconToken)}"}'></script>`
       : "";
   const umamiWebsiteId = (env?.UMAMI_WEBSITE_ID || "0700b38c-729c-49a8-9ea6-ea8f18407206").trim();
   const umamiSrc = (env?.UMAMI_SRC || "https://cloud.umami.is/script.js").trim();
   const umamiTag =
-    !isLocalOrigin && umamiWebsiteId
+    !privatePage && !isLocalOrigin && umamiWebsiteId
       ? `<script defer src="${escapeHtml(umamiSrc)}" data-website-id="${escapeHtml(umamiWebsiteId)}"></script>`
       : "";
 
@@ -91,10 +95,9 @@ function buildHead({
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}">
   ${keywordsMeta}
-  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="robots" content="${privatePage ? "noindex, nofollow" : "index, follow, max-image-preview:large"}">
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
-  ${alternates}
-  <link rel="alternate" hreflang="x-default" href="${escapeHtml(xDefaultUrl)}">
+  ${altLinks}
   ${googleVerify}
   ${naverVerify}
   <meta property="og:type" content="website">
@@ -120,10 +123,10 @@ function buildHead({
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  ${lang === "ko" ? `<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">` : ""}
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600${lang === "ja" ? "&family=Noto+Sans+JP:wght@400;500;700" : ""}${lang === "zh" ? "&family=Noto+Sans+SC:wght@400;500;700" : ""}&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/app.css">
-  <script>(function(){try{var t=localStorage.getItem("ai-photo-upscale.theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
+  <script>(function(){try{var t=localStorage.getItem("ai-photo-upscale.theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";${!privatePage ? 'if(location.pathname==="/"&&!/[?&]lang=/.test(location.search)){var l=localStorage.getItem("ai-photo-upscale.lang");if(l==="en"||l==="ja"||l==="zh"){location.replace("/"+l+location.search+location.hash);}}' : ""}}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
   <script type="application/ld+json">${jsonLd}</script>
   ${cfBeaconTag}
   ${umamiTag}
@@ -203,7 +206,7 @@ const HOME_SEO_TOOLS = {
         shareDesc: "설치·가입 없이 브라우저에서 1초 만에 투명 PNG 누끼를 따는 무료 도구를 공유해 보세요",
         stepsHeading: "무료 AI 배경 제거 3단계 사용법",
         steps: [
-          ["1. 사진 업로드", "인물·상품·반려동물 사진을 끌어다 놓거나 Ctrl+V로 붙여 넣습니다 (최대 10장 일괄 처리 지원)."],
+          ["1. 사진 업로드", "인물·상품·반려동물 사진을 끌어다 놓거나 Ctrl+V로 붙여 넣습니다 (최대 20장 일괄 처리 지원)."],
           ["2. 누끼 모드 선택", "인물·상품 전반에 강한 고화질 표준 모드 또는 잔머리·털 경계에 특화된 정밀 모드를 고릅니다."],
           ["3. 투명 PNG 저장", "배경이 투명하게 분리된 고해상도 PNG를 저장하거나 바로 GIF 스티커로 이어서 제작합니다."],
         ],
@@ -225,7 +228,7 @@ const HOME_SEO_TOOLS = {
         shareDesc: "Share this free no-upload browser tool for instant transparent PNG cutouts",
         stepsHeading: "How to Remove Backgrounds in 3 Steps",
         steps: [
-          ["1. Upload Photo", "Drop any portrait, product, or pet photo — or paste with Ctrl+V (supports up to 10-image batch)."],
+          ["1. Upload Photo", "Drop any portrait, product, or pet photo — or paste with Ctrl+V (supports up to 20-image batch)."],
           ["2. Choose Cutout Mode", "Use HD Standard for rich general cutouts or Hair & Edge mode for delicate strands and fur."],
           ["3. Save Transparent PNG", "Download a clean full-resolution transparent PNG or send it straight to our GIF Sticker maker."],
         ],
@@ -247,7 +250,7 @@ const HOME_SEO_TOOLS = {
         shareDesc: "サーバー送信なしで1秒で透過PNGを切り抜ける無料ブラウザツールを共有できます",
         stepsHeading: "無料AI背景透過の3ステップ使い方",
         steps: [
-          ["1. 画像を追加", "人物・商品・ペットの画像をドラッグ＆ドロップまたはCtrl+Vで貼り付けます（最大10枚一括対応）。"],
+          ["1. 画像を追加", "人物・商品・ペットの画像をドラッグ＆ドロップまたはCtrl+Vで貼り付けます（最大20枚一括対応）。"],
           ["2. モード選択", "高画質標準モードと髪の毛・毛先向けの精密モードから被写体に合わせて選べます。"],
           ["3. 透過PNGを保存", "背景が透明になった高画質PNGを保存し、そのままGIFステッカー作成へ送ることもできます。"],
         ],
@@ -269,7 +272,7 @@ const HOME_SEO_TOOLS = {
         shareDesc: "分享这款免上传、浏览器本地 1 秒导出透明 PNG 的免费抠图工具",
         stepsHeading: "免费 AI 抠图 3 步使用指南",
         steps: [
-          ["1. 上传图片", "拖入人物、商品或宠物照片，或按 Ctrl+V 粘贴（支持最多 10 张批量抠图）。"],
+          ["1. 上传图片", "拖入人物、商品或宠物照片，或按 Ctrl+V 粘贴（支持最多 20 张批量抠图）。"],
           ["2. 选择抠图模式", "可根据主体细节自由切换高清标准模式与发丝精细模式。"],
           ["3. 保存透明 PNG", "下载无损透明背景 PNG，也可一键发送到动态 GIF 贴纸工具继续制作。"],
         ],
@@ -1069,8 +1072,16 @@ export function rewriteMotionGifSeoHtml({ html, slug, lang = "ko", origin }) {
   return out;
 }
 
-export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" }) {
-  const t = COPY[lang] || COPY.ko;
+export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "", ai20DailyLimit = 0 }) {
+  const kandinskyBackend =
+    (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" &&
+    (env?.KANDINSKY_CLOUDRUN_URL || "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run") &&
+    (env?.KANDINSKY_API_KEY || env?.CLOUDRUN_API_KEY)
+      ? "cloudrun"
+      : "hf";
+  const maxKandinskyOutputSide = kandinskyBackend === "cloudrun" ? 4096 : 8192;
+  const t = { ...(COPY[lang] || COPY.ko) };
+  t.guideA2 = t.guideA2.replace("{maxOutput}", String(maxKandinskyOutputSide));
   const seoTool = HOME_SEO_TOOLS[seoSlug] || null;
   const seoCopy = seoTool ? (seoTool.copy[lang] || seoTool.copy.ko) : null;
   const alternatePaths = seoTool ? buildToolAlternatePaths(seoSlug) : LANG_PATHS;
@@ -1411,16 +1422,12 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
     bgModelUrl: "https://huggingface.co/onnx-community/BEN2-ONNX/resolve/main/onnx/model_fp16.onnx",
     bgPreciseModelUrl: "https://huggingface.co/onnx-community/ormbg-ONNX/resolve/main/onnx/model_fp16.onnx",
     ortWasmPath: `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`,
-    kandinskyBackend:
-      (env?.KANDINSKY_BACKEND || "cloudrun") === "cloudrun" &&
-      (env?.KANDINSKY_CLOUDRUN_URL || "https://rkdxodks82--upscale-ai20-gpu-upscalerservice-web.us-east.modal.run") &&
-      (env?.KANDINSKY_API_KEY || env?.CLOUDRUN_API_KEY)
-        ? "cloudrun"
-        : "hf",
+    kandinskyBackend,
+    ai20DailyLimit,
     kandinskySpaceUrl: (env?.KANDINSKY_SPACE_URL || "https://kangyou04-ai-photo-upscale.hf.space").replace(/\/+$/, ""),
     maxFileBytes: 25 * 1024 * 1024,
     maxWebGpuInputSide: 1536,
-    maxKandinskyOutputSide: 8192,
+    maxKandinskyOutputSide,
     analytics: {
       umamiWebsiteId: env?.UMAMI_WEBSITE_ID || "0700b38c-729c-49a8-9ea6-ea8f18407206",
       umamiSrc: env?.UMAMI_SRC || "https://cloud.umami.is/script.js",
@@ -1430,12 +1437,14 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
   }).replace(/</g, "\\u003c");
 
   const langItems = [
-    ["ko", "한국어"],
-    ["en", "English"],
-    ["ja", "日本語"],
-    ["zh", "简体中文"],
+    ["ko", "한국어", "KO"],
+    ["en", "English", "EN"],
+    ["ja", "日本語", "JA"],
+    ["zh", "简体中文", "ZH"],
   ];
-  const currentLangLabel = langItems.find(([code]) => code === lang)?.[1] || "한국어";
+  const currentLangEntry = langItems.find(([code]) => code === lang) || langItems[0];
+  const currentLangLabel = currentLangEntry[1];
+  const currentLangShort = currentLangEntry[2];
   const langMenuHtml = langItems
     .map(([code, label]) => {
       const active = code === lang;
@@ -1443,6 +1452,130 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "" 
       return `<a class="lang-option${active ? " is-active" : ""}" href="${href}" data-lang="${code}" role="menuitemradio" aria-checked="${active}"><span>${label}</span>${active ? '<span class="lang-check" aria-hidden="true">✓</span>' : ""}</a>`;
     })
     .join("");
+
+  const STUDIO_ICONS = {
+    upscale: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M9 15 15 9"></path><path d="M11 9h4v4"></path></svg>`,
+    lyric: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>`,
+    voice: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"></rect><path d="M5 10a7 7 0 0 0 14 0"></path><line x1="12" y1="17" x2="12" y2="22"></line><line x1="8" y1="22" x2="16" y2="22"></line></svg>`,
+    "3d": `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"></path><path d="m3 7 9 5 9-5"></path><path d="M12 22V12"></path></svg>`,
+    camera: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"></rect><path d="m16 10 6-3v10l-6-3Z"></path></svg>`,
+    ideogram: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.2 6.2L20.4 11l-6.2 2.2L12 19.4l-2.2-6.2L3.6 11l6.2-1.8L12 3Z"></path></svg>`,
+    "motion-gif": `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><polygon points="10 8.5 16 12 10 15.5 10 8.5"></polygon></svg>`,
+    "depth-3d": `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 12 12 17 22 12"></polyline><polyline points="2 17 12 22 22 17"></polyline></svg>`,
+  };
+
+  const STUDIO_SHEET_LIST = [
+    {
+      id: "upscale",
+      href: LANG_PATHS[lang],
+      name: t.siteName,
+      desc: lang === "ko" ? "업스케일 · 배경제거 · AI지우개 · 압축 · EXIF" : lang === "ja" ? "高画質化・背景透過・消しゴム・圧縮・EXIF" : lang === "zh" ? "超清放大·抠图·橡皮擦·压缩·元数据" : "Upscale · Cutout · Eraser · Compress · EXIF",
+    },
+    {
+      id: "lyric",
+      href: `/lyric-music/?lang=${lang}`,
+      name: lang === "ko" ? "리릭 뮤직" : lang === "ja" ? "リリック動画" : lang === "zh" ? "歌词视频" : "Lyric Music",
+      desc: lang === "ko" ? "음원·SRT로 쇼츠·유튜브 리릭비디오 제작" : lang === "ja" ? "音源とSRT歌詞でリリック動画を無料制作" : lang === "zh" ? "音频与 SRT 歌词一键生成歌词视频" : "Turn audio & SRT into lyric videos",
+    },
+    {
+      id: "voice",
+      href: `/srt-studio/?lang=${lang}`,
+      name: lang === "ko" ? "AI 성우·자막" : lang === "ja" ? "AI音声・字幕" : lang === "zh" ? "AI 配音·字幕" : "AI Voice · SRT",
+      desc: lang === "ko" ? "로컬 AI 성우 나레이션과 정밀 SRT 자막" : lang === "ja" ? "ローカルAI音声ナレーション＆高精度SRT" : lang === "zh" ? "本地 AI 配音旁白与精准 SRT 字幕" : "Local AI voiceover & synced SRT captions",
+    },
+    {
+      id: "3d",
+      href: `/3d-studio/?lang=${lang}`,
+      name: lang === "ko" ? "3D 텍스트" : lang === "ja" ? "3Dテキスト" : lang === "zh" ? "3D 文字" : "3D Text",
+      desc: lang === "ko" ? "금속·유리 3D 입체 글자 PNG 및 회전 영상" : lang === "ja" ? "立体3D文字・ロゴ透過PNGと回転動画" : lang === "zh" ? "立体 3D 文字标志透明 PNG 与旋转视频" : "3D metallic typography PNG & spin video",
+    },
+    {
+      id: "camera",
+      href: `/camera-studio/?lang=${lang}`,
+      name: lang === "ko" ? "3D 카메라" : lang === "ja" ? "3Dカメラ" : lang === "zh" ? "3D 运镜" : "3D Camera",
+      desc: lang === "ko" ? "100종 3D 카메라 무빙·날씨 FX 프롬프트" : lang === "ja" ? "100種3Dカメラワーク＆天気FXプロンプト" : lang === "zh" ? "100 种 3D 运镜与天气 FX 提示词" : "100 3D camera moves & weather FX prompts",
+    },
+    {
+      id: "ideogram",
+      href: `/ideogram-studio/?lang=${lang}`,
+      name: "Ideogram 4.6",
+      desc: lang === "ko" ? "로컬 PC ComfyUI 4K 이미지 생성·정밀 편집" : lang === "ja" ? "ローカルComfyUI 4K画像生成・精密編集" : lang === "zh" ? "本地 ComfyUI 4K 生图与精细编辑" : "Local ComfyUI 4K generation & editing",
+    },
+    {
+      id: "motion-gif",
+      href: `/motion-gif/?lang=${lang}`,
+      name: lang === "ko" ? "GIF 모션" : lang === "ja" ? "GIFモーション" : lang === "zh" ? "GIF 动图" : "GIF Motion",
+      desc: lang === "ko" ? "사진·동영상 GIF 변환 및 프레임 무손실 추출" : lang === "ja" ? "写真・動画GIF変換＆フレーム無劣化抽出" : lang === "zh" ? "照片视频转 GIF 与无损抽帧" : "GIF sticker motion, MP4 & frame extractor",
+    },
+    {
+      id: "depth-3d",
+      href: `/depth-3d/?lang=${lang}`,
+      name: lang === "ko" ? "3D 입체 사진" : lang === "ja" ? "3D立体写真" : lang === "zh" ? "3D 立体照" : "3D Photo",
+      desc: lang === "ko" ? "사진 1장을 로컬 AI 깊이맵 3D 영상으로 변환" : lang === "ja" ? "1枚の写真からローカルAI深度3D動画を作成" : lang === "zh" ? "单张照片本地 AI 深度生成 3D 视差视频" : "Turn 1 photo into a 3D depth video",
+    },
+  ];
+
+  const UI_NEW = {
+    ko: {
+      allToolsBtn: "전체 도구",
+      allToolsTitle: "전체 스튜디오 (8)",
+      allToolsSub: "즐겨찾기·최근 도구를 빠르게 전환하세요",
+      favToggleAria: "즐겨찾기 전환",
+      customKbLabel: "목표 용량 직접 입력 (50~5000KB)",
+      customKbApply: "적용",
+      retryBatch: "미완료 재시도",
+      historyTitle: "최근 결과",
+      historyClear: "전체 비우기",
+      historyEmptyHint: "이 세션 결과는 기기 메모리에서만 보관됩니다",
+    },
+    en: {
+      allToolsBtn: "All Tools",
+      allToolsTitle: "All Studios (8)",
+      allToolsSub: "Switch quickly with favorites & recent tools",
+      favToggleAria: "Toggle favorite",
+      customKbLabel: "Custom target size (50–5000 KB)",
+      customKbApply: "Apply",
+      retryBatch: "Retry Unfinished",
+      historyTitle: "Session History",
+      historyClear: "Clear All",
+      historyEmptyHint: "Kept only in device memory during this session",
+    },
+    ja: {
+      allToolsBtn: "全ツール",
+      allToolsTitle: "全スタジオ (8)",
+      allToolsSub: "お気に入り・最近使ったツールへすぐ切替",
+      favToggleAria: "お気に入り切替",
+      customKbLabel: "目標容量を直接入力 (50〜5000KB)",
+      customKbApply: "適用",
+      retryBatch: "未完了を再実行",
+      historyTitle: "最近の出力",
+      historyClear: "すべて削除",
+      historyEmptyHint: "端末メモリ内でのみ一時保持されます",
+    },
+    zh: {
+      allToolsBtn: "全部工具",
+      allToolsTitle: "全部工作室 (8)",
+      allToolsSub: "通过收藏与最近使用快速切换",
+      favToggleAria: "切换收藏",
+      customKbLabel: "自定义目标体积 (50–5000 KB)",
+      customKbApply: "应用",
+      retryBatch: "重试未完成",
+      historyTitle: "本次历史",
+      historyClear: "清空全部",
+      historyEmptyHint: "仅保存在本地设备内存中，不上传服务器",
+    },
+  }[lang] || {
+    allToolsBtn: "All Tools",
+    allToolsTitle: "All Studios (8)",
+    allToolsSub: "Switch quickly with favorites & recent tools",
+    favToggleAria: "Toggle favorite",
+    customKbLabel: "Custom target size (50–5000 KB)",
+    customKbApply: "Apply",
+    retryBatch: "Retry Unfinished",
+    historyTitle: "Session History",
+    historyClear: "Clear All",
+    historyEmptyHint: "Kept only in device memory during this session",
+  };
 
   const initialMode = seoTool ? seoTool.mode : "upscale";
   const initialDemoBanner = seoCopy ? seoCopy.demoBanner : t.demoBanner;
@@ -1585,45 +1718,17 @@ ${head}
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
+      <button type="button" class="mobile-studio-trigger" id="mobile-studio-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-sheet-modal" aria-label="${escapeHtml(UI_NEW.allToolsTitle)}">
+        <span class="brand-icon mobile-studio-icon" id="mobile-studio-icon" aria-hidden="true">${STUDIO_ICONS.upscale}</span>
+        <span class="mobile-studio-name" id="mobile-studio-name">${escapeHtml(t.siteName)}</span>
+        <span class="mobile-studio-badge" aria-hidden="true">8</span>
+        <svg class="mobile-studio-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
       <div class="brand-switcher" role="tablist" aria-label="Studio apps">
-        <a class="brand brand-tab is-active" href="${LANG_PATHS[lang]}" data-app-tab="upscale" role="tab" aria-selected="true">
-          <span class="brand-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
-              <path d="M9 15 15 9"></path>
-              <path d="M11 9h4v4"></path>
-            </svg>
-          </span>
-          <span>${escapeHtml(t.siteName)}</span>
-        </a>
-        <a class="brand brand-tab" href="/lyric-music/?lang=${lang}" data-app-tab="lyric" role="tab" aria-selected="false">
-          <span class="brand-icon brand-icon--music" aria-hidden="true">♫</span>
-          <span>${lang === "ko" ? "리릭 뮤직" : lang === "ja" ? "リリック動画" : lang === "zh" ? "歌词视频" : "Lyric Music"}</span>
-        </a>
-        <a class="brand brand-tab" href="/srt-studio/?lang=${lang}" data-app-tab="voice" role="tab" aria-selected="false">
-          <span class="brand-icon brand-icon--voice" aria-hidden="true">CC</span>
-          <span>${lang === "ko" ? "AI 성우·자막" : lang === "ja" ? "AI音声・字幕" : lang === "zh" ? "AI 配音·字幕" : "AI Voice · SRT"}</span>
-        </a>
-        <a class="brand brand-tab" href="/3d-studio/?lang=${lang}" data-app-tab="3d" role="tab" aria-selected="false">
-          <span class="brand-icon brand-icon--voice" aria-hidden="true">3D</span>
-          <span>${lang === "ko" ? "3D 텍스트" : lang === "ja" ? "3Dテキスト" : lang === "zh" ? "3D 文字" : "3D Text"}</span>
-        </a>
-        <a class="brand brand-tab" href="/camera-studio/?lang=${lang}" data-app-tab="camera" role="tab" aria-selected="false">
-          <span class="brand-icon brand-icon--voice" aria-hidden="true">CAM</span>
-          <span>${lang === "ko" ? "3D 카메라" : lang === "ja" ? "3Dカメラ" : lang === "zh" ? "3D 运镜" : "3D Camera"}</span>
-        </a>
-        <a class="brand brand-tab" href="/ideogram-studio/?lang=${lang}" data-app-tab="ideogram" role="tab" aria-selected="false">
-          <span class="brand-icon brand-icon--voice" aria-hidden="true">IG</span>
-          <span>${lang === "ko" ? "Ideogram 4.6" : "Ideogram 4.6"}</span>
-        </a>
-        <a class="brand brand-tab" href="/motion-gif/?lang=${lang}" data-app-tab="motion-gif" role="tab" aria-selected="false" title="${lang === "ko" ? "사진·누끼·동영상을 움직이는 GIF 스티커·움짤로 변환" : "Turn photos, cutouts, and videos into animated GIFs"}">
-          <span class="brand-icon brand-icon--voice" aria-hidden="true">GIF</span>
-          <span>${lang === "ko" ? "GIF 모션" : lang === "ja" ? "GIFモーション" : lang === "zh" ? "GIF 动图" : "GIF Motion"}</span>
-        </a>
-        <a class="brand brand-tab" href="/depth-3d/?lang=${lang}" data-app-tab="depth-3d" role="tab" aria-selected="false" title="${lang === "ko" ? "사진 1장을 3D 입체 패럴랙스 영상으로 변환" : "Turn a single photo into a 3D depth parallax video"}">
-          <span class="brand-icon brand-icon--voice" aria-hidden="true">2.5D</span>
-          <span>${lang === "ko" ? "3D 입체 사진" : lang === "ja" ? "3D立体写真" : lang === "zh" ? "3D 立体照" : "3D Photo"}</span>
-        </a>
+        ${STUDIO_SHEET_LIST.map((item, idx) => `<a class="brand brand-tab${idx === 0 ? " is-active" : ""}" href="${escapeHtml(item.href)}" data-app-tab="${item.id}" role="tab" aria-selected="${idx === 0 ? "true" : "false"}" title="${escapeHtml(item.desc)}">
+          <span class="brand-icon" aria-hidden="true">${STUDIO_ICONS[item.id]}</span>
+          <span>${escapeHtml(item.name)}</span>
+        </a>`).join("\n        ")}
       </div>
       <nav class="topnav" id="upscale-topnav" aria-label="Primary">
         <a href="#engines">${escapeHtml(t.navEngines)}</a>
@@ -1634,6 +1739,14 @@ ${head}
           <span class="runtime-dot" aria-hidden="true"></span>
           <span id="runtime-state">${escapeHtml(t.statusChecking)}</span>
         </div>
+        <button type="button" class="icon-pill-btn studio-sheet-desktop-btn" id="studio-sheet-btn" title="${escapeHtml(UI_NEW.allToolsTitle)}" aria-label="${escapeHtml(UI_NEW.allToolsTitle)}" aria-haspopup="dialog" aria-controls="studio-sheet-modal">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+        </button>
         <button type="button" class="icon-pill-btn" id="theme-toggle-btn" title="${escapeHtml(t.themeToggleLabel)}" aria-label="${escapeHtml(t.themeToggleLabel)}">
           <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
@@ -1644,7 +1757,7 @@ ${head}
           </svg>
         </button>
         <button type="button" class="share-pill-btn" id="share-btn" title="${escapeHtml(t.shareTitle)}" aria-label="${escapeHtml(t.shareTitle)}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="18" cy="5" r="3"></circle>
             <circle cx="6" cy="12" r="3"></circle>
             <circle cx="18" cy="19" r="3"></circle>
@@ -1660,8 +1773,9 @@ ${head}
               <line x1="2" y1="12" x2="22" y2="12"></line>
               <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
             </svg>
-            <span>${escapeHtml(currentLangLabel)}</span>
-            <svg class="lang-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <span class="lang-full">${escapeHtml(currentLangLabel)}</span>
+            <span class="lang-short" aria-hidden="true">${escapeHtml(currentLangShort)}</span>
+            <svg class="lang-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
@@ -1670,18 +1784,18 @@ ${head}
           </div>
         </div>
         <button type="button" class="share-pill-btn" id="feedback-btn" title="${escapeHtml(t.feedbackTitle)}" aria-label="${escapeHtml(t.feedbackTitle)}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
           </svg>
           <span>${escapeHtml(t.feedbackBtn)}</span>
         </button>
         <button type="button" class="btn btn--topbar" id="nav-upload-btn" aria-label="${escapeHtml(t.navAction)}">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="17 8 12 3 7 8"></polyline>
             <line x1="12" y1="3" x2="12" y2="15"></line>
           </svg>
-          <span>${escapeHtml(t.navAction)}</span>
+          <span class="nav-upload-label">${escapeHtml(t.navAction)}</span>
         </button>
       </div>
     </div>
@@ -1837,6 +1951,18 @@ ${head}
                   </button>
                 </div>
               </div>
+            </div>
+
+            <div class="history-strip" id="history-strip" hidden>
+              <div class="history-head">
+                <div class="history-title-wrap">
+                  <span class="history-title">${escapeHtml(UI_NEW.historyTitle)}</span>
+                  <span class="history-count num" id="history-count">0 / 5</span>
+                  <span class="history-mem num" id="history-mem"></span>
+                </div>
+                <button type="button" class="tool-btn tool-btn--compact" id="history-clear-btn">${escapeHtml(UI_NEW.historyClear)}</button>
+              </div>
+              <div class="history-list" id="history-list"></div>
             </div>
           </section>
 
@@ -2008,6 +2134,11 @@ ${head}
                   <button type="button" class="option-pill" data-compress-target="500" role="radio" aria-checked="false">${lang === "ko" ? "500KB 이하" : lang === "ja" ? "500KB以下" : lang === "zh" ? "≤ 500KB" : "≤ 500 KB"}</button>
                   <button type="button" class="option-pill" data-compress-target="200" role="radio" aria-checked="false">${lang === "ko" ? "200KB 이하" : lang === "ja" ? "200KB以下" : lang === "zh" ? "≤ 200KB" : "≤ 200 KB"}</button>
                 </div>
+                <div class="compress-custom-wrap">
+                  <input type="number" id="compress-target-custom" class="compress-custom-input num" min="50" max="5000" step="10" inputmode="numeric" placeholder="50~5000" aria-label="${escapeHtml(UI_NEW.customKbLabel)}">
+                  <span class="compress-custom-unit num" aria-hidden="true">KB</span>
+                  <button type="button" class="tool-btn tool-btn--compact" id="compress-target-apply-btn">${escapeHtml(UI_NEW.customKbApply)}</button>
+                </div>
                 <span class="field-label field-label--inline">${lang === "ko" ? "최대 크기" : lang === "ja" ? "最大解像度" : lang === "zh" ? "最大尺寸" : "Max Size"}</span>
                 <div class="option-pills" id="compress-edge-pills" role="radiogroup" aria-label="${lang === "ko" ? "최대 해상도 제한" : lang === "ja" ? "最大解像度制限" : lang === "zh" ? "最大尺寸限制" : "Max dimension"}">
                   <button type="button" class="option-pill is-selected" data-compress-edge="0" role="radio" aria-checked="true">${lang === "ko" ? "원본 해상도" : lang === "ja" ? "元の解像度" : lang === "zh" ? "原始分辨率" : "Original"}</button>
@@ -2016,6 +2147,7 @@ ${head}
                   <button type="button" class="option-pill" data-compress-edge="1280" role="radio" aria-checked="false">1280px</button>
                 </div>
               </div>
+              <div class="compress-target-status" id="compress-target-status" role="status" aria-live="polite" hidden></div>
             </div>
 
             <div class="dock-eraser-row" id="eraser-controls"${initialMode === "erase" ? "" : " hidden"}>
@@ -2093,6 +2225,7 @@ ${head}
                 </div>
                 <div class="batch-actions">
                   <button type="button" class="btn btn--primary batch-run-btn" id="batch-run-btn">▶ ${escapeHtml(ex.uiBatchRun)}</button>
+                  <button type="button" class="tool-btn batch-retry-btn" id="batch-retry-btn" hidden>↻ ${escapeHtml(UI_NEW.retryBatch)}</button>
                   <button type="button" class="tool-btn tool-btn--save" id="batch-zip-btn" disabled>⬇ ${escapeHtml(ex.uiBatchZip)}</button>
                   <button type="button" class="tool-btn" id="batch-clear-btn">${escapeHtml(ex.uiBatchClear)}</button>
                 </div>
@@ -2335,6 +2468,36 @@ ${orderedEngineCardsHtml}
     </div>
   </div>
 
+  <div class="studio-sheet-backdrop" id="studio-sheet-modal" role="dialog" aria-modal="true" aria-labelledby="studio-sheet-title" hidden>
+    <div class="studio-sheet-dialog">
+      <div class="studio-sheet-handle" aria-hidden="true"></div>
+      <div class="studio-sheet-head">
+        <div>
+          <h2 id="studio-sheet-title">${escapeHtml(UI_NEW.allToolsTitle)}</h2>
+          <p>${escapeHtml(UI_NEW.allToolsSub)}</p>
+        </div>
+        <button type="button" class="share-close-btn" id="studio-sheet-close-btn" aria-label="${escapeHtml(t.shareClose)}">×</button>
+      </div>
+      <div class="studio-sheet-quick" id="studio-sheet-quick" hidden></div>
+      <div class="studio-sheet-grid" id="studio-sheet-grid">
+        ${STUDIO_SHEET_LIST.map((item, idx) => `<div class="studio-sheet-row${idx === 0 ? " is-active" : ""}" data-sheet-row="${item.id}">
+          <button type="button" class="studio-sheet-item" data-sheet-tab="${item.id}">
+            <span class="studio-sheet-icon" aria-hidden="true">${STUDIO_ICONS[item.id]}</span>
+            <span class="studio-sheet-meta">
+              <span class="studio-sheet-name">${escapeHtml(item.name)}</span>
+              <span class="studio-sheet-desc">${escapeHtml(item.desc)}</span>
+            </span>
+          </button>
+          <button type="button" class="studio-fav-btn" data-fav-tab="${item.id}" aria-pressed="false" aria-label="${escapeHtml(UI_NEW.favToggleAria)}: ${escapeHtml(item.name)}" title="${escapeHtml(UI_NEW.favToggleAria)}">☆</button>
+        </div>`).join("\n        ")}
+      </div>
+      <div class="studio-sheet-footer">
+        <button type="button" class="tool-btn" id="sheet-share-btn">${escapeHtml(t.shareBtn)}</button>
+        <button type="button" class="tool-btn" id="sheet-feedback-btn">${escapeHtml(t.feedbackBtn)}</button>
+      </div>
+    </div>
+  </div>
+
   <script id="boot-config" type="application/json">${bootConfig}</script>
   <script type="module" src="/js/app.js"></script>
   <script type="module" src="/js/sponsors.js"></script>
@@ -2354,6 +2517,7 @@ export function renderLegalPage({ kind, origin, env }) {
     title,
     description,
     canonicalPath: isPrivacy ? "/privacy" : "/licenses",
+    alternatePaths: null,
     env,
   });
 
@@ -2375,29 +2539,33 @@ export function renderLegalPage({ kind, origin, env }) {
           <p>언어·테마·프리셋 설정은 브라우저 localStorage에 저장되며, 브라우저 내 실행 기능에 필요한 데이터는 최초 1회 실행 시에만 브라우저 내부 캐시에 저장됩니다. 사용자는 브라우저의 사이트 데이터 삭제로 언제든 캐시를 비울 수 있으며, 개인을 식별하는 광고 쿠키는 사용하지 않습니다.</p>
         </article>
         <article class="legal-card">
-          <h3>4. 쿠키 없는 익명 접속 통계</h3>
-          <p>서비스 품질 개선을 위해 쿠키를 사용하지 않는 개인정보 보호형 통계 도구로 페이지 방문 수와 기능 사용 횟수만 익명 집계합니다.</p>
+          <h3>4. 쿠키 없는 익명 접속 통계 및 남용 방지용 IP 해시</h3>
+          <p>서비스 품질 개선을 위해 쿠키를 사용하지 않는 개인정보 보호형 통계 도구(Umami Cloud, Cloudflare Web Analytics)로 페이지 방문 수와 기능 사용 횟수만 익명 집계합니다. 또한 피드백 도배·원격 GPU 비정상 자동 요청 방지를 위해 요청 IP의 단방향 SHA-256 해시 프리픽스만 Cloudflare 에지 캐시에 최대 24시간 임시 보관 후 자동 파기합니다.</p>
         </article>
         <article class="legal-card">
-          <h3>5. 선택적 자동 번역 및 비공개 피드백</h3>
-          <p>3D 카메라 스튜디오에서 한글 장면 설명 자동 번역을 사용하는 경우에만 입력한 문구가 외부 번역 서비스로 처리됩니다. 또한 사용자가 직접 상단 피드백 창을 통해 의견을 보낼 때만 작성한 내용과 회신 연락처(선택 입력)가 비공개 저장소에 보관되며, 운영자 확인 후 삭제할 수 있습니다.</p>
+          <h3>5. 선택적 외부 처리자·CDN 및 비공개 피드백</h3>
+          <p>사용자가 원격 AI 2.0을 선택한 경우 Google Cloud Run(싱가포르) 또는 Modal 원격 GPU로 이미지가 임시 전송되며, 브라우저 AI 모델·폰트·라이브러리 로딩에는 Hugging Face·jsDelivr·Google Fonts CDN이 사용됩니다. 3D 카메라 한글 장면 자동 번역 사용 시에만 입력 문구가 MyMemory 번역 API로 전송됩니다. 상단 피드백 창을 통해 직접 보낸 의견과 선택 입력 연락처만 비공개 저장소에 보관되며, 운영자 확인 후 삭제할 수 있습니다.</p>
         </article>
       </div>`
     : `
       <h1>오픈소스 라이선스 고지</h1>
-      <p class="lead">본 서비스의 브라우저 실행 기능에 포함된 오픈소스 소프트웨어 및 모델의 라이선스를 고지합니다.</p>
+      <p class="lead">브라우저로 직접 배포되거나 라이선스상 필수 고지 의무가 있는 오픈소스 소프트웨어 및 가중치만 고지합니다.</p>
       <div class="legal-rows">
         <article class="legal-card">
-          <h3>Real-ESRGAN (realesr-general-x4v3) — BSD-3-Clause</h3>
-          <p>Copyright (c) 2021, Xintao Wang. 본 서버에 포함된 공식 Real-ESRGAN ONNX 가중치(realesr-general-x4v3)를 브라우저 내 업스케일 추론에 사용합니다.</p>
+          <h3>로컬 초해상도 가중치 — BSD-3-Clause</h3>
+          <p>Copyright (c) 2021, Xintao Wang. All rights reserved. 브라우저 내 로컬 업스케일에 사용된 가중치는 BSD-3-Clause 라이선스 조건에 따라 저작권을 고지합니다.</p>
         </article>
         <article class="legal-card">
-          <h3>ONNX Runtime Web — MIT License</h3>
-          <p>Copyright (c) Microsoft Corporation. 본 서버에 포함된 브라우저 WebGPU 및 WebAssembly 추론 런타임으로 사용합니다.</p>
+          <h3>브라우저 오픈소스 라이브러리 — MIT License / Apache-2.0</h3>
+          <p>ONNX Runtime Web, Three.js, opentype.js, mp4-muxer, gifenc, Transformers.js 등 브라우저에서 직접 실행되는 오픈소스 모듈은 각 원저작자의 MIT License 또는 Apache-2.0 라이선스 조건을 따릅니다.</p>
         </article>
         <article class="legal-card">
-          <h3>Three.js &amp; opentype.js — MIT License</h3>
-          <p>Copyright (c) Three.js Authors / Frederik De Bleser. 브라우저 3D 텍스트·카메라·입체 영상 렌더링에 사용합니다.</p>
+          <h3>AI 음성 합성 가중치 — BigScience Open RAIL-M</h3>
+          <p>AI 성우 음성 합성 기능에 사용된 가중치는 BigScience Open RAIL-M 라이선스의 사용 제한(Use-based Restrictions) 조건이 적용됩니다.</p>
+        </article>
+        <article class="legal-card">
+          <h3>얼굴 영역 검출 보조 모델 — AGPL-3.0</h3>
+          <p>인물 얼굴 복원 기능의 얼굴 영역 검출 보조 모델에는 GNU AGPL-3.0 라이선스가 적용됩니다.</p>
         </article>
       </div>`;
 
@@ -2407,8 +2575,14 @@ ${head}
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a class="brand" href="/">AI 사진 업스케일</a>
-      <a class="btn btn--secondary" href="/">스튜디오로 돌아가기</a>
+      <a class="brand brand-tab is-active" href="/"><span class="brand-icon" aria-hidden="true">Z</span><span>Zero Work Studio</span></a>
+      <div class="topbar-actions">
+        <button type="button" class="icon-pill-btn" id="theme-toggle-btn" aria-label="다크·라이트 테마 전환" title="다크·라이트 테마 전환">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <a class="btn btn--secondary" href="/">스튜디오로 돌아가기</a>
+      </div>
     </div>
   </header>
   <main class="legal-main">
@@ -2416,12 +2590,13 @@ ${head}
       ${body}
     </div>
   </main>
+  <script>document.getElementById("theme-toggle-btn")?.addEventListener("click",function(){var h=document.documentElement;h.classList.add("is-theme-switching");var n=h.dataset.theme==="dark"?"light":"dark";h.dataset.theme=n;try{localStorage.setItem("ai-photo-upscale.theme",n);}catch(e){}requestAnimationFrame(function(){requestAnimationFrame(function(){h.classList.remove("is-theme-switching");});});});</script>
 </body>
 </html>`;
 }
 
 export function renderRobotsTxt(origin) {
-  return `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`;
+  return `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`;
 }
 
 export function renderSitemapXml(origin) {
@@ -2449,6 +2624,8 @@ export function renderFeedbackAdminPage({ origin, env }) {
     title: "비밀 피드백 관리 | Zero Work Studio",
     description: "운영자 전용 비공개 피드백 게시판",
     canonicalPath: "/admin/feedback",
+    alternatePaths: null,
+    privatePage: true,
     env,
   });
   return `<!doctype html>
@@ -2477,6 +2654,10 @@ ${head}
         <button type="button" class="tool-btn" data-filter="idea">기능 제안</button>
         <button type="button" class="tool-btn" data-filter="other">기타 문의</button>
       </div>
+      <div id="admin-gpu-stats" class="legal-card" style="padding:14px 16px;margin-bottom:14px;" hidden>
+        <strong style="font-size:0.86rem;color:var(--color-ink);display:block;margin-bottom:6px;">오늘 원격 GPU (AI 2.0) 사용 현황</strong>
+        <div id="admin-gpu-stats-body" style="font-size:0.82rem;color:var(--color-ink-2);line-height:1.6;"></div>
+      </div>
       <p id="admin-status" class="feedback-status" hidden></p>
       <div id="admin-list" style="display:flex;flex-direction:column;gap:12px"></div>
     </div>
@@ -2490,7 +2671,10 @@ ${head}
       const filtersEl = document.getElementById("admin-filters");
       const statusEl = document.getElementById("admin-status");
       const listEl = document.getElementById("admin-list");
-      const STORE_KEY = "zws.feedback.adminKey";
+      const gpuStatsCard = document.getElementById("admin-gpu-stats");
+      const gpuStatsBody = document.getElementById("admin-gpu-stats-body");
+      // Discard keys stored by earlier versions. Keep the current login in memory only.
+      try { sessionStorage.removeItem("zws.feedback.adminKey"); } catch {}
       const catNames = { bug: "불편·오류", idea: "기능 제안", other: "기타 문의" };
       const appNames = { upscale: "AI 업스케일", lyric: "리릭 뮤직", voice: "AI 성우·자막", "3d": "3D 텍스트", camera: "3D 카메라", ideogram: "Ideogram 4.6", "motion-gif": "GIF·동영상", "depth-3d": "3D 입체 영상" };
       let cachedItems = [];
@@ -2529,11 +2713,23 @@ ${head}
           del.className = "tool-btn";
           del.textContent = "삭제";
           del.addEventListener("click", async () => {
-            const dRes = await fetch("/api/admin/feedback?key=" + encodeURIComponent(item.key), {
-              method: "DELETE",
-              headers: { authorization: "Bearer " + activeKey },
-            });
-            if (dRes.ok) loadItems(activeKey);
+            if (!window.confirm("이 피드백을 삭제할까요?")) return;
+            del.disabled = true;
+            try {
+              const dRes = await fetch("/api/admin/feedback?key=" + encodeURIComponent(item.key), {
+                method: "DELETE",
+                headers: { authorization: "Bearer " + activeKey },
+              });
+              if (dRes.ok && activeKey) {
+                loadItems(activeKey);
+              } else {
+                del.disabled = false;
+                showStatus("삭제에 실패했습니다 (HTTP " + dRes.status + ")", true);
+              }
+            } catch {
+              del.disabled = false;
+              showStatus("네트워크 오류로 삭제하지 못했습니다", true);
+            }
           });
           head.append(meta, del);
           const body = document.createElement("p");
@@ -2550,14 +2746,22 @@ ${head}
         }
       }
 
+      let requestId = 0;
       async function loadItems(key) {
+        const id = ++requestId;
         showStatus("불러오는 중...", false);
-        const res = await fetch("/api/admin/feedback", {
-          headers: { authorization: "Bearer " + key },
-          cache: "no-store",
-        });
+        let res;
+        try {
+          res = await fetch("/api/admin/feedback", {
+            headers: { authorization: "Bearer " + key },
+            cache: "no-store",
+          });
+        } catch {
+          if (id === requestId) showStatus("네트워크 오류로 목록을 불러오지 못했습니다", true);
+          return;
+        }
+        if (id !== requestId) return;
         if (!res.ok) {
-          sessionStorage.removeItem(STORE_KEY);
           activeKey = "";
           cachedItems = [];
           refreshBtn.hidden = true;
@@ -2568,13 +2772,37 @@ ${head}
           return;
         }
         activeKey = key;
-        sessionStorage.setItem(STORE_KEY, key);
+        input.value = "";
         refreshBtn.hidden = false;
         logoutBtn.hidden = false;
         filtersEl.hidden = false;
-        const data = await res.json();
+        let data;
+        try {
+          data = await res.json();
+        } catch {
+          if (id === requestId) showStatus("서버 응답 형식이 올바르지 않습니다", true);
+          return;
+        }
+        if (id !== requestId) return;
         cachedItems = data.items || [];
         renderList();
+        try {
+          const gRes = await fetch("/api/admin/gpu-stats", {
+            headers: { authorization: "Bearer " + key },
+            cache: "no-store",
+          });
+          if (gRes.ok && id === requestId && gpuStatsCard && gpuStatsBody) {
+            const gd = await gRes.json();
+            const s = gd.stats || {};
+            gpuStatsCard.hidden = false;
+            gpuStatsBody.textContent =
+              (gd.date || "") + " KST · 업스케일 " + (s.enhance || 0) + "회 · 배경 제거 " + (s.removeBg || 0) +
+              "회 · 오류 " + (s.errors || 0) + "회 · 버스트 차단 " + (s.burstBlocked || 0) +
+              "회 · 중복 차단 " + (s.concurrentBlocked || 0) + "회 · 진행 중 " + (gd.activeInflight || 0) +
+              "건 · 일일 한도 " + (gd.ai20DailyLimit === 0 ? "무제한(0)" : gd.ai20DailyLimit + "회") +
+              (gd.emergencyDisabled ? " · [비상 중단 활성화]" : "");
+          }
+        } catch {}
       }
 
       filtersEl.querySelectorAll("[data-filter]").forEach((btn) => {
@@ -2586,13 +2814,14 @@ ${head}
       });
 
       logoutBtn.addEventListener("click", () => {
-        sessionStorage.removeItem(STORE_KEY);
+        ++requestId;
         activeKey = "";
         cachedItems = [];
         input.value = "";
         refreshBtn.hidden = true;
         logoutBtn.hidden = true;
         filtersEl.hidden = true;
+        if (gpuStatsCard) gpuStatsCard.hidden = true;
         listEl.innerHTML = "";
         showStatus("로그아웃되었습니다", false);
       });
@@ -2603,14 +2832,8 @@ ${head}
         if (key) loadItems(key);
       });
       refreshBtn.addEventListener("click", () => {
-        const key = sessionStorage.getItem(STORE_KEY) || input.value.trim();
-        if (key) loadItems(key);
+        if (activeKey) loadItems(activeKey);
       });
-      const saved = sessionStorage.getItem(STORE_KEY);
-      if (saved) {
-        input.value = saved;
-        loadItems(saved);
-      }
     })();
   </script>
 </body>
@@ -2626,6 +2849,7 @@ export function renderAdvertisePage({ origin, env }) {
     keywords: "Zero Work Studio advertise, AI video sponsor banner, AI creator media kit",
     faqItems: [],
     canonicalPath: "/advertise",
+    alternatePaths: null,
     env,
   });
 
@@ -2636,7 +2860,13 @@ ${head}
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand brand-tab is-active" href="/"><span class="brand-icon" aria-hidden="true">Z</span><span>Zero Work Studio</span></a>
-      <a class="btn btn--secondary" href="/">스튜디오로 돌아가기</a>
+      <div class="topbar-actions">
+        <button type="button" class="icon-pill-btn" id="theme-toggle-btn" aria-label="다크·라이트 테마 전환" title="다크·라이트 테마 전환">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <a class="btn btn--secondary" href="/">스튜디오로 돌아가기</a>
+      </div>
     </div>
   </header>
   <main class="container" style="max-width:880px;padding:36px 20px 64px;">
@@ -2665,8 +2895,8 @@ ${head}
     <section class="legal-card" style="padding:20px 22px;margin-bottom:20px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
         <div>
-          <h2 style="margin:0 0 4px;font-size:17px;color:var(--color-ink);">실제 배너 노출 예시 (Live Placement Preview)</h2>
-          <p style="margin:0;font-size:13px;color:var(--color-ink-2);">상단 슬림 띠 배너 · 우측 사이드 세로 스카이스크래퍼(160×560) · 하단 와이드 배너가 작업 영역을 단 1px도 가리지 않고 노출됩니다.</p>
+          <h2 style="margin:0 0 4px;font-size:17px;color:var(--color-ink);">배너 위치 미리보기</h2>
+          <p style="margin:0;font-size:13px;color:var(--color-ink-2);">현재 상단 메뉴 아래와 작업 영역 하단에 배너가 표시됩니다.</p>
         </div>
         <a class="btn btn--secondary" href="/?sponsor_preview=1" target="_blank" rel="noopener noreferrer" style="min-height:38px;font-size:13px;">
           실제 화면에서 미리보기 ↗
@@ -2674,11 +2904,11 @@ ${head}
       </div>
       <figure style="margin:0;">
         <a href="/?sponsor_preview=1" target="_blank" rel="noopener noreferrer" style="display:block;border-radius:12px;overflow:hidden;border:1px solid var(--color-rim);background:#0b0c0f;">
-          <img src="/assets/advertise-banner-preview.jpg" alt="Zero Work Studio 상단 슬림 배너 및 우측 세로 160x560 사이드 배너 실제 노출 예시" loading="lazy"
+          <img src="/assets/advertise-banner-preview.jpg" alt="Zero Work Studio 이전 배너 배치 예시" loading="lazy"
                style="display:block;width:100%;height:auto;" />
         </a>
         <figcaption style="margin-top:10px;font-size:12.5px;color:var(--color-ink-2);line-height:1.6;">
-          예시 화면: 상단 슬림 배너(헤더 바로 아래) + 우측 고정 세로 배너(160×560, 1180px 이상 데스크톱 자동 표시) + 스크롤 하단 와이드 배너. 모든 배너에는 <code>Sponsored</code> 배지가 표시됩니다.
+          이전 배치 예시입니다. 현재 우측 배너는 운영하지 않으며, 제휴 배너에는 <code>PARTNER</code> 표시가 붙습니다.
         </figcaption>
       </figure>
     </section>
@@ -2686,10 +2916,9 @@ ${head}
     <section class="legal-card" style="padding:20px 22px;margin-bottom:20px;">
       <h2 style="margin:0 0 12px;font-size:17px;color:var(--color-ink);">배너 노출 지면 (Banner Placements)</h2>
       <ul style="margin:0;padding-left:20px;color:var(--color-ink-2);font-size:13.5px;line-height:1.85;">
-        <li><strong style="color:var(--color-ink);">Slot A · 상단 슬림 띠 배너 (Top Slim):</strong> 첫 화면 헤더 바로 아래 배치되어 방문 즉시 100% 시야에 들어오는 최고 노출 지면</li>
-        <li><strong style="color:var(--color-ink);">Slot B · 우측 사이드 세로 배너 (160×560 Skyscraper):</strong> 데스크톱(1180px+) 우측 끝에 스크롤을 따라 고정 노출되는 대형 이미지+CTA 배너 (작업 영역 겹침 0px)</li>
-        <li><strong style="color:var(--color-ink);">Slot C · 3D 카메라 프롬프트 하단 (최고 전환 지면):</strong> 사용자가 3D 카메라 영문 프롬프트·Depth/OpenPose를 복사한 직후 바로 AI 영상 사이트로 이동하는 위치</li>
-        <li><strong style="color:var(--color-ink);">Slot D · 하단 와이드 반응형 배너 (전 도구 공통):</strong> 작업 완료·저장 후 자연스럽게 노출되는 와이드 카드형 배너 (데스크톱/모바일 자동 최적화)</li>
+        <li><strong style="color:var(--color-ink);">Slot A · 상단 배너</strong> · 상단 메뉴와 첫 화면 제목 사이에 표시됩니다.</li>
+        <li><strong style="color:var(--color-ink);">Slot C · 3D 카메라 배너</strong> · 카메라 스튜디오의 프롬프트 영역 아래에 표시됩니다.</li>
+        <li><strong style="color:var(--color-ink);">Slot D · 하단 배너</strong> · 작업 영역 아래에서 화면 너비에 맞춰 표시됩니다.</li>
       </ul>
     </section>
 
@@ -2704,6 +2933,7 @@ ${head}
       </a>
     </section>
   </main>
+  <script>document.getElementById("theme-toggle-btn")?.addEventListener("click",function(){var h=document.documentElement;h.classList.add("is-theme-switching");var n=h.dataset.theme==="dark"?"light":"dark";h.dataset.theme=n;try{localStorage.setItem("ai-photo-upscale.theme",n);}catch(e){}requestAnimationFrame(function(){requestAnimationFrame(function(){h.classList.remove("is-theme-switching");});});});</script>
 </body>
 </html>`;
 }

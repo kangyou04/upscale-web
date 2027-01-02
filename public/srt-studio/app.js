@@ -529,11 +529,13 @@ function setActiveAudio(blob, baseName, metaText, canDownloadWav) {
 }
 
 function formatSrtTime(sec) {
-  const s = Math.max(0, Number.isFinite(sec) ? sec : 0);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rem = Math.floor(s % 60);
-  const ms = Math.round((s - Math.floor(s)) * 1000);
+  const totalMs = Math.max(0, Math.round((Number.isFinite(sec) ? sec : 0) * 1000));
+  const ms = totalMs % 1000;
+  const totalSec = Math.floor(totalMs / 1000);
+  const rem = totalSec % 60;
+  const totalMin = Math.floor(totalSec / 60);
+  const m = totalMin % 60;
+  const h = Math.floor(totalMin / 60);
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
 }
 
@@ -632,7 +634,32 @@ function encodeWav(samples, sampleRate) {
 }
 
 const previewCache = new Map();
+const MAX_PREVIEW_CACHE = 10;
 const previewAudio = new Audio();
+
+function cachePreviewUrl(key, url) {
+  if (previewCache.size >= MAX_PREVIEW_CACHE) {
+    const oldestKey = previewCache.keys().next().value;
+    const oldestUrl = previewCache.get(oldestKey);
+    if (oldestUrl && previewAudio.src !== oldestUrl) URL.revokeObjectURL(oldestUrl);
+    previewCache.delete(oldestKey);
+  }
+  previewCache.set(key, url);
+}
+
+window.addEventListener("pagehide", () => {
+  if (activeAudioUrl) URL.revokeObjectURL(activeAudioUrl);
+  for (const url of previewCache.values()) URL.revokeObjectURL(url);
+  previewCache.clear();
+});
+
+async function hasWorkingWebGpu() {
+  try {
+    return typeof navigator !== "undefined" && Boolean(navigator.gpu && (await navigator.gpu.requestAdapter()));
+  } catch {
+    return false;
+  }
+}
 
 function getPreviewLabels() {
   if (pageLang === "en") return { play: "Preview", stop: "Stop", loading: "Loading..." };
@@ -671,19 +698,27 @@ async function ensureTtsPipeline() {
   if (ttsPipeline) return ttsPipeline;
   setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.enginePrep, 4);
   const { pipeline } = await loadTransformers();
-  const hasWebGpu = typeof navigator !== "undefined" && "gpu" in navigator;
-  const device = hasWebGpu ? "webgpu" : "wasm";
-  setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.ttsLoading(device.toUpperCase()), 10);
-  ttsPipeline = await pipeline("text-to-speech", SUPERTONIC_MODEL, {
-    device,
-    dtype: device === "webgpu" ? "fp16" : "fp32",
-    progress_callback: (p) => {
-      if (p?.status === "progress" && typeof p.progress === "number") {
-        setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.ttsLoading(""), 10 + p.progress * 0.55);
-      }
-    },
-  });
-  return ttsPipeline;
+  const canWebGpu = await hasWorkingWebGpu();
+  const devices = canWebGpu ? ["webgpu", "wasm"] : ["wasm"];
+  let lastErr = null;
+  for (const device of devices) {
+    try {
+      setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.ttsLoading(device.toUpperCase()), 10);
+      ttsPipeline = await pipeline("text-to-speech", SUPERTONIC_MODEL, {
+        device,
+        dtype: device === "webgpu" ? "fp16" : "fp32",
+        progress_callback: (p) => {
+          if (p?.status === "progress" && typeof p.progress === "number") {
+            setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.ttsLoading(""), 10 + p.progress * 0.55);
+          }
+        },
+      });
+      return ttsPipeline;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error("Failed to initialize TTS pipeline");
 }
 
 function splitKoEnSegments(line) {
@@ -792,7 +827,7 @@ previewVoiceBtn?.addEventListener("click", async () => {
     setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.previewGen(voice), 78);
     const { audio: arr, sampleRate } = await synthesizeLineAudio(pipe, sampleText, lang, voiceUrl, 5, speed);
     const url = URL.createObjectURL(encodeWav(arr, sampleRate));
-    previewCache.set(cacheKey, url);
+    cachePreviewUrl(cacheKey, url);
     previewAudio.src = url;
     setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.previewPlay(voice), 100);
     setPreviewBtnState("playing");
@@ -943,7 +978,7 @@ function collapseRepetition(text) {
 function normalizeForAlign(str) {
   return String(str || "")
     .toLowerCase()
-    .replace(/[^a-z0-9가-힣]/g, "");
+    .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 function charAlignScore(a, b) {
@@ -995,6 +1030,23 @@ function alignLyricsToWhisperCues(lyricsText, whisperCues, totalDurationSec) {
 
   const A = lChars.length;
   const B = wChars.length;
+  if (A === 0 || (A + 1) * (B + 1) > 4_000_000) {
+    // Fallback for very long scripts to prevent DP array OOM
+    const spanStart = whisperCues[0]?.start || 0;
+    const spanEnd = Math.max(
+      spanStart + 1,
+      Number.isFinite(totalDurationSec) ? totalDurationSec : whisperCues[whisperCues.length - 1]?.end || spanStart + lines.length * 2,
+    );
+    const totalNorm = lineRanges.reduce((acc, r) => acc + r.normLen, 0) || lines.length;
+    let cursor = spanStart;
+    return lineRanges.map((r) => {
+      const share = ((spanEnd - spanStart) * r.normLen) / totalNorm;
+      const start = cursor;
+      const end = Math.min(spanEnd, start + Math.max(0.35, share));
+      cursor = end;
+      return { start, end, text: r.line };
+    });
+  }
   const W = B + 1;
   const gapL = -1.2;
   const gapW = -1.1;
@@ -1127,20 +1179,29 @@ async function runWhisperOnBlob(blob, langCode, progressTarget) {
   const { pipeline } = await loadTransformers();
 
   if (!asrPipeline) {
-    const hasWebGpu = typeof navigator !== "undefined" && "gpu" in navigator;
-    const device = hasWebGpu ? "webgpu" : "wasm";
-    setProgress(wrap, textEl, pctEl, fillEl, vDict.asrLoading(device.toUpperCase()), 10);
-    asrPipeline = await pipeline("automatic-speech-recognition", WHISPER_MODEL, {
-      device,
-      dtype: device === "webgpu"
-        ? { encoder_model: "q4f16", decoder_model_merged: "q4f16" }
-        : { encoder_model: "q4", decoder_model_merged: "q4" },
-      progress_callback: (p) => {
-        if (p?.status === "progress" && typeof p.progress === "number") {
-          setProgress(wrap, textEl, pctEl, fillEl, vDict.asrLoading(""), 10 + p.progress * 0.6);
-        }
-      },
-    });
+    const canWebGpu = await hasWorkingWebGpu();
+    const devices = canWebGpu ? ["webgpu", "wasm"] : ["wasm"];
+    let lastErr = null;
+    for (const device of devices) {
+      try {
+        setProgress(wrap, textEl, pctEl, fillEl, vDict.asrLoading(device.toUpperCase()), 10);
+        asrPipeline = await pipeline("automatic-speech-recognition", WHISPER_MODEL, {
+          device,
+          dtype: device === "webgpu"
+            ? { encoder_model: "q4f16", decoder_model_merged: "q4f16" }
+            : { encoder_model: "q4", decoder_model_merged: "q4" },
+          progress_callback: (p) => {
+            if (p?.status === "progress" && typeof p.progress === "number") {
+              setProgress(wrap, textEl, pctEl, fillEl, vDict.asrLoading(""), 10 + p.progress * 0.6);
+            }
+          },
+        });
+        break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (!asrPipeline) throw lastErr || new Error("Failed to initialize Whisper pipeline");
   }
 
   setProgress(wrap, textEl, pctEl, fillEl, vDict.audioDecode, 74);
@@ -1274,7 +1335,27 @@ sendLyricBtn?.addEventListener("click", () => {
 
 copySrtBtn.addEventListener("click", async () => {
   if (!cues.length) return;
-  await navigator.clipboard.writeText(buildSrtText());
+  const srt = buildSrtText();
+  let copied = false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(srt);
+      copied = true;
+    }
+  } catch {
+    // Fall through to legacy textarea copy.
+  }
+  if (!copied) {
+    const ta = document.createElement("textarea");
+    ta.value = srt;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;opacity:0;pointer-events:none;";
+    document.body.appendChild(ta);
+    ta.select();
+    try { copied = document.execCommand("copy"); } catch {}
+    ta.remove();
+  }
+  if (!copied) return;
   trackEvent("voice_copy_srt", { cuesCount: cues.length });
   const prev = copySrtBtn.textContent;
   copySrtBtn.textContent = vDict.copiedSrt;

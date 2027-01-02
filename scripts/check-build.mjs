@@ -18,6 +18,7 @@ const requiredFiles = [
   "public/css/base.css",
   "public/css/app.css",
   "public/js/app.js",
+  "public/js/ort-runtime.js",
   "public/js/webgpu-upscaler.js",
   "public/js/bg-remover.js",
   "public/js/face-restorer.js",

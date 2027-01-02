@@ -299,6 +299,9 @@ test("private feedback API stores messages privately and enforces admin auth", a
   const adminPage = await worker.fetch(new Request("https://upscale.example.com/admin/feedback"), fbEnv);
   assert.equal(adminPage.status, 200);
   assert.equal(adminPage.headers.get("x-robots-tag"), "noindex, nofollow");
+  const adminHtml = await adminPage.text();
+  assert.match(adminHtml, /name="robots" content="noindex, nofollow"/);
+  assert.doesNotMatch(adminHtml, /<script[^>]+src=|sessionStorage\.(getItem|setItem)/);
 });
 
 test("security hardening: GPU origin/type checks, feedback size cap, and admin auth rate limit", async () => {
@@ -1614,7 +1617,9 @@ test("step 10 final full-site integrity: all 46 sitemap URLs, zero non-KO SSR Ha
   assert.ok(!advHtml.includes("var(--surface"), "/advertise must use semantic tokens.css classes (.legal-card), not dark-only --surface");
   assert.ok(!advHtml.includes("btn-ghost"), "/advertise must not use nonexistent .btn-ghost class");
   assert.ok(appCss.includes("white-space: nowrap;") && appCss.includes(":root:not([data-theme=\"dark\"]) .cutout-swatch-btn.is-selected"));
-  assert.ok(appJs.includes('event.data?.type === "ideogram-height"') && appJs.includes('event.data?.type === "zws-track"'));
+  const analyticsJs = fs.readFileSync(path.join(pubDir, "js", "analytics.js"), "utf8");
+  assert.ok(appJs.includes('event.data?.type === "ideogram-height"') && analyticsJs.includes('event.data?.type === "zws-track"'));
+  assert.ok(!appJs.includes('event.data?.type === "zws-track"'), "zws-track must not be double-dispatched in both analytics.js and app.js");
   assert.ok(appJs.includes("state.resultBlob || (!state.isDemoShowcase ? state.sourceFile : null)"));
   assert.ok(appJs.includes('providerLabel === "LOCAL" ? (isMeta ? RT.tagMetaClean : RT.specEraser)'));
   const camCss = fs.readFileSync(path.join(pubDir, "camera-studio", "styles.css"), "utf8");
@@ -1635,7 +1640,7 @@ test("step 10 final full-site integrity: all 46 sitemap URLs, zero non-KO SSR Ha
   assert.equal(inPayload.urlList.length, 46);
 
   // 10. DropLink 3-language (KO/EN/JA) auto-sliding banner config & copy order integrity
-  const { SPONSOR_SLOTS } = await import("../public/js/sponsors.js");
+  const { SPONSOR_SLOTS, localizeSlot } = await import("../public/js/sponsors.js");
   for (const key of ["top", "main", "camera"]) {
     const slot = SPONSOR_SLOTS[key];
     assert.equal(slot.enabled, true, `DropLink sponsor slot "${key}" must be enabled`);
@@ -1645,11 +1650,311 @@ test("step 10 final full-site integrity: all 46 sitemap URLs, zero non-KO SSR Ha
       ["ko", "en", "ja"],
       `Slot "${key}" must auto-slide through KO, EN, JA`,
     );
+    const zh = localizeSlot(slot, "zh");
+    assert.equal(zh.slides[0].lang, "zh");
+    assert.match(zh.slides[0].title, /创作者/);
+    assert.match(zh.label, /创作者/);
+    assert.equal(slot.slides.length, 3);
     const koTitle = slot.slides[0].title;
     assert.ok(
       koTitle.indexOf("SNS 크리에이터 라운지") >= 0 &&
         koTitle.indexOf("실시간 AI 초대장") > koTitle.indexOf("SNS 크리에이터 라운지"),
       `KO title in "${key}" must place SNS 크리에이터 라운지 before 실시간 AI 초대장`,
     );
+  }
+});
+
+test("ZIP keeps every result when generated suffixes collide with supplied names", async () => {
+  const { buildZipBlob } = await import("../public/js/zip-builder.js");
+  const files = ["test.png", "test.png", "test-2.png", "TEST.PNG", "사진.webp", "사진.webp"];
+  const zip = await buildZipBlob(files.map((name, i) => ({ name, blob: new Blob([String(i)]) })));
+  const bytes = Buffer.from(await zip.arrayBuffer());
+  const names = new Set();
+  let cursor = bytes.readUInt32LE(bytes.length - 6);
+  for (const [i] of files.entries()) {
+    assert.equal(bytes.readUInt32LE(cursor), 0x02014b50);
+    const len = bytes.readUInt16LE(cursor + 28);
+    const local = bytes.readUInt32LE(cursor + 42);
+    const name = bytes.toString("utf8", cursor + 46, cursor + 46 + len);
+    assert.equal(bytes.toString("utf8", local + 30, local + 30 + len), name);
+    assert.equal(bytes[local + 30 + len], String(i).charCodeAt(0));
+    names.add(name.toLowerCase());
+    cursor += 46 + len;
+  }
+  assert.equal(names.size, files.length);
+});
+
+test("localized output limits and daily quotas follow the selected backend", async () => {
+  for (const route of ["/", "/en", "/ja", "/zh", "/image-compress"]) {
+    for (const proxy of [false, true]) {
+      const env = proxy ? { CLOUDRUN_API_KEY: "test-only", AI20_DAILY_LIMIT: "3" } : {};
+      const html = await (await worker.fetch(new Request("https://upscale.example.com" + route), env)).text();
+      const boot = JSON.parse(html.match(/<script id="boot-config"[^>]*>([^<]+)<\/script>/)[1]);
+      assert.equal(boot.ai20DailyLimit, proxy ? 3 : 0);
+      assert.equal(boot.maxKandinskyOutputSide, proxy ? 4096 : 8192);
+      assert.ok(boot.copy.guideA2.includes(String(boot.maxKandinskyOutputSide)));
+      assert.ok(!html.includes("{maxOutput}"));
+    }
+  }
+});
+
+test("post-Codex red-team fixes: single-lang hreflang, admin origin, robots /admin, zh card chips, SRT ms/CJK, and 1920px topbar", async () => {
+  const pubDir = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "public");
+  const fullEnv = { ...ENV, FEEDBACK_ADMIN_KEY: "admin-key-check" };
+
+  // 1. Single-language pages must not emit non-reciprocal homepage hreflang tags
+  for (const singlePath of ["/privacy", "/licenses", "/advertise", "/admin/feedback"]) {
+    const html = await (await worker.fetch(new Request(`https://upscale.example.com${singlePath}`), fullEnv)).text();
+    assert.ok(!html.includes('rel="alternate" hreflang='), `${singlePath} must not emit non-reciprocal hreflang tags`);
+  }
+
+  // 2. robots.txt disallows /admin and /api/
+  const robots = await (await worker.fetch(new Request("https://upscale.example.com/robots.txt"), fullEnv)).text();
+  assert.ok(robots.includes("Disallow: /admin") && robots.includes("Disallow: /api/"));
+
+  // 3. /api/admin/feedback enforces same-origin check
+  const crossAdmin = await worker.fetch(
+    new Request("https://upscale.example.com/api/admin/feedback", {
+      headers: { origin: "https://evil.attacker.test", authorization: "Bearer admin-key-check" },
+    }),
+    fullEnv,
+  );
+  assert.equal(crossAdmin.status, 403);
+
+  // 4. Language-scoped webfont loading (no redundant Noto Sans KR or unused JP/SC on /en)
+  const koHtml = await (await worker.fetch(new Request("https://upscale.example.com/"), fullEnv)).text();
+  const enHtml = await (await worker.fetch(new Request("https://upscale.example.com/en"), fullEnv)).text();
+  assert.ok(koHtml.includes("pretendard") && !koHtml.includes("Noto+Sans+KR") && !koHtml.includes("Noto+Sans+JP"));
+  assert.ok(!enHtml.includes("pretendard") && !enHtml.includes("Noto+Sans+JP") && !enHtml.includes("Noto+Sans+SC"));
+
+  // 5. sponsors.js zh card slot preserves 4 feature chips
+  const { SPONSOR_SLOTS, localizeSlot } = await import("../public/js/sponsors.js");
+  const zhMain = localizeSlot(SPONSOR_SLOTS.main, "zh");
+  assert.equal(zhMain.slides[0].lang, "zh");
+  assert.equal(zhMain.slides[0].chips?.length, 4);
+
+  // 6. srt-studio fixes: millisecond carry (no ",1000") & Unicode JA/ZH lyrics align regex
+  const srtJs = fs.readFileSync(path.join(pubDir, "srt-studio", "app.js"), "utf8");
+  assert.ok(srtJs.includes("const totalMs = Math.max(0, Math.round("), "formatSrtTime must round totalMs to avoid ,1000 overflow");
+  assert.ok(srtJs.includes("/[^\\p{L}\\p{N}]/gu"), "normalizeForAlign must preserve JA/ZH Unicode letters");
+  assert.ok(!srtJs.includes("/[^a-z0-9가-힣]/g"));
+
+  // 7. 1920px desktop topbar keeps 8-tab brand-switcher unclipped & hides .topnav/.runtime-pill
+  const appCss = fs.readFileSync(path.join(pubDir, "css", "app.css"), "utf8");
+  assert.ok(appCss.includes(".topbar-inner:has(.brand-switcher) .topnav"));
+});
+
+test("remote GPU anti-abuse guardrails: concurrent lock, burst limit, emergency kill switch, and admin GPU stats", async () => {
+  const gpuEnv = {
+    ...ENV,
+    KANDINSKY_BACKEND: "cloudrun",
+    KANDINSKY_CLOUDRUN_URL: "https://gpu.example.com",
+    KANDINSKY_API_KEY: "test-secret-key",
+    FEEDBACK_ADMIN_KEY: "gpu-admin-secret",
+    AI20_DAILY_LIMIT: "0",
+    AI20_BURST_LIMIT: "2",
+  };
+
+  // Unused /api/analytics-config is removed
+  const deadRes = await worker.fetch(new Request("https://upscale.example.com/api/analytics-config"), gpuEnv);
+  assert.equal(deadRes.status, 404);
+
+  // Emergency kill switch blocks GPU proxy with 503 and surfaces in /api/health
+  const killEnv = { ...gpuEnv, AI20_EMERGENCY_DISABLE: "1" };
+  const killHealth = await (await worker.fetch(new Request("https://upscale.example.com/api/health"), killEnv)).json();
+  assert.equal(killHealth.ai20EmergencyDisabled, true);
+  const killCall = await worker.fetch(
+    new Request("https://upscale.example.com/api/kandinsky/enhance", {
+      method: "POST",
+      headers: { "cf-connecting-ip": "198.51.100.201", "content-type": "image/png" },
+      body: new Uint8Array([1, 2, 3]),
+    }),
+    killEnv,
+  );
+  assert.equal(killCall.status, 503);
+  assert.equal((await killCall.json()).error, "AI20_EMERGENCY_DISABLED");
+
+  // Concurrent duplicate submission lock + anti-bot burst limit
+  let releaseFirst;
+  const firstGate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
+  let upstreamCount = 0;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    upstreamCount += 1;
+    if (upstreamCount === 1) await firstGate;
+    return new Response(new Uint8Array([137, 80, 78, 71]), {
+      status: 200,
+      headers: { "content-type": "image/png" },
+    });
+  };
+
+  const ipTest = "198.51.100.202";
+  try {
+    const req1Promise = worker.fetch(
+      new Request("https://upscale.example.com/api/kandinsky/enhance", {
+        method: "POST",
+        headers: { "cf-connecting-ip": ipTest, "content-type": "image/png" },
+        body: new Uint8Array([1, 2, 3]),
+      }),
+      gpuEnv,
+    );
+    // Let req1 enter inflight
+    await new Promise((r) => setTimeout(r, 15));
+
+    // Concurrent second request from same IP is blocked with 429 GPU_CONCURRENT_LIMIT
+    const reqConcurrent = await worker.fetch(
+      new Request("https://upscale.example.com/api/kandinsky/enhance", {
+        method: "POST",
+        headers: { "cf-connecting-ip": ipTest, "content-type": "image/png" },
+        body: new Uint8Array([1, 2, 3]),
+      }),
+      gpuEnv,
+    );
+    assert.equal(reqConcurrent.status, 429);
+    assert.equal((await reqConcurrent.json()).error, "GPU_CONCURRENT_LIMIT");
+
+    // Release first request -> succeeds
+    releaseFirst();
+    const req1 = await req1Promise;
+    assert.equal(req1.status, 200);
+
+    // 2nd sequential request succeeds (within burst limit 2)
+    const req2 = await worker.fetch(
+      new Request("https://upscale.example.com/api/remove-bg", {
+        method: "POST",
+        headers: { "cf-connecting-ip": ipTest, "content-type": "image/png" },
+        body: new Uint8Array([1, 2, 3]),
+      }),
+      gpuEnv,
+    );
+    assert.equal(req2.status, 200);
+
+    // 3rd rapid request within 60s exceeds AI20_BURST_LIMIT=2 -> 429 GPU_BURST_LIMIT
+    const req3 = await worker.fetch(
+      new Request("https://upscale.example.com/api/kandinsky/enhance", {
+        method: "POST",
+        headers: { "cf-connecting-ip": ipTest, "content-type": "image/png" },
+        body: new Uint8Array([1, 2, 3]),
+      }),
+      gpuEnv,
+    );
+    assert.equal(req3.status, 429);
+    assert.equal((await req3.json()).error, "GPU_BURST_LIMIT");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // Admin GPU stats endpoint: rejects unauth (401), rejects cross-origin (403), returns stats when authorized (200)
+  const unauthStats = await worker.fetch(new Request("https://upscale.example.com/api/admin/gpu-stats"), gpuEnv);
+  assert.equal(unauthStats.status, 401);
+  const crossStats = await worker.fetch(
+    new Request("https://upscale.example.com/api/admin/gpu-stats", {
+      headers: { origin: "https://evil.attacker.test", authorization: "Bearer gpu-admin-secret" },
+    }),
+    gpuEnv,
+  );
+  assert.equal(crossStats.status, 403);
+  const okStats = await worker.fetch(
+    new Request("https://upscale.example.com/api/admin/gpu-stats", {
+      headers: { authorization: "Bearer gpu-admin-secret" },
+    }),
+    gpuEnv,
+  );
+  assert.equal(okStats.status, 200);
+  const statsJson = await okStats.json();
+  assert.equal(statsJson.ok, true);
+  assert.equal(statsJson.ai20DailyLimit, 0);
+  assert.equal(statsJson.burstLimitPerMin, 2);
+  assert.ok(statsJson.stats.enhance >= 1);
+  assert.ok(statsJson.stats.removeBg >= 1);
+  assert.ok(statsJson.stats.concurrentBlocked >= 1);
+  assert.ok(statsJson.stats.burstBlocked >= 1);
+});
+
+test("shared ONNX runtime, safe device output parity, and client error code forwarding", async () => {
+  const pubDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
+  const ortMod = await import("../public/js/ort-runtime.js");
+  for (const fn of [
+    "getOrt",
+    "hasWorkingWebGpu",
+    "fetchCachedModelBytes",
+    "canvasToBlob",
+    "buildReferenceBlobFromResult",
+    "fitFileForRemoteUpload",
+  ]) {
+    assert.equal(typeof ortMod[fn], "function", `ort-runtime.js missing export ${fn}`);
+  }
+  const ortSrc = fs.readFileSync(path.join(pubDir, "js", "ort-runtime.js"), "utf8");
+  assert.ok(ortSrc.includes("detectCanvasAlpha"), "fitFileForRemoteUpload must detect alpha to preserve transparent PNG");
+
+  for (const rel of ["js/bg-remover.js", "js/face-restorer.js", "js/lama-eraser.js", "js/kandinsky-client.js"]) {
+    const src = fs.readFileSync(path.join(pubDir, rel), "utf8");
+    assert.ok(src.includes("./ort-runtime.js"), `${rel} must reuse shared ./ort-runtime.js`);
+  }
+
+  const { computeSafeWebGpuDimensions, resolveAutoTileSize, getDevicePerfProfile } = await import(
+    "../public/js/webgpu-upscaler.js"
+  );
+  const profile = getDevicePerfProfile();
+  assert.equal(typeof profile.isMobile, "boolean");
+  assert.ok(resolveAutoTileSize("webgpu") >= 64 && resolveAutoTileSize("wasm") >= 64);
+
+  // Mobile profile clamps oversized 1536x1536 @ x4 so expected output matches <= 4096px / <= 16MP without altering requested scale
+  const mobDims = computeSafeWebGpuDimensions(1536, 1536, 1536, 4, 4, {
+    isMobile: true,
+    isSafari: false,
+    isLowMemory: true,
+    maxOutputSide: 4096,
+    maxOutputPixels: 16_000_000,
+  });
+  assert.equal(mobDims.deviceClamped, true);
+  assert.ok(mobDims.outputWidth <= 4096 && mobDims.outputHeight <= 4096);
+  assert.ok(mobDims.outputWidth * mobDims.outputHeight <= 16_000_000);
+});
+
+test("v2 mobile UX, 6 convenience features, Dark Mode legal/advertise, 3D Camera i18n, and background rAF pause", async () => {
+  const pubDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
+
+  // 1. All 4 homepages render mobile single-row trigger, bottom sheet, custom KB input, batch retry, history strip, and uniform SVG icons
+  for (const route of ["/", "/en", "/ja", "/zh"]) {
+    const res = await worker.fetch(new Request(`https://upscale.example.com${route}`), ENV);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes('id="mobile-studio-trigger"'), `${route} missing #mobile-studio-trigger`);
+    assert.ok(html.includes('id="studio-sheet-modal"'), `${route} missing #studio-sheet-modal`);
+    assert.ok(html.includes('id="compress-target-custom"') && html.includes('min="50" max="5000"'), `${route} missing custom KB input`);
+    assert.ok(html.includes('id="compress-target-status"'), `${route} missing #compress-target-status`);
+    assert.ok(html.includes('id="batch-retry-btn"'), `${route} missing #batch-retry-btn`);
+    assert.ok(html.includes('id="history-strip"'), `${route} missing #history-strip`);
+    assert.ok(!html.includes(">CAM<") && !html.includes(">2.5D<"), `${route} topbar must use unified SVG icons instead of overflowing text badges`);
+    if (route === "/") {
+      assert.ok(html.includes('localStorage.getItem("ai-photo-upscale.lang")'), "root / must include zero-flash language auto-restore");
+    }
+  }
+
+  // 2. /privacy, /licenses, /advertise support instant zero-flicker Dark Mode & updated legal disclosures
+  for (const route of ["/privacy", "/licenses", "/advertise"]) {
+    const html = await (await worker.fetch(new Request(`https://upscale.example.com${route}`), ENV)).text();
+    assert.ok(html.includes('id="theme-toggle-btn"'), `${route} missing #theme-toggle-btn`);
+    assert.ok(html.includes("is-theme-switching"), `${route} missing zero-flicker theme switch`);
+  }
+  const privHtml = await (await worker.fetch(new Request("https://upscale.example.com/privacy"), ENV)).text();
+  assert.ok(privHtml.includes("SHA-256") && privHtml.includes("Google Cloud Run"));
+  const licHtml = await (await worker.fetch(new Request("https://upscale.example.com/licenses"), ENV)).text();
+  assert.ok(licHtml.includes("Open RAIL-M") && licHtml.includes("AGPL-3.0"));
+
+  // 3. CSS zero-flicker theme switch, bottom sheet, and >=44px mobile controls
+  const appCss = fs.readFileSync(path.join(pubDir, "css", "app.css"), "utf8");
+  assert.ok(appCss.includes("html.is-theme-switching"));
+  assert.ok(appCss.includes(".studio-sheet-dialog") && appCss.includes("min-height: 44px;"));
+
+  // 4. 3D Camera localized copy/share restore labels (no hardcoded Korean restore) & background rAF pause across 3D/GIF sub-studios
+  const camAppJs = fs.readFileSync(path.join(pubDir, "camera-studio", "app.js"), "utf8");
+  assert.ok(camAppJs.includes("function camMsg(") && !camAppJs.includes("img-guide-compare"));
+  for (const rel of ["js/app.js", "3d-studio/app.js", "camera-studio/studio3d.js", "motion-gif/app.js", "depth-3d/index.html"]) {
+    const src = fs.readFileSync(path.join(pubDir, rel), "utf8");
+    assert.ok(src.includes("zws-visibility"), `${rel} missing zws-visibility iframe pause support`);
   }
 });

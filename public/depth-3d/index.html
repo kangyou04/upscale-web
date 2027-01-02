@@ -814,12 +814,16 @@
       statusEl.textContent = label || `3D 패럴랙스 활성 (${state.imgWidth}×${state.imgHeight})`;
     }
 
-    function loadImageUrl(url, label) {
+    function loadImageUrl(url, label, revokeAfterLoad = false) {
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
         const depthCanvas = buildInstantDepthCanvas(img);
         applyImageAndDepth(img, depthCanvas, label || `3D 패럴랙스 활성 (${img.naturalWidth}×${img.naturalHeight})`);
+        if (revokeAfterLoad) URL.revokeObjectURL(url);
+      };
+      img.onerror = () => {
+        if (revokeAfterLoad) URL.revokeObjectURL(url);
       };
       img.src = url;
     }
@@ -1052,7 +1056,7 @@
       if (!file) return;
       const url = URL.createObjectURL(file);
       const T = I18N[currentLang] || I18N.ko;
-      loadImageUrl(url, T.userLoaded(file.name));
+      loadImageUrl(url, T.userLoaded(file.name), true);
       trackEvent("depth3d_upload", { type: file.type });
     });
 
@@ -1162,9 +1166,21 @@
         if (!state.aiDepthPipe) {
           const mod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
           mod.env.allowLocalModels = false;
-          state.aiDepthPipe = await mod.pipeline("depth-estimation", "onnx-community/depth-anything-v2-small", {
-            device: navigator.gpu ? "webgpu" : "wasm",
-          });
+          let canWebGpu = false;
+          try {
+            canWebGpu = Boolean(navigator.gpu && (await navigator.gpu.requestAdapter()));
+          } catch {}
+          const devices = canWebGpu ? ["webgpu", "wasm"] : ["wasm"];
+          let lastErr = null;
+          for (const device of devices) {
+            try {
+              state.aiDepthPipe = await mod.pipeline("depth-estimation", "onnx-community/depth-anything-v2-small", { device });
+              break;
+            } catch (e) {
+              lastErr = e;
+            }
+          }
+          if (!state.aiDepthPipe) throw lastErr || new Error("AI depth init failed");
         }
         statusEl.textContent = T.aiInferStatus;
         const tmpC = document.createElement("canvas");
@@ -1396,21 +1412,26 @@
         renderer.setPixelRatio(prevPr);
         renderer.setSize(prevW, prevH, false);
         uniforms.uViewAspect.value = prevW / Math.max(1, prevH);
+        if (uniforms.uImage.value) renderer.render(scene, camera);
         state.recording = false;
         btn.disabled = false;
         btn.textContent = origText;
       }
     });
 
+    let embedHidden = false;
     // Listen for parent handoff & theme sync from AI Upscaler
     window.addEventListener("message", (ev) => {
       if (ev.origin !== window.location.origin) return;
       if ((ev.data?.type === "set-theme" || ev.data?.type === "theme") && (ev.data.theme === "light" || ev.data.theme === "dark")) {
         setTheme(ev.data.theme, false);
       }
+      if (ev.data?.type === "zws-visibility") {
+        embedHidden = ev.data.active === false;
+      }
       if (ev.data?.type === "load-depth-image" && ev.data.dataUrl) {
         const T = I18N[currentLang] || I18N.ko;
-        loadImageUrl(ev.data.dataUrl, T.handoffDone || T.readyStatus);
+        loadImageUrl(ev.data.dataUrl, T.handoffReady || T.demoReady);
       }
     });
 
@@ -1431,7 +1452,7 @@
     const startTs = performance.now();
     function animate(now) {
       requestAnimationFrame(animate);
-      if (state.recording || document.hidden || !uniforms.uImage.value) return;
+      if (state.recording || document.hidden || embedHidden || !uniforms.uImage.value) return;
       const tSec = (now - startTs) * 0.001;
       const { ox, oy, zoom } = computePose(tSec);
       uniforms.uOffset.value.set(ox, oy);
