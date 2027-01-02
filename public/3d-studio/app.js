@@ -355,6 +355,7 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+const logoCamera = camera.clone();
 camera.position.set(1.6, 0.9, 6.2);
 
 const controls = new OrbitControls(camera, canvas);
@@ -546,8 +547,23 @@ function syncWetStagePositionAndLights() {
 }
 
 function renderSceneFrame(forTransparentExport = false) {
+  // In the front preset, parallel rays keep side walls from covering small cutouts.
+  // Match the orbit camera's framing at its target for preview, PNG and video.
+  let view = camera;
+  if (state.frontProjection && state.mode === "svg" && state.customRasterShapes?.length) {
+    const halfH = camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const halfW = halfH * camera.aspect;
+    logoCamera.position.copy(camera.position);
+    logoCamera.quaternion.copy(camera.quaternion);
+    // Change only projection. The physical materials still need a finite eye
+    // position for the reflections on flat metal faces.
+    logoCamera.projectionMatrix.makeOrthographic(-halfW, halfW, halfH, -halfH, camera.near, camera.far);
+    logoCamera.projectionMatrixInverse.copy(logoCamera.projectionMatrix).invert();
+    view = logoCamera;
+  }
   const useComposer = !forTransparentExport && (state.neonBloom || state.wetStage);
   if (useComposer) {
+    renderPass.camera = view;
     const prevBg = scene.background;
     if (!state.wetStage) {
       scene.background = new THREE.Color(0x080a11);
@@ -558,12 +574,13 @@ function renderSceneFrame(forTransparentExport = false) {
     composer.render();
     if (!state.wetStage) scene.background = prevBg;
   } else {
-    renderer.render(scene, camera);
+    renderer.render(scene, view);
   }
 }
 
 const state = {
   mode: "text",
+  frontProjection: false,
   fontKey: "blackhan",
   customFont: null,
   iconKey: "sparkle",
@@ -747,7 +764,7 @@ function normalizeAndCenter(group) {
 }
 
 function simplifyRDP(pts, eps) {
-  if (pts.length <= 3) return pts;
+  if (pts.length <= 2) return pts;
   let maxDist = 0;
   let idx = 0;
   const a = pts[0];
@@ -787,12 +804,14 @@ function chaikinSmooth(pts, iterations = 2) {
       const l1 = Math.hypot(v1x, v1y) || 1;
       const l2 = Math.hypot(v2x, v2y) || 1;
       const dot = (v1x * v2x + v1y * v2y) / (l1 * l2);
-      // Only pin genuine sharp tips (< ~100 deg); smooth everything else cleanly
-      if (dot < -0.15) {
+      // Keep corners. Limit each cut to a fraction of a tracing pixel even on long edges.
+      if (dot < 0.55) {
         next.push(p1);
       } else {
-        next.push({ x: p0.x * 0.25 + p1.x * 0.75, y: p0.y * 0.25 + p1.y * 0.75 });
-        next.push({ x: p1.x * 0.75 + p2.x * 0.25, y: p1.y * 0.75 + p2.y * 0.25 });
+        const left = Math.min(0.25, 0.7 / l1);
+        const right = Math.min(0.25, 0.7 / l2);
+        next.push({ x: p1.x - v1x * left, y: p1.y - v1y * left });
+        next.push({ x: p1.x + v2x * right, y: p1.y + v2y * right });
       }
     }
     cur = next;
@@ -851,11 +870,11 @@ function traceBinaryMaskToShapes(mask, W, H) {
     }
     if (loop.length >= 4) {
       const rawArea = Math.abs(THREE.ShapeUtils.area(loop));
-      // Adaptive smoothing: remove 1px ripples on small letters ('O','e') while keeping large curves mirror-smooth
-      const eps = rawArea < 500 ? 0.95 : 1.35;
-      const passes = rawArea < 500 ? 3 : 4;
-      const coarse = simplifyRDP(loop, eps);
-      const curved = chaikinSmooth(coarse, passes);
+      if (rawArea <= 4) continue;
+      // Simplify a closed ring so the scan's starting point has no open seam.
+      loop.push(loop[0]);
+      const coarse = simplifyRDP(loop, rawArea < 500 ? 0.65 : 0.95).slice(0, -1);
+      const curved = chaikinSmooth(coarse);
       if (curved.length >= 3) loops.push(curved);
     }
   }
@@ -906,14 +925,13 @@ function traceBinaryMaskToShapes(mask, W, H) {
   return shapes;
 }
 
-async function extractShapesFromRasterImage(file) {
+async function extractShapesFromRasterImage(file, traceSize = 800) {
   const bmp = await createImageBitmap(file);
   try {
-    const maxDim = 420;
     const pad = 10;
-    const scale = Math.min((maxDim - pad * 2) / bmp.width, (maxDim - pad * 2) / bmp.height, 1);
-    const dw = Math.max(16, Math.round(bmp.width * scale));
-    const dh = Math.max(16, Math.round(bmp.height * scale));
+    const scale = Math.min(traceSize / Math.max(bmp.width, bmp.height), 1);
+    const dw = Math.max(1, Math.round(bmp.width * scale));
+    const dh = Math.max(1, Math.round(bmp.height * scale));
     const W = dw + pad * 2;
     const H = dh + pad * 2;
     const off = document.createElement("canvas");
@@ -970,6 +988,14 @@ async function extractShapesFromRasterImage(file) {
       }
     }
 
+    // Avoid building a high-resolution edge graph for noisy photos.
+    if (Math.max(dw, dh) > 400) {
+      let edges = 0;
+      for (let i = W; i < mask.length; i += 1) {
+        edges += (mask[i] ^ mask[i - 1]) + (mask[i] ^ mask[i - W]);
+        if (edges > 32000) return extractShapesFromRasterImage(file, 400);
+      }
+    }
     const shapes = traceBinaryMaskToShapes(mask, W, H);
     if (shapes.length) return shapes;
 
@@ -1094,11 +1120,21 @@ async function rebuildMesh() {
       });
       applyTextCurveDeform(container, state.archDeg, state.waveAmp);
     } else if (state.customRasterShapes?.length) {
+      // Keep thickness proportional to the traced silhouette, independent of sampling size.
+      const bounds = new THREE.Box2();
+      for (const shape of state.customRasterShapes) {
+        for (const point of shape.getPoints()) bounds.expandByPoint(point);
+      }
+      const size = bounds.getSize(new THREE.Vector2());
+      const unit = Math.max(size.x, size.y) / 400;
+      const bevelSize = state.bevel * 7 * unit;
       const extrudeOpts = {
-        depth: state.depth * 54,
+        depth: state.depth * 54 * unit,
         bevelEnabled: state.bevel > 0.001,
-        bevelThickness: state.bevel * 54,
-        bevelSize: state.bevel * 26,
+        bevelThickness: state.bevel * 54 * unit,
+        bevelSize,
+        // Keep most of the bevel inside the traced outline to protect narrow gaps.
+        bevelOffset: -0.75 * bevelSize,
         bevelSegments: 8,
         curveSegments: 32,
       };
@@ -1462,6 +1498,11 @@ document.querySelectorAll(".cam-btn[data-cam]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const pos = CAM_PRESETS[btn.dataset.cam];
     if (!pos) return;
+    state.frontProjection = btn.dataset.cam === "front";
+    // Flush pending drag inertia before snapping to the preset.
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = true;
     rootGroup.rotation.set(0, 0, 0);
     camera.position.set(pos[0], pos[1], pos[2]);
     controls.target.set(0, 0, 0);

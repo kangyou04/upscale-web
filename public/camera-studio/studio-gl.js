@@ -1543,7 +1543,20 @@ function createStudioGL(glCanvas) {
     const prevW = Math.max(1, tmpSize.x);
     const prevH = Math.max(1, tmpSize.y);
 
-    const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking });
+    // Map view distance before 8-bit quantization. Keep the same curve across frames
+    // and leave black for the background, with nearer surfaces always brighter.
+    const depthMat = new THREE.ShaderMaterial({
+      toneMapped: false,
+      uniforms: { focusDistance: { value: 1 } },
+      fragmentShader: `
+        uniform float focusDistance;
+        void main() {
+          float relativeDepth = 1.0 / (gl_FragCoord.w * focusDistance);
+          float gray = 0.5 - atan(5.0 * (relativeDepth - 1.1)) / 3.14159265;
+          gl_FragColor = vec4(vec3(gray), 1.0);
+        }
+      `,
+    });
     const outCanvas = document.createElement("canvas");
     outCanvas.width = outW;
     outCanvas.height = outH;
@@ -1555,6 +1568,7 @@ function createStudioGL(glCanvas) {
       camera.aspect = outW / Math.max(1, outH);
       applyCameraPose(pose);
       const camDist = camera.position.distanceTo(lookTarget);
+      depthMat.uniforms.focusDistance.value = Math.max(camDist, 0.001);
       camera.near = Math.max(0.25, camDist * 0.25);
       camera.far = Math.max(6.5, camDist * 2.4);
       camera.updateProjectionMatrix();
