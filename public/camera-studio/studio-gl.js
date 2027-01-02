@@ -1,33 +1,91 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
-const XBOT_LOCAL_URL = "./assets/xbot.glb";
-const XBOT_CDN_URL = "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/models/gltf/Xbot.glb";
-
-let cachedXbotPromise = null;
-function loadXbotGLTF() {
-  if (cachedXbotPromise) return cachedXbotPromise;
-  const loader = new GLTFLoader();
-  cachedXbotPromise = new Promise((resolve, reject) => {
-    loader.load(
-      XBOT_LOCAL_URL,
-      (gltf) => resolve(gltf),
-      undefined,
-      () => {
-        loader.load(XBOT_CDN_URL, (gltf) => resolve(gltf), undefined, reject);
+// Articulated studio figure. Coordinates are centimetres in a neutral T-pose.
+function buildStudioFigure(body, joint) {
+  const model = new THREE.Group();
+  model.rotation.y = Math.PI;
+  model.scale.setScalar(0.0118);
+  const bones = {};
+  const sphere = new THREE.SphereGeometry(1, 20, 14);
+  const visor = new THREE.MeshStandardMaterial({ color: 0x303944, roughness: 0.32, metalness: 0.2 });
+  function bone(parent, name, x, y, z = 0) {
+    const b = new THREE.Bone();
+    b.name = name;
+    b.position.set(x, y, z);
+    parent.add(b);
+    bones[name] = b;
+    return b;
+  }
+  function part(parent, geometry, material, x, y, z) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+  function oval(parent, mat, x, y, z, w, h, d) {
+    const mesh = part(parent, sphere, mat, x, y, z);
+    mesh.scale.set(w, h, d);
+    return mesh;
+  }
+  function shell(parent, profile, depth, rotation = 0) {
+    const curve = new THREE.SplineCurve(profile.map(([y, r]) => new THREE.Vector2(r, y)));
+    const geometry = new THREE.LatheGeometry(curve.getPoints(24), 24);
+    const mesh = part(parent, geometry, body, 0, 0, 0);
+    mesh.rotation.z = rotation;
+    mesh.scale.z = depth;
+  }
+  const hips = bone(model, "Hips", 0, 99, 2);
+  oval(hips, body, 0, 2, -1, 15.6, 11.4, 10.8);
+  const waist = bone(hips, "Spine", 0, 9);
+  oval(waist, joint, 0, 4, 0, 11.6, 9, 8.8);
+  const spine = bone(waist, "Spine1", 0, 8);
+  shell(spine, [[-2,0],[-1,10],[2,12.6],[15,16.2],[23,18],[28,16],[31,7],[32,0]], 0.63);
+  const chest = bone(spine, "Spine2", 0, 22);
+  const neck = bone(chest, "Neck", 0, 9);
+  oval(neck, joint, 0, 3, 0, 5.4, 7.5, 5.4);
+  const head = bone(neck, "Head", 0, 7, 0.8);
+  shell(head, [[-1,0],[0,4],[5,7.4],[12,9.1],[18,8.2],[22,5.3],[23.5,0]], 1.11);
+  oval(head, visor, 0, 11, 8.5, 6.6, 2.1, 2.25);
+  oval(head, body, 0, 7.3, 9, 1.45, 2.3, 2);
+  for (const side of ["Left", "Right"]) {
+    const s = side === "Left" ? 1 : -1;
+    const shoulder = bone(chest, side + "Shoulder", s * 7, 3);
+    const arm = bone(shoulder, side + "Arm", s * 12, 0);
+    oval(arm, joint, 0, 0, 0, 6, 6, 6);
+    shell(arm, [[2,0],[3,5],[8,5.7],[18,5.1],[28,3.9],[29,0]], 0.94, -s * Math.PI / 2);
+    const fore = bone(arm, side + "ForeArm", s * 31, 0);
+    oval(fore, joint, 0, 0, 0, 3.85, 3.85, 3.85);
+    shell(fore, [[1,0],[2,3.6],[7,4.55],[19,3.45],[25,2.65],[26,0]], 0.93, -s * Math.PI / 2);
+    const hand = bone(fore, side + "Hand", s * 27, 0);
+    oval(hand, joint, 0, 0, 0, 2.7, 2.7, 2.7);
+    oval(hand, body, s * 5, 0, 0, 5.8, 2, 4.1);
+    for (const [i, finger] of ["Index","Middle","Ring","Pinky"].entries()) {
+      let parent = hand;
+      for (let j = 1; j <= 3; j++) {
+        const len = [2.45,2.7,2.4,1.92][i];
+        parent = bone(parent, side + "Hand" + finger + j, s * (j === 1 ? 9 : len), 0, j === 1 ? 2.55 - i * 1.7 : 0);
+        oval(parent, body, s * len / 2, 0, 0, len * 0.76, 0.79, 0.8);
       }
-    );
-  }).catch((err) => {
-    cachedXbotPromise = null;
-    throw err;
-  });
-  return cachedXbotPromise;
+    }
+    const thumb = bone(hand, side + "HandThumb1", 3 * s, -0.6, 3);
+    oval(thumb, body, 1.6 * s, 0, 0.7, 2.8, 1.3, 1.4);
+    oval(bone(thumb, side + "HandThumb2", 3 * s, 0, 1.6), body, 1.5 * s, 0, 0, 2.55, 1.1, 1.1);
+    const thigh = bone(hips, side + "UpLeg", s * 8.6, -3);
+    oval(thigh, joint, 0, 0, 0, 7.1, 7.1, 7.1);
+    shell(thigh, [[-42,0],[-41,5.3],[-31,6.2],[-16,8.5],[-7,8.1],[-4,6.2],[-3,0]], 1.11);
+    const leg = bone(thigh, side + "Leg", 0, -44);
+    oval(leg, joint, 0, 0, 0, 5.1, 5.1, 5.4);
+    shell(leg, [[-42,0],[-41,3.6],[-29,4.1],[-13,6.25],[-5,5.4],[-3,4.7],[-2,0]], 1.04);
+    const foot = bone(leg, side + "Foot", 0, -44);
+    oval(foot, joint, 0, 0, 0, 3.7, 3.7, 3.7);
+    oval(foot, body, 0, -3.7, 5.5, 5.25, 4.3, 12.2);
+    bone(foot, side + "ToeBase", 0, 0, 15);
+  }
+  return { model, bones };
 }
 
-// Official MIT-licensed Three.js Xbot.glb styled as a sleek matte light-gray studio art mannequin
-// with 5 calibrated skeleton poses (Neutral / Hands on Hips / Arms Crossed / Contrapposto / Sitting).
 function createRiggedMannequin(onReady, opts = {}) {
   const withPlinth = opts.withPlinth !== false;
   const root = new THREE.Group();
@@ -65,30 +123,17 @@ function createRiggedMannequin(onReady, opts = {}) {
   });
 
   const groundY = withPlinth ? 0.05 : 0.0;
-  let modelRoot = null;
-  let neutralBaseY = groundY;
-  let baseHipsY = 103.991;
+  const { model: modelRoot, bones } = buildStudioFigure(clayBodyMat, clayJointMat);
+  const baseHipsY = bones.Hips.position.y;
   let soleOffset = null;
-  const bones = {};
   const tmpVec = new THREE.Vector3();
   let currentPose = opts.initialPose || "neutral";
 
   const CLIP_NAMES = ["agree", "headShake", "idle", "run", "sad_pose", "sneak_pose", "walk"];
-  let mixer = null;
-  const actions = {};
   let activeMotionId = "none";
-  let activeAction = null;
-
-  function stopAllMotionActions() {
-    Object.values(actions).forEach((act) => {
-      act.stop();
-      act.setEffectiveWeight(0);
-    });
-    activeAction = null;
-  }
 
   function getBone(shortName) {
-    return bones[`mixamorig:${shortName}`] || bones[`mixamorig${shortName}`] || bones[shortName] || null;
+    return bones[shortName];
   }
 
   function setRot(name, x = 0, y = 0, z = 0) {
@@ -96,20 +141,22 @@ function createRiggedMannequin(onReady, opts = {}) {
     if (b) b.rotation.set(x, y, z, "XYZ");
   }
 
-  function getLowestBoneWorldY(names) {
+  function getLowestBoneY(names) {
     let minY = Infinity;
     for (const n of names) {
       const b = getBone(n);
       if (b) {
         b.getWorldPosition(tmpVec);
+        // Measure in the figure's frame so elevated or resized extras keep their footing.
+        root.worldToLocal(tmpVec);
         if (tmpVec.y < minY) minY = tmpVec.y;
       }
     }
     return minY;
   }
 
-  function getLowestFootWorldY() {
-    return getLowestBoneWorldY(["LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"]);
+  function getLowestFootY() {
+    return getLowestBoneY(["LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"]);
   }
 
   const EXTRA_POSES = {
@@ -269,7 +316,7 @@ function createRiggedMannequin(onReady, opts = {}) {
       b.rotation.set(0, 0, 0, "XYZ");
     }
     const hips = getBone("Hips");
-    if (hips) hips.position.set(0, baseHipsY, 2.076);
+    if (hips) hips.position.set(0, baseHipsY, 2);
   }
 
   // Subtle finger curl so hands look graceful and natural (not stiff flat paddles)
@@ -287,14 +334,10 @@ function createRiggedMannequin(onReady, opts = {}) {
     }
   }
 
-  // Exact FK-calibrated bone-space poses for Xbot (local +Z = front, LeftArm = +X, RightArm = -X)
+  // Local bone-space poses (local +Z = front, LeftArm = +X, RightArm = -X)
   function applyPose(poseId = "neutral") {
     currentPose = poseId;
-    if (activeMotionId !== "none") {
-      activeMotionId = "none";
-      stopAllMotionActions();
-    }
-    if (!modelRoot) return;
+    activeMotionId = "none";
     resetAllBones();
 
     if (poseId === "hips") {
@@ -376,7 +419,7 @@ function createRiggedMannequin(onReady, opts = {}) {
     } else if (poseId === "sitting") {
       // Seated pose for dining/cafe table & cockpit staging
       const hips = getBone("Hips");
-      if (hips) hips.position.set(0, baseHipsY - 40, 2.076);
+      if (hips) hips.position.set(0, baseHipsY - 40, 2);
       setRot("Spine", -0.05, 0, 0);
       setRot("Spine1", 0.02, 0, 0);
       setRot("Head", 0.02, 0, 0);
@@ -436,7 +479,7 @@ function createRiggedMannequin(onReady, opts = {}) {
     if (soleOffset !== null) {
       const def = EXTRA_POSES[poseId];
       if (def?.groundMode === "floor") {
-        const minBodyY = getLowestBoneWorldY([
+        const minBodyY = getLowestBoneY([
           "Hips", "Spine", "Spine2", "Head",
           "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg",
           "LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"
@@ -446,7 +489,7 @@ function createRiggedMannequin(onReady, opts = {}) {
           modelRoot.updateMatrixWorld(true);
         }
       } else {
-        const minFootY = getLowestFootWorldY();
+        const minFootY = getLowestFootY();
         if (isFinite(minFootY)) {
           modelRoot.position.y += groundY + soleOffset - minFootY;
           modelRoot.updateMatrixWorld(true);
@@ -455,131 +498,73 @@ function createRiggedMannequin(onReady, opts = {}) {
     }
   }
 
+  const motionBones = Object.values(bones);
+  let elapsed = 0;
+  let fadeDuration = 0;
+  let startRotations = [];
+  const startHips = new THREE.Vector3();
   function setMotion(motionId = "none", fadeSec = 0.35) {
-    const nextId = motionId && CLIP_NAMES.includes(motionId) ? motionId : "none";
-    activeMotionId = nextId;
-    if (!modelRoot || !mixer) return;
-
+    const nextId = CLIP_NAMES.includes(motionId) ? motionId : "none";
     if (nextId === "none") {
-      stopAllMotionActions();
       applyPose(currentPose);
       return;
     }
-
-    const nextAction = actions[nextId];
-    if (!nextAction) {
-      activeMotionId = "none";
-      stopAllMotionActions();
-      applyPose(currentPose);
-      return;
-    }
-
-    const hips = getBone("Hips");
-    if (hips) hips.position.set(0, baseHipsY, 2.076);
-    modelRoot.position.y = neutralBaseY;
-
-    nextAction.enabled = true;
-    nextAction.setEffectiveTimeScale(1);
-    nextAction.setEffectiveWeight(1);
-
-    if (activeAction && activeAction !== nextAction) {
-      nextAction.reset();
-      nextAction.play();
-      activeAction.crossFadeTo(nextAction, fadeSec, true);
-    } else {
-      nextAction.reset();
-      nextAction.play();
-    }
-    activeAction = nextAction;
+    startRotations = motionBones.map((b) => b.quaternion.clone());
+    startHips.copy(bones.Hips.position);
+    fadeDuration = Math.max(0, fadeSec);
+    elapsed = 0;
+    activeMotionId = nextId;
+    updateMotion(0);
   }
 
   function updateMotion(dt = 0) {
-    if (activeMotionId === "none" || !mixer || !activeAction) return;
-    if (dt > 0) mixer.update(dt);
+    if (activeMotionId === "none") return;
+    elapsed += dt;
+    const running = activeMotionId === "run";
+    const walking = activeMotionId === "walk";
+    const sneak = activeMotionId === "sneak_pose";
+    const sad = activeMotionId === "sad_pose";
+    const phase = elapsed * Math.PI * 2 * (running ? 1.48 : walking ? 0.94 : 0.29);
+    const breath = Math.sin(elapsed * 1.95);
+    const stride = (running ? 0.85 : walking ? 0.47 : 0) * Math.sin(phase);
+    resetAllBones();
+    curlFingers(running ? 0.92 : 0.27);
+    setRot("Hips", 0, -0.15 * stride, 0.035 * Math.cos(phase));
+    setRot("Spine", (running ? 0.24 : sneak ? 0.42 : sad ? 0.18 : 0.025) + 0.016 * breath, 0.3 * stride, 0);
+    setRot("Head", activeMotionId === "agree" ? 0.24 * Math.sin(elapsed * 6) : sad ? 0.47 : sneak ? -0.25 : -0.02,
+      activeMotionId === "headShake" ? 0.48 * Math.sin(elapsed * 6) : -0.13 * stride, 0);
+    for (const side of ["Left", "Right"]) {
+      const sign = side === "Left" ? 1 : -1;
+      const swing = sign * stride;
+      const knee = (running ? 1.45 : walking ? 0.63 : 0) * Math.max(0, sign * Math.cos(phase));
+      const crouch = sneak ? 0.72 : running ? 0.19 : 0.06;
+      setRot(side + "UpLeg", -swing - crouch - knee * 0.28, 0, sign * 0.04);
+      setRot(side + "Leg", 2 * crouch + knee, 0, 0);
+      setRot(side + "Foot", -crouch - knee * 0.48 + swing * 0.65, 0, -sign * 0.04);
+      setRot(side + "Arm", swing + (running ? 0.69 : 0.08), 0, -sign * (1.42 - breath * 0.025));
+      setRot(side + "ForeArm", 0, -sign * (running ? 1.47 : sneak ? 1.05 : 0.23 - 0.2 * swing), 0);
+    }
+    const t = fadeDuration ? Math.min(1, elapsed / fadeDuration) : 1;
+    if (t < 1) {
+      const blend = 1 - t * t * (3 - 2 * t);
+      motionBones.forEach((b, i) => b.quaternion.slerp(startRotations[i], blend));
+      bones.Hips.position.lerp(startHips, blend);
+    }
+    const flight = running ? 0.045 * Math.max(0, Math.abs(Math.sin(phase)) - 0.45) : 0;
+    modelRoot.position.y += groundY + soleOffset - getLowestFootY() + flight;
   }
 
-  function mountScene(clonedScene, animations = []) {
-    modelRoot = clonedScene;
-    // Rotate 180° around Y so Xbot's local +Z front faces our camera at -Z!
-    modelRoot.rotation.y = Math.PI;
-    modelRoot.scale.setScalar(1.18);
-
-    modelRoot.traverse((obj) => {
-      if (obj.isBone) {
-        bones[obj.name] = obj;
-      }
-      if (obj.isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-        const mName = (obj.material?.name || "").toLowerCase();
-        obj.material = mName.includes("joint") ? clayJointMat : clayBodyMat;
-      }
-    });
-
-    const hips = getBone("Hips");
-    if (hips) baseHipsY = hips.position.y;
-
-    // Subtle front-face visor & nose ridge on Head bone so front vs back-of-head is unambiguous
-    const headBone = getBone("Head");
-    if (headBone) {
-      const faceMat = new THREE.MeshStandardMaterial({
-        color: 0x2b313d,
-        roughness: 0.45,
-        metalness: 0.12
-      });
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(11.5, 2.8, 3.4), faceMat);
-      visor.position.set(0, 10.8, 10.6);
-      headBone.add(visor);
-
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.8, 2.8), clayJointMat);
-      nose.position.set(0, 7.2, 11.4);
-      headBone.add(nose);
-    }
-
-    root.add(modelRoot);
-    const savedPose = currentPose;
-    applyPose("neutral");
-
-    // Snap feet cleanly onto top of studio floor/pedestal and record sole bone offset
-    modelRoot.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(modelRoot);
-    if (isFinite(box.min.y)) {
-      modelRoot.position.y += groundY - box.min.y;
-      modelRoot.updateMatrixWorld(true);
-    }
-    neutralBaseY = modelRoot.position.y;
-    const neutralMinFootY = getLowestFootWorldY();
-    if (isFinite(neutralMinFootY)) {
-      soleOffset = neutralMinFootY - groundY;
-    }
-
-    mixer = new THREE.AnimationMixer(modelRoot);
-    for (const clip of animations || []) {
-      if (CLIP_NAMES.includes(clip.name)) {
-        const act = mixer.clipAction(clip);
-        act.enabled = true;
-        act.setEffectiveTimeScale(1);
-        act.setEffectiveWeight(0);
-        actions[clip.name] = act;
-      }
-    }
-
-    if (activeMotionId !== "none") {
-      setMotion(activeMotionId, 0);
-    } else if (savedPose !== "neutral") {
-      applyPose(savedPose);
-    }
-    onReady?.();
-  }
-
-  loadXbotGLTF()
-    .then((gltf) => {
-      mountScene(SkeletonUtils.clone(gltf.scene), gltf.animations || []);
-    })
-    .catch(() => {});
+  root.add(modelRoot);
+  const savedPose = currentPose;
+  applyPose("neutral");
+  const box = new THREE.Box3().setFromObject(modelRoot);
+  modelRoot.position.y += groundY - box.min.y;
+  soleOffset = getLowestFootY() - groundY;
+  applyPose(savedPose);
+  queueMicrotask(() => onReady?.());
 
   function getOpenPose2D(cam, width, height) {
-    if (!modelRoot || !root.visible) return null;
+    if (!root.visible) return null;
     root.updateMatrixWorld(true);
     const projectWorld = (wp) => {
       const p = wp.clone().project(cam);
@@ -990,6 +975,7 @@ function createPropInstance(spec, onAssetReady) {
       setMotion: (m, fadeSec = 0.35) => mq.setMotion?.(m || "none", fadeSec),
       getMotion: () => mq.getMotion?.() || "none",
       updateMotion: (dt) => mq.updateMotion?.(dt),
+      getOpenPose2D: mq.getOpenPose2D,
     };
   }
   let g;

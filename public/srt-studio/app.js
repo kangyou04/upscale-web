@@ -69,6 +69,10 @@ if (isEmbedded && sendLyricBtn) sendLyricBtn.hidden = false;
 // Lightweight 4-language UI sync from ?lang=
 const VOICE_I18N = {
   ko: {
+    voiceAccept: "음성 이용 조건과 모든 사용 제한에 동의합니다.",
+    voiceTerms: "약관 전문",
+    voiceRules: "미리듣기와 합성에는 Supertonic 3 이용 조건(제5조 및 부록 A)이 적용됩니다. AI 생성 음성임을 명시하고, 동의 없는 사칭이나 유해한 용도로 사용하지 마세요.",
+    voiceRequired: "음성을 사용하려면 먼저 이용 조건에 동의해 주세요.",
     pageTitle: "무료 AI 성우 · SRT 자막 추출 & 가사 자동 싱크 | Zero Work Studio",
     brandTitle: "성우 · 자막 원스텝",
     statusLocal: "기기 내 100% 로컬 WebGPU 처리",
@@ -112,6 +116,10 @@ const VOICE_I18N = {
     footerLinks: ["AI 사진 업스케일 · 누끼", "리릭 뮤직", "3D 입체 사진", "GIF · 동영상 변환", "3D 카메라 프롬프트", "3D 텍스트 · 로고", "개인정보처리방침"],
   },
   en: {
+    voiceAccept: "I agree to the voice terms and all use restrictions.",
+    voiceTerms: "Full terms",
+    voiceRules: "Supertonic 3 Section 5 and Attachment A apply to previews and synthesis. Clearly disclose AI-generated audio. No impersonation without consent or harmful use.",
+    voiceRequired: "Agree to the terms before previewing or generating audio.",
     pageTitle: "Free AI Voiceover, SRT Subtitle Extractor & Lyrics Sync | Zero Work Studio",
     brandTitle: "AI Voice & SRT",
     statusLocal: "100% Local In-Browser WebGPU",
@@ -190,6 +198,10 @@ const VOICE_I18N = {
     faqA3: "Yes. Click 'Send to Lyric Music' to transfer both the generated audio and SRT subtitles in one click",
   },
   ja: {
+    voiceAccept: "音声の利用条件とすべての利用制限に同意します。",
+    voiceTerms: "規約全文",
+    voiceRules: "試聴と音声合成には Supertonic 3 の第5条と付録Aが適用されます。AI生成音声であることを明示してください。同意のないなりすましや有害な利用は禁止です。",
+    voiceRequired: "音声を利用するには、先に利用条件に同意してください。",
     pageTitle: "無料 AI音声・SRT字幕抽出 & 歌詞自動同期 | Zero Work Studio",
     brandTitle: "AI音声・字幕",
     statusLocal: "端末内100%ローカルWebGPU処理",
@@ -268,6 +280,10 @@ const VOICE_I18N = {
     faqA3: "はい。「リリック動画へ送る」ボタンを押すと再アップロード不要でそのまま読み込まれます",
   },
   zh: {
+    voiceAccept: "我同意语音使用条款及全部使用限制。",
+    voiceTerms: "完整条款",
+    voiceRules: "试听和语音合成适用 Supertonic 3 第5条及附件A。请明确标注音频由 AI 生成。禁止未经同意冒充他人或用于有害目的。",
+    voiceRequired: "请先同意使用条款，再试听或生成语音。",
     pageTitle: "免费 AI 配音 · SRT 字幕提取与歌词自动对齐 | Zero Work Studio",
     brandTitle: "AI 配音 · 字幕",
     statusLocal: "设备端 100% 本地 WebGPU 处理",
@@ -694,21 +710,23 @@ previewAudio.addEventListener("error", () => setPreviewBtnState("idle"));
 ttsVoice.addEventListener("change", stopVoicePreview);
 ttsLang.addEventListener("change", stopVoicePreview);
 
-async function ensureTtsPipeline() {
+async function ensureTtsPipeline(signal) {
   if (ttsPipeline) return ttsPipeline;
   setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.enginePrep, 4);
   const { pipeline } = await loadTransformers();
+  signal.throwIfAborted();
   const canWebGpu = await hasWorkingWebGpu();
   const devices = canWebGpu ? ["webgpu", "wasm"] : ["wasm"];
   let lastErr = null;
   for (const device of devices) {
+    signal.throwIfAborted();
     try {
       setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.ttsLoading(device.toUpperCase()), 10);
       ttsPipeline = await pipeline("text-to-speech", SUPERTONIC_MODEL, {
         device,
         dtype: device === "webgpu" ? "fp16" : "fp32",
         progress_callback: (p) => {
-          if (p?.status === "progress" && typeof p.progress === "number") {
+          if (!signal.aborted && p?.status === "progress" && typeof p.progress === "number") {
             setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.ttsLoading(""), 10 + p.progress * 0.55);
           }
         },
@@ -751,7 +769,8 @@ function trimSilence(samples, threshold = 0.008, padSamples = 882) {
   return samples.subarray(Math.max(0, start - padSamples), Math.min(samples.length, end + padSamples));
 }
 
-async function synthesizeLineAudio(pipe, line, langMode, voiceUrl, steps, speed) {
+async function synthesizeLineAudio(pipe, line, langMode, voiceUrl, steps, speed, signal) {
+  signal.throwIfAborted();
   const segs = langMode === "ko-en" ? splitKoEnSegments(line) : [{ lang: langMode, text: line }];
   let sampleRate = 44100;
   if (segs.length === 1) {
@@ -760,18 +779,21 @@ async function synthesizeLineAudio(pipe, line, langMode, voiceUrl, steps, speed)
       num_inference_steps: steps,
       speed,
     });
+    signal.throwIfAborted();
     sampleRate = out.sampling_rate || 44100;
     const arr = out.audio instanceof Float32Array ? out.audio : Float32Array.from(out.audio);
     return { audio: arr, sampleRate };
   }
   const pieces = [];
   for (let i = 0; i < segs.length; i += 1) {
+    signal.throwIfAborted();
     const s = segs[i];
     const out = await pipe(`<${s.lang}>${s.text}</${s.lang}>`, {
       speaker_embeddings: voiceUrl,
       num_inference_steps: steps,
       speed,
     });
+    signal.throwIfAborted();
     sampleRate = out.sampling_rate || 44100;
     const raw = out.audio instanceof Float32Array ? out.audio : Float32Array.from(out.audio);
     pieces.push(trimSilence(raw));
@@ -789,11 +811,50 @@ async function synthesizeLineAudio(pipe, line, langMode, voiceUrl, steps, speed)
   return { audio: merged, sampleRate };
 }
 
+// Only voice previews and synthesis require acceptance. Transcription stays independent.
+const voiceTermsKey = "zws.supertonic3.openrail-2022-08-18.v1";
+const voiceAgreement = $("voice-agreement");
+const voiceError = $("voice-consent-error");
+try { voiceAgreement.checked = localStorage.getItem(voiceTermsKey) === "accepted"; } catch {}
+let voiceAccess = new AbortController();
+function syncVoiceAccess() {
+  voiceError.hidden = true;
+  voiceAgreement.removeAttribute("aria-invalid");
+  if (!voiceAgreement.checked) {
+    voiceAccess.abort();
+    stopVoicePreview();
+    ttsProgressWrap.hidden = true;
+  } else if (voiceAccess.signal.aborted) {
+    voiceAccess = new AbortController();
+  }
+}
+voiceAgreement.addEventListener("change", () => {
+  syncVoiceAccess();
+  try {
+    if (voiceAgreement.checked) localStorage.setItem(voiceTermsKey, "accepted");
+    else localStorage.removeItem(voiceTermsKey);
+  } catch {}
+});
+window.addEventListener("storage", (event) => {
+  if (event.key !== voiceTermsKey && event.key !== null) return;
+  voiceAgreement.checked = event.newValue === "accepted";
+  syncVoiceAccess();
+});
+function canUseVoice() {
+  if (voiceAgreement.checked) return true;
+  voiceError.hidden = false;
+  voiceAgreement.setAttribute("aria-invalid", "true");
+  voiceAgreement.focus();
+  return false;
+}
+
 previewVoiceBtn?.addEventListener("click", async () => {
   if (!previewAudio.paused) {
     stopVoicePreview();
     return;
   }
+  if (!canUseVoice()) return;
+  const { signal } = voiceAccess;
   const lang = ttsLang.value;
   const voice = ttsVoice.value;
   const speed = Number(ttsSpeed.value) || 1.05;
@@ -812,7 +873,8 @@ previewVoiceBtn?.addEventListener("click", async () => {
   runTtsBtn.disabled = true;
   setPreviewBtnState("loading");
   try {
-    const pipe = await ensureTtsPipeline();
+    const pipe = await ensureTtsPipeline(signal);
+    signal.throwIfAborted();
     const sampleMap = {
       ko: "안녕하세요, 이 목소리로 자연스럽게 읽어드립니다.",
       "ko-en": "안녕하세요, Zero Work Studio입니다.",
@@ -825,7 +887,8 @@ previewVoiceBtn?.addEventListener("click", async () => {
     const sampleText = sampleMap[lang] || sampleMap.ko;
     const voiceUrl = `https://huggingface.co/${SUPERTONIC_MODEL}/resolve/main/voices/${voice}.bin`;
     setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.previewGen(voice), 78);
-    const { audio: arr, sampleRate } = await synthesizeLineAudio(pipe, sampleText, lang, voiceUrl, 5, speed);
+    const { audio: arr, sampleRate } = await synthesizeLineAudio(pipe, sampleText, lang, voiceUrl, 5, speed, signal);
+    signal.throwIfAborted();
     const url = URL.createObjectURL(encodeWav(arr, sampleRate));
     cachePreviewUrl(cacheKey, url);
     previewAudio.src = url;
@@ -834,6 +897,7 @@ previewVoiceBtn?.addEventListener("click", async () => {
     await previewAudio.play();
   } catch (err) {
     setPreviewBtnState("idle");
+    if (signal.aborted) return;
     setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.previewErr(err?.message || err), 0);
   } finally {
     previewVoiceBtn.disabled = false;
@@ -841,8 +905,10 @@ previewVoiceBtn?.addEventListener("click", async () => {
   }
 });
 
-// 1-STEP: Synthesize each script line with Supertonic 2 -> Stitch WAV + Exact 0%-typo SRT
+// 1-STEP: Synthesize each script line with Supertonic 3 -> Stitch WAV + Exact 0%-typo SRT
 runTtsBtn.addEventListener("click", async () => {
+  if (!canUseVoice()) return;
+  const { signal } = voiceAccess;
   stopVoicePreview();
   const lines = ttsText.value
     .split(/\r?\n/)
@@ -857,7 +923,8 @@ runTtsBtn.addEventListener("click", async () => {
   if (previewVoiceBtn) previewVoiceBtn.disabled = true;
   const t0 = performance.now();
   try {
-    await ensureTtsPipeline();
+    await ensureTtsPipeline(signal);
+    signal.throwIfAborted();
 
     const lang = ttsLang.value;
     const voice = ttsVoice.value;
@@ -881,7 +948,9 @@ runTtsBtn.addEventListener("click", async () => {
         vDict.synthLine(voice, i + 1, lines.length),
         68 + (i / lines.length) * 30,
       );
-      const { audio: arr, sampleRate: sr } = await synthesizeLineAudio(ttsPipeline, line, lang, voiceUrl, steps, speed);
+      signal.throwIfAborted();
+      const { audio: arr, sampleRate: sr } = await synthesizeLineAudio(ttsPipeline, line, lang, voiceUrl, steps, speed, signal);
+      signal.throwIfAborted();
       sampleRate = sr;
       const dur = arr.length / sampleRate;
       chunks.push(arr);
@@ -918,6 +987,7 @@ runTtsBtn.addEventListener("click", async () => {
     trackEvent("voice_tts_complete", { voice, lang, lines: lines.length });
     mainAudio.play().catch(() => {});
   } catch (err) {
+    if (signal.aborted) return;
     setProgress(ttsProgressWrap, ttsStatusText, ttsProgressPct, ttsProgressFill, vDict.errPrefix(err?.message || err), 0);
   } finally {
     runTtsBtn.disabled = false;

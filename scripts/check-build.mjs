@@ -1,4 +1,5 @@
-import { access, readdir, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { access, readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,6 +13,7 @@ const requiredFiles = [
   "src/pages.mjs",
   "src/ort-version.mjs",
   "public/_headers",
+  "public/THIRD_PARTY_NOTICES.txt",
   "public/sw.js",
   "public/574ae50976ba710c0038b03675a356bc.txt",
   "public/css/tokens.css",
@@ -38,12 +40,16 @@ const requiredFiles = [
   "public/assets/icon-maskable-512.png",
   "public/assets/apple-touch-icon.png",
   "public/models/realesr-general-x4v3.onnx",
+  "public/models/face_detection_yunet_2023mar.onnx",
   "public/motion-gif/index.html",
   "public/motion-gif/frame-extractor.js",
   "public/depth-3d/index.html",
   "public/camera-studio/index.html",
+  "public/camera-studio/studio-gl.js",
   "public/3d-studio/index.html",
   "public/srt-studio/index.html",
+  "public/srt-studio/style.css",
+  "public/srt-studio/app.js",
   "public/lyric-music/index.html",
   "public/ideogram-studio/index.html",
 ];
@@ -70,6 +76,11 @@ async function checkDirectoryAssetLimits(dir) {
 }
 
 await checkDirectoryAssetLimits(path.join(root, "public"));
+
+const yunet = await readFile(path.join(root, "public/models/face_detection_yunet_2023mar.onnx"));
+if (createHash("sha256").update(yunet).digest("hex") !== "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4") {
+  throw new Error("YuNet model does not match the audited OpenCV release");
+}
 
 const modelStat = await stat(path.join(root, "public/models/realesr-general-x4v3.onnx"));
 if (modelStat.size < 4_000_000 || modelStat.size >= CF_ASSET_LIMIT_BYTES) {

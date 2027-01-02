@@ -1943,7 +1943,7 @@ test("v2 mobile UX, 6 convenience features, Dark Mode legal/advertise, 3D Camera
   const privHtml = await (await worker.fetch(new Request("https://upscale.example.com/privacy"), ENV)).text();
   assert.ok(privHtml.includes("SHA-256") && privHtml.includes("Google Cloud Run"));
   const licHtml = await (await worker.fetch(new Request("https://upscale.example.com/licenses"), ENV)).text();
-  assert.ok(licHtml.includes("Open RAIL-M") && licHtml.includes("AGPL-3.0"));
+  assert.ok(licHtml.includes("Open RAIL-M") && licHtml.includes("OpenCV YuNet") && licHtml.includes("RestoreFormer++"));
 
   // 3. CSS zero-flicker theme switch, bottom sheet, and >=44px mobile controls
   const appCss = fs.readFileSync(path.join(pubDir, "css", "app.css"), "utf8");
@@ -1957,4 +1957,123 @@ test("v2 mobile UX, 6 convenience features, Dark Mode legal/advertise, 3D Camera
     const src = fs.readFileSync(path.join(pubDir, rel), "utf8");
     assert.ok(src.includes("zws-visibility"), `${rel} missing zws-visibility iframe pause support`);
   }
+});
+
+test("license compliance audit: verbatim notices file, collapsible /licenses disclaimers, Supertonic Open RAIL-M, YuNet and RestoreFormer++, and single footer link", async () => {
+  const pubDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
+
+  // 1. /THIRD_PARTY_NOTICES.txt exists with verbatim license texts, exact copyright holders, and zero server/GPU internals
+  const noticesPath = path.join(pubDir, "THIRD_PARTY_NOTICES.txt");
+  assert.ok(fs.existsSync(noticesPath), "public/THIRD_PARTY_NOTICES.txt must exist");
+  const notices = fs.readFileSync(noticesPath, "utf8");
+  for (const required of [
+    "BSD 3-Clause License",
+    "Copyright (c) 2021, Xintao Wang",
+    "MIT License",
+    "Copyright (c) Microsoft Corporation",
+    "three.js authors",
+    "Frederik De Bleser",
+    "Vanilagy",
+    "Matt DesLauriers",
+    "Prama LLC",
+    "OpenAI",
+    "Apache License",
+    "Copyright (c) 2020 Shiqi Yu",
+    "BigScience Open RAIL-M License",
+    "Copyright (c) 2026 Supertone Inc.",
+    "Attachment A",
+    "machine generated",
+    "OpenCV YuNet",
+    "Shiqi Yu",
+    "RestoreFormer++",
+    "restoreformer_plus_plus.onnx",
+    "WITHOUT WARRANTY OF ANY KIND",
+  ]) {
+    assert.ok(notices.includes(required), `THIRD_PARTY_NOTICES.txt missing mandatory text: ${required}`);
+  }
+  for (const forbidden of ["Cloud Run", "Modal", "NVIDIA L4", "Kandinsky", "BiRefNet", "FLUX", "YOLOFace", "yoloface_8n", "AGPL-3.0", "GFPGAN", "THL A29"]) {
+    assert.ok(!notices.includes(forbidden), `THIRD_PARTY_NOTICES.txt must not expose internal/server-only term: ${forbidden}`);
+  }
+
+  // 2. /licenses page includes collapsible <details> disclaimers, /THIRD_PARTY_NOTICES.txt link, mandatory notices, and zero server/GPU explanations
+  const licRes = await worker.fetch(new Request("https://upscale.example.com/licenses"), ENV);
+  assert.equal(licRes.status, 200);
+  const licHtml = await licRes.text();
+  assert.ok(licHtml.includes('href="/THIRD_PARTY_NOTICES.txt"'), "/licenses must link to /THIRD_PARTY_NOTICES.txt");
+  assert.equal((licHtml.match(/<details class="license-details">/g) || []).length, 4, "/licenses must have 4 collapsible license detail blocks");
+  for (const required of [
+    "Real-ESRGAN",
+    "Xintao Wang",
+    "ONNX Runtime Web",
+    "Microsoft Corporation",
+    "Supertonic 3",
+    "Supertone Inc.",
+    "Attachment A",
+    "OpenCV YuNet",
+    "Shiqi Yu",
+    "RestoreFormer++",
+    "restoreformer_plus_plus.onnx",
+    "WITHOUT WARRANTY",
+  ]) {
+    assert.ok(licHtml.includes(required), `/licenses missing mandatory notice: ${required}`);
+  }
+  for (const forbidden of ["Cloud Run", "Modal", "NVIDIA L4", "Kandinsky", "BiRefNet", "FLUX", "YOLOFace", "yoloface_8n", "AGPL-3.0", "GFPGAN", "THL A29"]) {
+    assert.ok(!licHtml.includes(forbidden), `/licenses must not expose internal/server-only term: ${forbidden}`);
+  }
+
+  // 3. Homepage footer preserves exactly ONE /licenses link across all 4 languages
+  for (const route of ["/", "/en", "/ja", "/zh"]) {
+    const html = await (await worker.fetch(new Request(`https://upscale.example.com${route}`), ENV)).text();
+    const footerMatch = html.match(/<footer[\s\S]*?<\/footer>/i);
+    assert.ok(footerMatch, `${route} missing <footer>`);
+    const licenseLinks = footerMatch[0].match(/href="\/licenses"/g) || [];
+    assert.equal(licenseLinks.length, 1, `${route} footer must contain exactly 1 /licenses link`);
+  }
+});
+
+test("voice terms retain the audited Open RAIL-M text and apply to synthesis and previews", async () => {
+  const { createHash } = await import("node:crypto");
+  const asset = (name) => fs.readFileSync(new URL("../public/" + name, import.meta.url), "utf8");
+  const txt = asset("THIRD_PARTY_NOTICES.txt").replaceAll("\r\n", "\n");
+  const rail = txt.slice(txt.indexOf("BigScience Open RAIL-M License\ndated")).trim();
+  assert.equal(createHash("sha256").update(rail).digest("hex"), "9040da0651f9f3fce79fee16dd7e646a7714d9b211fc6ad637692466fd25150c");
+  const app = asset("srt-studio/app.js");
+  assert.equal((app.match(/voiceAccept:/g) || []).length, 4);
+  for (const button of ["previewVoiceBtn?", "runTtsBtn"]) {
+    const start = app.indexOf(button + '.addEventListener("click"');
+    const init = app.indexOf("await ensureTtsPipeline(signal)", start);
+    assert.ok(start >= 0 && init > start);
+    assert.ok(app.slice(start, init).includes("if (!canUseVoice()) return;"));
+  }
+  assert.match(asset("srt-studio/index.html"), /id="voice-agreement" type="checkbox" required/);
+  assert.ok(asset("srt-studio/index.html").includes("/THIRD_PARTY_NOTICES.txt"));
+});
+
+test("YuNet cell decoding and FFHQ alignment preserve landmark coordinates", async () => {
+  const { decodeYuNet, faceTransform } = await import("../public/js/face-restorer.js");
+  const points = [0,0, 2,0, 1,1, 0,2, 2,2];
+  const boxes = decodeYuNet([1], [0.81], [1,1,0,0], points, 16, 640, 4, 2, 0.5);
+  assert.equal(boxes.length, 1);
+  assert.equal(boxes[0].x1, 8);
+  assert.deepEqual(boxes[0].landmarks[1], [56, -4]);
+  assert.equal(decodeYuNet([1], [0.1], [1,1,0,0], points, 16, 640, 0, 0, 0.5).length, 0);
+  assert.equal(faceTransform(Array(5).fill([1, 1])), null);
+  const target = [[193,240],[319,240],[256,314],[202,371],[313,371]];
+  const rotated = target.map(([x,y]) => [800 - y * 2, x * 2 + 40]);
+  const [a,b,c,d,e,f] = faceTransform(rotated);
+  rotated.forEach(([x,y], i) => {
+    assert.ok(Math.abs(a*x+c*y+e-target[i][0]) < 1e-6);
+    assert.ok(Math.abs(b*x+d*y+f-target[i][1]) < 1e-6);
+  });
+});
+
+test("shipped camera uses the native rig and Modal packages its MIT license", () => {
+  const root = new URL("../", import.meta.url);
+  const source = (name) => fs.readFileSync(new URL(name, root), "utf8");
+  assert.ok(!fs.existsSync(new URL("public/camera-studio/assets/xbot.glb", root)));
+  assert.doesNotMatch(source("public/camera-studio/studio-gl.js"), /xbot|mixamo/i);
+  assert.match(source("public/camera-studio/studio-gl.js"), /getOpenPose2D: mq.getOpenPose2D/);
+  assert.doesNotMatch(source("public/js/face-restorer.js"), /yoloface|gfpgan/i);
+  assert.match(source("modal-kandinsky/modal_app.py"), /cloudrun-kandinsky" \/ "LICENSE"/);
+  assert.match(source("cloudrun-kandinsky/LICENSE"), /MIT License/);
 });

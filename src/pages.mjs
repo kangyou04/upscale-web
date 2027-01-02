@@ -2549,23 +2549,102 @@ export function renderLegalPage({ kind, origin, env }) {
       </div>`
     : `
       <h1>오픈소스 라이선스 고지</h1>
-      <p class="lead">브라우저로 직접 배포되거나 라이선스상 필수 고지 의무가 있는 오픈소스 소프트웨어 및 가중치만 고지합니다.</p>
+      <p class="lead">법적 고지 의무가 있는 오픈소스 소프트웨어 및 AI 모델의 저작권, 라이선스 원문, 면책 조항 및 필수 이용 제한 조건입니다.</p>
+      <div class="license-notice-bar">
+        <a class="btn btn--secondary" href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">라이선스 및 제3자 고지문 보기 (THIRD_PARTY_NOTICES.txt)</a>
+      </div>
       <div class="legal-rows">
         <article class="legal-card">
-          <h3>로컬 초해상도 가중치 — BSD-3-Clause</h3>
-          <p>Copyright (c) 2021, Xintao Wang. All rights reserved. 브라우저 내 로컬 업스케일에 사용된 가중치는 BSD-3-Clause 라이선스 조건에 따라 저작권을 고지합니다.</p>
+          <h3>1. BSD-3-Clause — Real-ESRGAN</h3>
+          <ul class="license-list">
+            <li><strong>Real-ESRGAN</strong> (<code>realesr-general-x4v3.onnx</code>, <code>RealESRGAN_x4plus_anime_6B.onnx</code>) — Copyright (c) 2021, Xintao Wang. All rights reserved.</li>
+          </ul>
+          <details class="license-details">
+            <summary>라이선스 원문 및 면책 조항 보기 (BSD-3-Clause)</summary>
+            <pre class="license-pre">BSD 3-Clause License
+
+Copyright (c) 2021, Xintao Wang
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
+          </details>
         </article>
+
         <article class="legal-card">
-          <h3>브라우저 오픈소스 라이브러리 — MIT License / Apache-2.0</h3>
-          <p>ONNX Runtime Web, Three.js, opentype.js, mp4-muxer, gifenc, Transformers.js 등 브라우저에서 직접 실행되는 오픈소스 모듈은 각 원저작자의 MIT License 또는 Apache-2.0 라이선스 조건을 따릅니다.</p>
+          <h3>2. MIT License</h3>
+          <ul class="license-list">
+            <li><strong>ONNX Runtime Web</strong> (<code>onnxruntime-web</code>) — Copyright (c) Microsoft Corporation</li>
+            <li><strong>OpenCV YuNet</strong> — Copyright (c) 2020 Shiqi Yu &lt;shiqi.yu@gmail.com&gt;</li>
+            <li><strong>Three.js</strong> (<code>three</code>) — Copyright (c) 2010-2024 three.js authors</li>
+            <li><strong>opentype.js</strong> — Copyright (c) 2020 Frederik De Bleser</li>
+            <li><strong>mp4-muxer</strong> — Copyright (c) 2023 Vanilagy</li>
+            <li><strong>gifenc</strong> — Copyright (c) 2017 Matt DesLauriers</li>
+            <li><strong>BEN2</strong> (<code>BEN2-ONNX</code>, PramaLLC/BEN2) — Copyright (c) 2025 Prama LLC</li>
+            <li><strong>Whisper</strong> (<code>whisper-large-v3-turbo</code>) — Copyright (c) 2022 OpenAI</li>
+          </ul>
+          <details class="license-details">
+            <summary>라이선스 원문 및 면책 조항 보기 (MIT License)</summary>
+            <pre class="license-pre">MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre>
+          </details>
         </article>
+
         <article class="legal-card">
-          <h3>AI 음성 합성 가중치 — BigScience Open RAIL-M</h3>
-          <p>AI 성우 음성 합성 기능에 사용된 가중치는 BigScience Open RAIL-M 라이선스의 사용 제한(Use-based Restrictions) 조건이 적용됩니다.</p>
+          <h3>3. Apache License 2.0</h3>
+          <ul class="license-list">
+            <li><strong>Transformers.js</strong> (<code>@huggingface/transformers</code>) — Copyright Hugging Face</li>
+            <li><strong>LaMa</strong> (<code>LaMa-ONNX</code>, advimman/lama · Carve/LaMa-ONNX)</li>
+            <li><strong>ORMBG</strong> (<code>ormbg-ONNX</code>, schirrmacher/ormbg)</li>
+            <li><strong>Depth Anything V2 Small</strong> (<code>Depth-Anything-V2-Small</code>)</li>
+            <li><strong>RestoreFormer++</strong> (<code>restoreformer_plus_plus.onnx</code>)</li>
+          </ul>
+          <details class="license-details">
+            <summary>라이선스 조건 및 면책 조항 보기 (Apache-2.0)</summary>
+            <pre class="license-pre">Licensed under the Apache License, Version 2.0 (the "License"); you may not use these works except in compliance with the License. Full text is included in /THIRD_PARTY_NOTICES.txt and at https://www.apache.org/licenses/LICENSE-2.0
+
+Disclaimer of Warranty &amp; Limitation of Liability (Sections 7 &amp; 8):
+Unless required by applicable law or agreed to in writing, Licensor provides the Work on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. In no event and under no legal theory shall any Contributor be liable to You for damages arising as a result of this License or out of the use or inability to use the Work.</pre>
+          </details>
         </article>
+
         <article class="legal-card">
-          <h3>얼굴 영역 검출 보조 모델 — AGPL-3.0</h3>
-          <p>인물 얼굴 복원 기능의 얼굴 영역 검출 보조 모델에는 GNU AGPL-3.0 라이선스가 적용됩니다.</p>
+          <h3 id="voice-terms">4. BigScience Open RAIL-M — Supertonic 3</h3>
+          <ul class="license-list">
+            <li><strong>Supertonic 3</strong> (<code>open-world-group/Supertonic-3-ONNX</code> · 원본 <code>supertone-oss-archive/supertonic-3</code>) — Copyright (c) 2026 Supertone Inc.</li>
+          </ul>
+          <p><strong>이용자 필수 준수 사항 (제5조 · Attachment A):</strong> 본 음성 합성 모델 및 생성된 음성 출력물은 BigScience Open RAIL-M 사용 제한이 적용됩니다. 이용자는 관련 법령 위반, 미성년자 유해·악용, 타인에게 피해를 주는 허위정보·개인정보 생성, 명예훼손·괴롭힘, <strong>동의 없는 타인 사칭·딥페이크</strong>, 차별, 의료 자문, 법적 효력이 있는 자동 결정, <strong>AI(기계) 생성 콘텐츠임을 명시하지 않은 게시·유포</strong> 목적으로 사용할 수 없으며, 생성 결과물의 이용 책임은 이용자에게 있습니다.</p>
+          <details class="license-details">
+            <summary>주요 사용 제한 및 면책 조항 요약 (Open RAIL-M)</summary>
+            <pre class="license-pre">BigScience Open RAIL-M License (dated August 18, 2022) — Copyright (c) 2026 Supertone Inc.
+Full license text is provided in /THIRD_PARTY_NOTICES.txt.
+
+Attachment A — Use Restrictions (Sections 4, 5 &amp; 6):
+You agree not to use the Model or Derivatives of the Model (or Outputs contravening these terms):
+(a) In any way that violates any applicable national, federal, state, local or international law or regulation;
+(b) For the purpose of exploiting, harming or attempting to exploit or harm minors in any way;
+(c) To generate or disseminate verifiably false information and/or content with the purpose of harming others;
+(d) To generate or disseminate personal identifiable information that can be used to harm an individual;
+(e) To generate or disseminate information and/or content and place it in any context without expressly and intelligibly disclaiming that the information and/or content is machine generated;
+(f) To defame, disparage or otherwise harass others;
+(g) To impersonate or attempt to impersonate (e.g. deepfakes) others without their consent;
+(h) For fully automated decision making that adversely impacts an individual's legal rights or creates/modifies a binding obligation;
+(i)-(k) Discrimination or exploitation of vulnerable groups based on social behavior or legally protected characteristics;
+(l) To provide medical advice and medical results interpretation;
+(m) For administration of justice, law enforcement, immigration or asylum profiling.
+
+Disclaimer (Sections 9 &amp; 10): Provided on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND; Contributors shall not be liable for any damages arising out of the use or inability to use the Model.</pre>
+          </details>
         </article>
       </div>`;
 

@@ -61,7 +61,7 @@
           <button type="button" class="source-tab" data-source="upload" data-i18n="tabUpload" role="tab" aria-selected="false">내 음원·영상 자막 추출</button>
         </div>
 
-        <!-- Source A: Supertonic 2 One-Step Voice + Exact SRT -->
+        <!-- Source A: Supertonic 3 One-Step Voice + Exact SRT -->
         <div id="pane-tts" class="source-pane">
           <div class="field">
             <div class="field-head">
@@ -120,6 +120,17 @@
               <span><span data-i18n="ttsSpeedLabel">속도</span> (<span id="tts-speed-val" class="mono">1.05x</span>)</span>
               <input id="tts-speed" type="range" min="0.8" max="1.25" step="0.05" value="1.05">
             </label>
+          </div>
+
+          <div class="voice-consent">
+            <div class="voice-consent-line">
+              <label><input id="voice-agreement" type="checkbox" required autocomplete="off" aria-describedby="voice-rules">
+                <span data-i18n="voiceAccept">음성 이용 조건과 모든 사용 제한에 동의합니다.</span>
+              </label>
+              <a href="/THIRD_PARTY_NOTICES.txt#:~:text=4.%20BigScience" target="_blank" rel="noopener" data-i18n="voiceTerms">약관 전문</a>
+            </div>
+            <p id="voice-rules" data-i18n="voiceRules">미리듣기와 합성에는 Supertonic 3 이용 조건(제5조 및 부록 A)이 적용됩니다. AI 생성 음성임을 명시하고, 동의 없는 사칭이나 유해한 용도로 사용하지 마세요.</p>
+            <p id="voice-consent-error" role="alert" hidden data-i18n="voiceRequired">음성을 사용하려면 먼저 이용 조건에 동의해 주세요.</p>
           </div>
 
           <button type="button" id="run-tts-btn" class="btn-primary btn-full" data-i18n="runTtsBtn">음성 + SRT 자막 한 번에 생성</button>

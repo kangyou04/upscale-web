@@ -45,6 +45,10 @@ image = (
         "torchvision>=0.25,<1",
         "transformers>=5.20,<6",
     )
+    .add_local_file(
+        str(Path(__file__).resolve().parents[1] / "cloudrun-kandinsky" / "LICENSE"),
+        remote_path="/app/LICENSE",
+    )
     .add_local_dir(
         str(Path(__file__).resolve().parents[1] / "cloudrun-kandinsky" / "kandinsky_image_sr"),
         remote_path="/app/kandinsky_image_sr",
