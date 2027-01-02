@@ -1633,4 +1633,23 @@ test("step 10 final full-site integrity: all 46 sitemap URLs, zero non-KO SSR Ha
   assert.equal(inPayload.host, "upscale.example.com");
   assert.equal(inPayload.keyLocation, `https://upscale.example.com/${INDEXNOW_KEY}.txt`);
   assert.equal(inPayload.urlList.length, 46);
+
+  // 10. DropLink 3-language (KO/EN/JA) auto-sliding banner config & copy order integrity
+  const { SPONSOR_SLOTS } = await import("../public/js/sponsors.js");
+  for (const key of ["top", "main", "camera"]) {
+    const slot = SPONSOR_SLOTS[key];
+    assert.equal(slot.enabled, true, `DropLink sponsor slot "${key}" must be enabled`);
+    assert.equal(slot.url, "https://droplink.keywordon.workers.dev/");
+    assert.deepEqual(
+      slot.slides.map((s) => s.lang),
+      ["ko", "en", "ja"],
+      `Slot "${key}" must auto-slide through KO, EN, JA`,
+    );
+    const koTitle = slot.slides[0].title;
+    assert.ok(
+      koTitle.indexOf("SNS 크리에이터 라운지") >= 0 &&
+        koTitle.indexOf("실시간 AI 초대장") > koTitle.indexOf("SNS 크리에이터 라운지"),
+      `KO title in "${key}" must place SNS 크리에이터 라운지 before 실시간 AI 초대장`,
+    );
+  }
 });

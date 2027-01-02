@@ -1,108 +1,106 @@
-// Zero Work Studio — Direct Sponsor / Affiliate Banner Manager
-// 스폰서나 제휴 배너를 켜려면 아래 해당 슬롯의 enabled를 true로 바꾸고 title/desc/cta/url을 입력하면 즉시 반영됩니다.
-// 모든 클릭은 Umami Cloud의 `sponsor_click` 이벤트(slot, sponsorId)로 자동 집계됩니다.
+// Zero Work Studio — Direct Sponsor / House Promo Banner Manager
+// DropLink 3개국어(KO · EN · JA) 3D 플립(뒤집기) 배너 및 스폰서 슬롯 관리
+// 모든 클릭은 Umami Cloud의 `sponsor_click` 이벤트(slot, sponsorId, lang, url)로 자동 집계됩니다.
+
+const DROPLINK_URL = "https://droplink.keywordon.workers.dev/";
+
+const DROPLINK_SLIDES_TOP = [
+  {
+    lang: "ko",
+    title: "글로벌 SNS 크리에이터 라운지 & 실시간 AI 초대장",
+    desc: "6대 채널 공구·협찬 매칭 + 피클·버드·뮤즈 공식 초대장",
+    cta: "바로가기 ↗",
+  },
+  {
+    lang: "en",
+    title: "Global SNS Creator Lounge & Live AI Invite List",
+    desc: "6-channel brand collab hub + verified Pickle · Bird · Muse invites",
+    cta: "Open ↗",
+  },
+  {
+    lang: "ja",
+    title: "SNSクリエイターラウンジ＆リアルタイムAI招待枠",
+    desc: "6大SNSコラボ・PR案件マッチング＋公式AI招待リンク共有",
+    cta: "今すぐ見る ↗",
+  },
+];
+
+const DROPLINK_SLIDES_CARD = [
+  {
+    lang: "ko",
+    title: "글로벌 SNS 크리에이터 라운지 & 실시간 AI 초대장",
+    desc: "X·인스타·스레드·유튜브·틱톡·블로그 공구·협찬 매칭 + 피클·네이버 버드·메타 뮤즈 공식 초대장 실시간 공유",
+    chips: ["6대 SNS 채널", "브랜드 공구·협찬", "Live Verified 초대장", "불량업체 신고 보호"],
+    cta: "DropLink 바로가기 ↗",
+  },
+  {
+    lang: "en",
+    title: "Global SNS Creator Lounge & Live AI Invite Drops",
+    desc: "Direct brand sponsorships & group-buy matching across 6 SNS channels plus verified Pickle, Bird & Muse invite links.",
+    chips: ["6 SNS Channels", "Brand Collab", "Live Verified Invites", "Creator Safety Board"],
+    cta: "Open DropLink ↗",
+  },
+  {
+    lang: "ja",
+    title: "グローバルSNSクリエイターラウンジ＆リアルタイムAI招待枠",
+    desc: "X・Instagram・Threads・YouTube・TikTokのPR・コラボ案件マッチング＋Pickle・Bird・Muse公式招待リンク共有",
+    chips: ["6大SNS対応", "PR・コラボ案件", "公式招待リスト", "悪質業者通報"],
+    cta: "DropLinkを開く ↗",
+  },
+];
 
 export const SPONSOR_SLOTS = {
   top: {
-    enabled: false,
-    id: "sponsor-top-01",
-    badge: "Sponsored",
-    title: "AI 영상 생성 파트너 — 4K 시네마틱 비디오 바로 만들기",
-    desc: "무료 크레딧으로 텍스트·이미지를 5초 만에 고화질 AI 영상으로 변환해 보세요.",
-    cta: "무료 체험 ↗",
-    i18n: {
-      en: {
-        title: "AI Video Partner — Create 4K Cinematic Videos Instantly",
-        desc: "Turn your upscaled photos and 3D compositions into 4K AI videos in seconds.",
-        cta: "Try Free ↗",
-      },
-      ja: {
-        title: "AI動画生成パートナー — 4Kシネマティック動画を即作成",
-        desc: "高画質化した画像や3D構図から数秒で4K AI動画を作成できます。",
-        cta: "無料体験 ↗",
-      },
-      zh: {
-        title: "AI 视频合作伙伴 — 立即制作 4K 电影级视频",
-        desc: "使用免费额度，几秒内将高清图片与 3D 构图转换为 4K AI 视频。",
-        cta: "免费体验 ↗",
-      },
-    },
-    url: "https://upscale-8yz.pages.dev/advertise",
-    imageUrl: "",
+    enabled: true,
+    id: "droplink-top-01",
+    brand: "DropLink",
+    badge: "PARTNER",
+    url: DROPLINK_URL,
+    rotateMs: 4200,
+    slides: DROPLINK_SLIDES_TOP,
   },
   sideRight: {
     enabled: false,
     id: "sponsor-side-01",
-    badge: "Sponsored",
-    title: "AI 영상 프로",
-    desc: "업스케일·3D 구도 이미지를 바로 4K 영상으로",
-    metaTag: "• 4K AI 영상 · 160×560",
+    brand: "DropLink",
+    badge: "PARTNER",
+    title: "SNS 크리에이터 라운지",
+    desc: "6대 채널 공구·협찬 + 실시간 AI 초대장",
+    metaTag: "• DropLink · KO / EN / JA",
     cta: "바로가기 ↗",
     i18n: {
-      en: { title: "AI Video Pro", desc: "Turn upscaled & 3D frames straight into 4K video", metaTag: "• 4K AI Video · 160×560", cta: "Open ↗" },
-      ja: { title: "AI動画プロ", desc: "高画質化・3D構図画像をそのまま4K動画へ", metaTag: "• 4K AI動画 · 160×560", cta: "開く ↗" },
-      zh: { title: "AI 视频专业版", desc: "将超清图片与 3D 构图一键转为 4K 视频", metaTag: "• 4K AI 视频 · 160×560", cta: "前往 ↗" },
+      en: { title: "SNS Creator Lounge", desc: "6-channel brand collabs + live AI invites", metaTag: "• DropLink · KO / EN / JA", cta: "Open ↗" },
+      ja: { title: "SNSクリエイターラウンジ", desc: "6大SNSコラボ＋リアルタイムAI招待枠", metaTag: "• DropLink · KO / EN / JA", cta: "開く ↗" },
+      zh: { title: "SNS 创作者大厅", desc: "6大平台合作与实时 AI 邀请码", metaTag: "• DropLink · KO / EN / JA", cta: "前往 ↗" },
     },
-    url: "https://upscale-8yz.pages.dev/advertise",
-    imageUrl: "/ideogram-studio/assets/showcase-rooftop.jpg",
+    url: DROPLINK_URL,
+    imageUrl: "",
   },
   main: {
-    enabled: false,
-    id: "sponsor-main-01",
-    badge: "Sponsored",
-    title: "AI 영상 생성 파트너 배너 자리",
-    desc: "고화질 업스케일·3D 구도 이미지를 바로 시네마틱 AI 영상으로 변환해 보세요.",
-    cta: "바로가기 ↗",
-    i18n: {
-      en: {
-        title: "Featured AI Video Sponsor Slot",
-        desc: "Bring your upscaled photos and 3D camera prompts into cinematic AI video.",
-        cta: "Learn More ↗",
-      },
-      ja: {
-        title: "AI動画パートナー スポンサー枠",
-        desc: "高画質化画像と3DカメラプロンプトでシネマティックAI動画を作成。",
-        cta: "詳細を見る ↗",
-      },
-      zh: {
-        title: "AI 视频合作伙伴赞助展位",
-        desc: "将超清图片与 3D 运镜提示词一键转换为电影级 AI 视频。",
-        cta: "查看详情 ↗",
-      },
-    },
-    url: "https://upscale-8yz.pages.dev/advertise",
-    imageUrl: "",
+    enabled: true,
+    id: "droplink-main-01",
+    brand: "DropLink",
+    badge: "PARTNER",
+    url: DROPLINK_URL,
+    rotateMs: 4200,
+    slides: DROPLINK_SLIDES_CARD,
   },
   camera: {
-    enabled: false,
-    id: "sponsor-camera-01",
-    badge: "Sponsored",
-    title: "복사한 3D 카메라 프롬프트로 바로 AI 영상 생성",
-    desc: "Depth Map · OpenPose · 영문 카메라 프롬프트를 그대로 붙여넣어 4K 영상을 만들어 보세요.",
-    cta: "영상 만들기 ↗",
-    i18n: {
-      en: {
-        title: "Generate AI Video with Your Copied 3D Camera Prompt",
-        desc: "Paste your Depth Map, OpenPose, and merged English camera prompt to render 4K video.",
-        cta: "Create Video ↗",
-      },
-      ja: {
-        title: "コピーした3DカメラプロンプトですぐAI動画生成",
-        desc: "Depth Map・OpenPose・英語カメラプロンプトを貼り付けて4K動画を作成。",
-        cta: "動画を作る ↗",
-      },
-      zh: {
-        title: "用刚复制的 3D 运镜提示词立即生成 AI 视频",
-        desc: "直接粘贴 Depth 深度图、OpenPose 与英文运镜提示词生成 4K 视频。",
-        cta: "制作视频 ↗",
-      },
-    },
-    url: "https://upscale-8yz.pages.dev/advertise",
-    imageUrl: "",
+    enabled: true,
+    id: "droplink-camera-01",
+    brand: "DropLink",
+    badge: "PARTNER",
+    url: DROPLINK_URL,
+    rotateMs: 4200,
+    forceDark: true,
+    slides: DROPLINK_SLIDES_CARD,
   },
 };
 
+const LINK_ICON_LG_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
+
 function detectSponsorLang() {
+  if (typeof window === "undefined" || typeof document === "undefined") return "ko";
   const q = new URLSearchParams(window.location.search).get("lang");
   if (q && ["ko", "en", "ja", "zh"].includes(q)) return q;
   const htmlLang = (document.documentElement.lang || "ko").toLowerCase();
@@ -119,8 +117,15 @@ function localizeSlot(cfg) {
   return loc ? { ...cfg, ...loc } : cfg;
 }
 
-function trackSponsorClick(slot, sponsorId, url) {
-  const props = { slot, sponsorId, url };
+function getInitialSlideIndex(slides) {
+  if (!Array.isArray(slides) || slides.length === 0) return 0;
+  const lang = detectSponsorLang();
+  const idx = slides.findIndex((s) => s.lang === lang);
+  return idx >= 0 ? idx : 0;
+}
+
+function trackSponsorClick(slot, sponsorId, url, lang) {
+  const props = { slot, sponsorId, url, lang: lang || detectSponsorLang() };
   try {
     if (typeof window.zwsTrack === "function") {
       window.zwsTrack("sponsor_click", props);
@@ -142,99 +147,534 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-const isPreviewMode = new URLSearchParams(window.location.search).get("sponsor_preview") === "1";
+function injectSponsorStyles() {
+  if (typeof document === "undefined" || document.getElementById("zws-sponsor-styles")) return;
+  const style = document.createElement("style");
+  style.id = "zws-sponsor-styles";
+  style.textContent = `
+    .zws-dl-wrap {
+      padding-top: 10px;
+      perspective: 1100px;
+    }
+    .zws-dl-stage {
+      perspective: 1100px;
+    }
+    .zws-dl-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      border-radius: 14px;
+      text-decoration: none;
+      color: #f4f5f7;
+      background:
+        radial-gradient(480px 150px at 6% 45%, rgba(37, 99, 235, 0.24), transparent 72%),
+        linear-gradient(120deg, #111522 0%, #151b2b 58%, #10141e 100%);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+      overflow: hidden;
+      transform-style: preserve-3d;
+      transform-origin: center center;
+      backface-visibility: hidden;
+      will-change: transform, opacity;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+    .zws-dl-card:hover {
+      border-color: rgba(147, 197, 253, 0.62);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+    }
+    .zws-dl-card--top {
+      padding: 18px 22px;
+      border-radius: 15px;
+      min-height: 104px;
+      gap: 18px;
+    }
+    .zws-dl-card--top .zws-dl-title {
+      font-size: 17.5px;
+      line-height: 1.25;
+    }
+    .zws-dl-card--top .zws-dl-desc {
+      font-size: 13.5px;
+    }
+    .zws-dl-card--top .zws-dl-cta {
+      padding: 11px 20px;
+      font-size: 14px;
+      border-radius: 10px;
+    }
+    .zws-dl-card--main {
+      padding: 18px 20px;
+      margin: 14px auto 0;
+      border-radius: 16px;
+      min-height: 112px;
+    }
+    .zws-dl-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.42);
+    }
+    .zws-dl-icon--lg {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+    }
+    .zws-dl-brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(96, 165, 250, 0.36);
+      color: #93c5fd;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    .zws-dl-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+      display: inline-block;
+    }
+    .zws-dl-ad-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: #8a94a6;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    .zws-dl-stack {
+      display: grid;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .zws-dl-slide {
+      grid-area: 1 / 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .zws-dl-slide.is-active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .zws-dl-copy-inline {
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
+      min-width: 0;
+      flex: 1 1 auto;
+      overflow: hidden;
+    }
+    .zws-dl-title-inline {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .zws-dl-desc-inline {
+      font-size: 12px;
+      color: #a6b2c6;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .zws-dl-body {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .zws-dl-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .zws-dl-title {
+      font-size: 16.5px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+      line-height: 1.28;
+    }
+    .zws-dl-desc {
+      margin: 0;
+      font-size: 12.8px;
+      color: #a8b3c7;
+      line-height: 1.45;
+    }
+    .zws-dl-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .zws-dl-chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      color: #d6deec;
+      white-space: nowrap;
+    }
+    .zws-dl-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 0 0 auto;
+    }
+    .zws-dl-right--col {
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .zws-dl-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 14px;
+      border-radius: 9px;
+      background: #e2f855;
+      color: #0b0c0f;
+      font-size: 12.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    .zws-dl-card--main .zws-dl-cta {
+      padding: 9px 16px;
+      font-size: 13px;
+    }
+    .zws-dl-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
+    }
+    .zws-dl-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.24);
+      transition: width 260ms ease, background-color 260ms ease;
+    }
+    .zws-dl-dot.is-active {
+      width: 16px;
+      background: #60a5fa;
+    }
 
-function renderSlot(containerId, slotKey) {
-  const el = document.getElementById(containerId);
-  const cfg = localizeSlot(SPONSOR_SLOTS[slotKey]);
-  if (!el || !cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url) return;
+    /* Light Mode Polarity (Zero Work Studio Warm Alabaster) */
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) {
+      color: #111827;
+      background:
+        radial-gradient(480px 150px at 6% 45%, rgba(37, 99, 235, 0.1), transparent 70%),
+        linear-gradient(120deg, #ffffff 0%, #f7faff 62%, #ffffff 100%);
+      border: 1px solid #d5e2fb;
+      box-shadow: 0 8px 22px rgba(17, 24, 39, 0.06);
+    }
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark):hover {
+      border-color: #93c5fd;
+      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.11);
+    }
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) .zws-dl-brand-pill {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1d4ed8;
+    }
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) .zws-dl-ad-tag {
+      color: #6b7280;
+      border-color: #e5e7eb;
+    }
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) .zws-dl-title-inline,
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) .zws-dl-title {
+      color: #111827;
+    }
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) .zws-dl-desc-inline,
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) .zws-dl-desc {
+      color: #4b5563;
+    }
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) .zws-dl-chip {
+      background: #f3f6fc;
+      border-color: #dbe4f3;
+      color: #334155;
+    }
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) .zws-dl-cta {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) .zws-dl-dot {
+      background: rgba(15, 23, 42, 0.16);
+    }
+    :root:not([data-theme="dark"]) .zws-dl-card:not(.zws-dl-card--force-dark) .zws-dl-dot.is-active {
+      background: #2563eb;
+    }
 
-  el.hidden = false;
-  el.innerHTML = `
-    <a class="zws-sponsor-card" href="${escapeHtml(cfg.url)}" target="_blank" rel="noopener noreferrer sponsored"
-       style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 16px;margin:14px auto 0;border-radius:12px;background:rgba(20,23,31,0.92);border:1px solid rgba(212,255,63,0.28);text-decoration:none;color:#f4f5f7;transition:border-color 0.2s ease;">
-      <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 260px;">
-        ${cfg.imageUrl ? `<img src="${escapeHtml(cfg.imageUrl)}" alt="${escapeHtml(cfg.title)}" style="width:68px;height:44px;object-fit:cover;border-radius:8px;flex:0 0 auto;">` : ""}
-        <div style="min-width:0;">
-          <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-            <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:rgba(212,255,63,0.16);color:#d4ff3f;font-size:10.5px;font-weight:700;letter-spacing:0.03em;">${escapeHtml(cfg.badge || "Sponsored")}</span>
-            <strong style="font-size:13.5px;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(cfg.title)}</strong>
-          </div>
-          <p style="margin:0;font-size:12px;color:#9aa3b2;line-height:1.45;">${escapeHtml(cfg.desc)}</p>
-        </div>
-      </div>
-      <span style="display:inline-flex;align-items:center;padding:7px 14px;border-radius:8px;background:#d4ff3f;color:#0b0c0f;font-size:12.5px;font-weight:700;white-space:nowrap;">${escapeHtml(cfg.cta || "자세히 보기 ↗")}</span>
-    </a>
+    @media (max-width: 820px) {
+      .zws-dl-desc-inline {
+        display: none;
+      }
+      .zws-dl-card--main .zws-dl-slide {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .zws-dl-card--main .zws-dl-right--col {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+      }
+    }
+    @media (max-width: 520px) {
+      .zws-dl-card--top {
+        padding: 14px 14px;
+        min-height: 88px;
+        gap: 12px;
+      }
+      .zws-dl-card--top .zws-dl-title {
+        font-size: 14.5px;
+      }
+      .zws-dl-card--top .zws-dl-desc {
+        font-size: 12px;
+      }
+      .zws-dl-cta,
+      .zws-dl-card--top .zws-dl-cta {
+        padding: 8px 12px;
+        font-size: 12px;
+      }
+    }
   `;
-
-  const link = el.querySelector("a.zws-sponsor-card");
-  link?.addEventListener("click", () => trackSponsorClick(slotKey, cfg.id, cfg.url));
+  document.head.appendChild(style);
 }
 
+function attachAutoFlipper(cardEl, slides, rotateMs, onSlideChange) {
+  if (!cardEl || !Array.isArray(slides) || slides.length <= 1) return;
+  const slideEls = Array.from(cardEl.querySelectorAll(".zws-dl-slide"));
+  const dots = Array.from(cardEl.querySelectorAll(".zws-dl-dot"));
+  const duration = Number(rotateMs) > 1000 ? Number(rotateMs) : 4200;
+  let current = getInitialSlideIndex(slides);
+  let paused = false;
+  let flipping = false;
+  let timerId = null;
+  let midTimerId = null;
+  let endTimerId = null;
+
+  const prefersReduced =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const setActiveFace = (index) => {
+    current = ((index % slides.length) + slides.length) % slides.length;
+    slideEls.forEach((el, i) => el.classList.toggle("is-active", i === current));
+    dots.forEach((dot, i) => dot.classList.toggle("is-active", i === current));
+    cardEl.dataset.activeLang = slides[current].lang || "ko";
+    if (typeof onSlideChange === "function") onSlideChange(slides[current]);
+  };
+
+  const flipTo = (nextIndex) => {
+    if (prefersReduced) {
+      setActiveFace(nextIndex);
+      return;
+    }
+    flipping = true;
+    // Half 1: flip card away around horizontal X-axis (0deg -> 90deg)
+    cardEl.style.transition = "transform 250ms cubic-bezier(0.4, 0, 1, 1), opacity 250ms ease-in";
+    cardEl.style.transform = "rotateX(90deg) scale(0.985)";
+    cardEl.style.opacity = "0.55";
+
+    midTimerId = window.setTimeout(() => {
+      // Midpoint (edge-on): swap language face and jump to -90deg
+      setActiveFace(nextIndex);
+      cardEl.style.transition = "none";
+      cardEl.style.transform = "rotateX(-90deg) scale(0.985)";
+      void cardEl.offsetWidth;
+
+      // Half 2: flip new face open (-90deg -> 0deg)
+      cardEl.style.transition = "transform 360ms cubic-bezier(0.16, 1, 0.3, 1), opacity 300ms ease-out";
+      cardEl.style.transform = "rotateX(0deg) scale(1)";
+      cardEl.style.opacity = "1";
+
+      endTimerId = window.setTimeout(() => {
+        flipping = false;
+        cardEl.style.transition = "";
+        scheduleNext();
+      }, 370);
+    }, 255);
+  };
+
+  const scheduleNext = () => {
+    if (timerId) clearTimeout(timerId);
+    if (paused || flipping || prefersReduced) return;
+    timerId = window.setTimeout(() => {
+      if (document.hidden || paused) {
+        scheduleNext();
+        return;
+      }
+      flipTo(current + 1);
+    }, duration);
+  };
+
+  const pauseAll = () => {
+    paused = true;
+    if (timerId) clearTimeout(timerId);
+  };
+
+  const resumeAll = () => {
+    paused = false;
+    if (!flipping) {
+      scheduleNext();
+    }
+  };
+
+  cardEl.addEventListener("mouseenter", pauseAll);
+  cardEl.addEventListener("mouseleave", resumeAll);
+  cardEl.addEventListener("focusin", pauseAll);
+  cardEl.addEventListener("focusout", resumeAll);
+  window.addEventListener("pagehide", () => {
+    if (timerId) clearTimeout(timerId);
+    if (midTimerId) clearTimeout(midTimerId);
+    if (endTimerId) clearTimeout(endTimerId);
+  });
+
+  setActiveFace(current);
+  scheduleNext();
+}
+
+const isPreviewMode =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("sponsor_preview") === "1";
+
 function renderTopSlot() {
-  const cfg = localizeSlot(SPONSOR_SLOTS.top);
-  if (!cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url) return;
+  if (typeof document === "undefined") return;
+  if (document.documentElement.getAttribute("data-embed") === "1") return;
+  const cfg = SPONSOR_SLOTS.top;
+  if (!cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url || !Array.isArray(cfg.slides)) return;
   const header = document.querySelector("header.topbar");
   if (!header || document.getElementById("zws-sponsor-top")) return;
 
+  injectSponsorStyles();
   const wrap = document.createElement("div");
   wrap.id = "zws-sponsor-top";
-  wrap.className = "container";
-  wrap.style.cssText = "padding-top:10px;";
+  wrap.className = "container zws-dl-wrap";
+
+  const slidesHtml = cfg.slides
+    .map(
+      (s) => `
+        <div class="zws-dl-slide" data-slide-lang="${escapeHtml(s.lang)}">
+          <div class="zws-dl-body">
+            <div class="zws-dl-meta-row">
+              <span class="zws-dl-brand-pill"><span class="zws-dl-live-dot" aria-hidden="true"></span>${escapeHtml(cfg.brand || "DropLink")}</span>
+              <span class="zws-dl-ad-tag">${escapeHtml(cfg.badge || "PARTNER")}</span>
+            </div>
+            <div class="zws-dl-title">${escapeHtml(s.title)}</div>
+            <p class="zws-dl-desc">${escapeHtml(s.desc)}</p>
+          </div>
+          <span class="zws-dl-cta">${escapeHtml(s.cta)}</span>
+        </div>`,
+    )
+    .join("");
+
+  const dotsHtml = cfg.slides.map(() => `<span class="zws-dl-dot"></span>`).join("");
+
   wrap.innerHTML = `
-    <a class="zws-sponsor-card" href="${escapeHtml(cfg.url)}" target="_blank" rel="noopener noreferrer sponsored"
-       style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 14px;border-radius:10px;background:linear-gradient(90deg,rgba(19,22,30,0.96),rgba(26,32,44,0.92));border:1px solid rgba(212,255,63,0.26);text-decoration:none;color:#f4f5f7;">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 260px;">
-        <span style="padding:2px 7px;border-radius:999px;background:rgba(212,255,63,0.16);color:#d4ff3f;font-size:10.5px;font-weight:700;">${escapeHtml(cfg.badge || "Sponsored")}</span>
-        <strong style="font-size:13px;color:#ffffff;">${escapeHtml(cfg.title)}</strong>
-        <span style="font-size:12px;color:#9aa3b2;">${escapeHtml(cfg.desc)}</span>
-      </div>
-      <span style="padding:5px 12px;border-radius:7px;background:#d4ff3f;color:#0b0c0f;font-size:12px;font-weight:700;white-space:nowrap;">${escapeHtml(cfg.cta || "자세히 보기 ↗")}</span>
+    <a class="zws-dl-card zws-dl-card--top" href="${escapeHtml(cfg.url)}" target="_blank" rel="noopener noreferrer sponsored" aria-label="DropLink — Global SNS Creator Lounge & Live AI Invite List">
+      <span class="zws-dl-icon zws-dl-icon--lg">${LINK_ICON_LG_SVG}</span>
+      <div class="zws-dl-stack">${slidesHtml}</div>
+      <div class="zws-dl-dots" aria-hidden="true">${dotsHtml}</div>
     </a>
   `;
+
   header.insertAdjacentElement("afterend", wrap);
-  wrap.querySelector("a")?.addEventListener("click", () => trackSponsorClick("top", cfg.id, cfg.url));
+  const card = wrap.querySelector("a.zws-dl-card");
+  let activeLang = cfg.slides[getInitialSlideIndex(cfg.slides)]?.lang || "ko";
+  attachAutoFlipper(card, cfg.slides, cfg.rotateMs, (slide) => {
+    activeLang = slide.lang || "ko";
+  });
+  card?.addEventListener("click", () => trackSponsorClick("top", cfg.id, cfg.url, activeLang));
 }
 
-function renderSideRightSlot() {
-  const cfg = localizeSlot(SPONSOR_SLOTS.sideRight);
-  if (!cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url) return;
-  if (document.getElementById("zws-sponsor-side-right")) return;
+function renderCardSlot(containerId, slotKey) {
+  if (typeof document === "undefined") return;
+  const el = document.getElementById(containerId);
+  const cfg = SPONSOR_SLOTS[slotKey];
+  if (!el || !cfg || (!cfg.enabled && !isPreviewMode) || !cfg.url || !Array.isArray(cfg.slides)) return;
 
-  const aside = document.createElement("aside");
-  aside.id = "zws-sponsor-side-right";
-  aside.setAttribute("aria-label", "Sponsored");
-  aside.style.cssText = "position:fixed;right:12px;top:126px;width:160px;height:560px;z-index:40;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#11141c 0%,#0b0d13 100%);border:1px solid rgba(212,255,63,0.3);box-shadow:0 18px 42px rgba(0,0,0,0.55);display:flex;flex-direction:column;";
-  aside.innerHTML = `
-    <a href="${escapeHtml(cfg.url)}" target="_blank" rel="noopener noreferrer sponsored" style="display:flex;flex-direction:column;height:100%;text-decoration:none;color:#f4f5f7;">
-      <div style="position:relative;flex:1 1 auto;min-height:330px;overflow:hidden;">
-        ${cfg.imageUrl ? `<img src="${escapeHtml(cfg.imageUrl)}" alt="${escapeHtml(cfg.title)}" style="display:block;width:100%;height:100%;object-fit:cover;">` : ""}
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,13,19,0.2) 0%,rgba(11,13,19,0.05) 45%,rgba(11,13,19,0.96) 100%);"></div>
-        <span style="position:absolute;top:10px;left:10px;padding:3px 8px;border-radius:999px;background:rgba(11,13,19,0.82);border:1px solid rgba(212,255,63,0.45);color:#d4ff3f;font-size:10px;font-weight:700;letter-spacing:0.04em;">${escapeHtml(cfg.badge || "Sponsored")}</span>
-      </div>
-      <div style="padding:14px 12px 14px;display:flex;flex-direction:column;gap:8px;background:#0e1118;">
-        <div style="font-size:15px;font-weight:800;color:#ffffff;line-height:1.25;letter-spacing:-0.02em;">${escapeHtml(cfg.title)}</div>
-        <p style="margin:0;font-size:12px;color:#a5aec0;line-height:1.5;">${escapeHtml(cfg.desc)}</p>
-        <div style="font-size:11px;color:#d4ff3f;font-weight:600;">${escapeHtml(cfg.metaTag || "• 4K AI Video · 160×560")}</div>
-        <span style="display:block;text-align:center;margin-top:4px;padding:9px 10px;border-radius:9px;background:#d4ff3f;color:#0b0c0f;font-size:12.5px;font-weight:800;">${escapeHtml(cfg.cta || "바로가기 ↗")}</span>
-      </div>
+  injectSponsorStyles();
+  el.hidden = false;
+  el.classList.add("zws-dl-stage");
+  const forceDarkClass = cfg.forceDark ? " zws-dl-card--force-dark" : "";
+
+  const slidesHtml = cfg.slides
+    .map(
+      (s) => `
+        <div class="zws-dl-slide" data-slide-lang="${escapeHtml(s.lang)}">
+          <div class="zws-dl-body">
+            <div class="zws-dl-meta-row">
+              <span class="zws-dl-brand-pill"><span class="zws-dl-live-dot" aria-hidden="true"></span>${escapeHtml(cfg.brand || "DropLink")}</span>
+              <span class="zws-dl-ad-tag">${escapeHtml(cfg.badge || "PARTNER")}</span>
+            </div>
+            <div class="zws-dl-title">${escapeHtml(s.title)}</div>
+            <p class="zws-dl-desc">${escapeHtml(s.desc)}</p>
+            ${
+              Array.isArray(s.chips) && s.chips.length
+                ? `<div class="zws-dl-chips">${s.chips.map((c) => `<span class="zws-dl-chip">${escapeHtml(c)}</span>`).join("")}</div>`
+                : ""
+            }
+          </div>
+          <div class="zws-dl-right zws-dl-right--col">
+            <span class="zws-dl-cta">${escapeHtml(s.cta)}</span>
+          </div>
+        </div>`,
+    )
+    .join("");
+
+  const dotsHtml = cfg.slides.map(() => `<span class="zws-dl-dot"></span>`).join("");
+
+  el.innerHTML = `
+    <a class="zws-dl-card zws-dl-card--main${forceDarkClass}" href="${escapeHtml(cfg.url)}" target="_blank" rel="noopener noreferrer sponsored" aria-label="DropLink — Global SNS Creator Lounge & Live AI Invite List">
+      <span class="zws-dl-icon zws-dl-icon--lg">${LINK_ICON_LG_SVG}</span>
+      <div class="zws-dl-stack">${slidesHtml}</div>
+      <div class="zws-dl-dots" aria-hidden="true">${dotsHtml}</div>
     </a>
   `;
-  const syncSideVisibility = () => {
-    const w = window.innerWidth;
-    if (w >= 1480) {
-      aside.style.display = "flex";
-    } else {
-      aside.style.display = "none";
-    }
-  };
-  syncSideVisibility();
-  window.addEventListener("resize", syncSideVisibility);
-  document.body.appendChild(aside);
-  aside.querySelector("a")?.addEventListener("click", () => trackSponsorClick("sideRight", cfg.id, cfg.url));
+
+  const card = el.querySelector("a.zws-dl-card");
+  let activeLang = cfg.slides[getInitialSlideIndex(cfg.slides)]?.lang || "ko";
+  attachAutoFlipper(card, cfg.slides, cfg.rotateMs, (slide) => {
+    activeLang = slide.lang || "ko";
+  });
+  card?.addEventListener("click", () => trackSponsorClick(slotKey, cfg.id, cfg.url, activeLang));
 }
 
-renderTopSlot();
-renderSideRightSlot();
-renderSlot("sponsor-slot-main", "main");
-renderSlot("sponsor-slot-camera", "camera");
+if (typeof document !== "undefined") {
+  renderTopSlot();
+  renderCardSlot("sponsor-slot-main", "main");
+  renderCardSlot("sponsor-slot-camera", "camera");
+}
