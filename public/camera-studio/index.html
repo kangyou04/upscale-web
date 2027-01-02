@@ -26,6 +26,7 @@
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="/css/studio-tools.css" />
   <script type="importmap">
   {
     "imports": {
@@ -347,6 +348,20 @@
                 <button type="button" id="btn-export-depth-png" class="btn-previs-copy" title="ComfyUI / ControlNet Depth용 깊이 맵 PNG 즉시 추출">Depth PNG</button>
                 <button type="button" id="btn-export-openpose-png" class="btn-previs-copy" title="ComfyUI / ControlNet OpenPose COCO-18 스켈레톤 PNG 즉시 추출">OpenPose PNG</button>
                 <button type="button" id="btn-copy-quick-prompt" class="btn-previs-copy" data-i18n="btnCopyQuickPrompt" title="아래 최종 통합 영문 프롬프트를 스크롤 없이 바로 복사">프롬프트 복사</button>
+              </div>
+              <div class="studio-tools">
+                <label class="depth-light"><span id="depth-label">깊이맵 밝기</span>
+                  <input id="depth-brightness" type="range" min="40" max="160" value="100" step="5">
+                  <output for="depth-brightness" id="depth-value">100%</output>
+                </label>
+                <label><input type="checkbox" id="depth-invert"><span id="invert-label">반전</span></label>
+                <button type="button" id="depth-reset">초기화</button>
+                <button type="button" id="export-pack">Depth + OpenPose + 프롬프트 ZIP ↓</button>
+                <div class="tool-pair">
+                  <button type="button" id="project-save">프로젝트 저장</button>
+                  <button type="button" id="project-open">불러오기</button>
+                  <input type="file" id="project-file" accept=".json" hidden>
+                </div>
               </div>
               <div id="controlnet-preview-bar" hidden style="display:flex;align-items:center;gap:12px;margin-top:8px;padding:8px 12px;border-radius:10px;background:rgba(15,17,22,0.92);border:1px solid rgba(255,255,255,0.12);">
                 <img id="controlnet-preview-img" alt="ControlNet Export Preview" style="height:68px;width:auto;border-radius:6px;border:1px solid rgba(255,255,255,0.16);background:#000;">

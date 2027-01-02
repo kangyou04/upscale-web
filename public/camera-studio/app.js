@@ -584,6 +584,7 @@
   function applyLanguage(lang, syncUrl = false) {
     if (!I18N.SUPPORTED_LANGS.includes(lang)) lang = "ko";
     activeLang = lang;
+    translateExportTools();
     try { localStorage.setItem("cineprompt.lang", lang); } catch {}
     if (syncUrl) {
       try {
@@ -1348,20 +1349,99 @@
   const cnPreviewLabel = $("controlnet-preview-label");
   const cnPreviewMeta = $("controlnet-preview-meta");
   $("btn-controlnet-preview-close")?.addEventListener("click", () => {
+    cancelPreview();
     if (cnPreviewBar) cnPreviewBar.hidden = true;
   });
+
+  function translateExportTools() {
+    $("depth-label").textContent = camMsg("깊이맵 밝기", "Depth brightness", "深度の明るさ", "深度图亮度");
+    $("invert-label").textContent = camMsg("반전", "Invert", "反転", "反转");
+    $("depth-reset").textContent = camMsg("초기화", "Reset", "リセット", "重置");
+    $("export-pack").textContent = "Depth + OpenPose + " + camMsg("프롬프트", "Prompt", "プロンプト", "提示词") + " ZIP ↓";
+    $("project-save").textContent = camMsg("프로젝트 저장", "Save project", "プロジェクト保存", "保存项目");
+    $("project-save").title = camMsg("참조 사진과 프롬프트가 파일에 포함됩니다.", "Includes the reference photo and prompt.", "参照写真とプロンプトが含まれます。", "包含参考图片和提示词。");
+    $("project-open").textContent = camMsg("불러오기", "Open project", "読み込む", "打开项目");
+  }
+
+  function depthSettings() {
+    return {
+      aspect: $("previs-aspect").value,
+      brightness: Number($("depth-brightness").value) / 100,
+      invert: $("depth-invert").checked,
+    };
+  }
+
+  let depthTimer, previewId = 0;
+  function cancelPreview() {
+    clearTimeout(depthTimer);
+    previewId++;
+  }
+  function previewDepth() {
+    $("depth-value").textContent = $("depth-brightness").value + "%";
+    cancelPreview();
+    const id = previewId;
+    depthTimer = setTimeout(async () => {
+      try {
+        const result = await studio.exportDepthMapPng(depthSettings());
+        if (id !== previewId) return;
+        cnPreviewImg.src = result.dataUrl;
+        cnPreviewLabel.textContent = camMsg("깊이맵 미리보기", "Depth preview", "深度プレビュー", "深度预览");
+        cnPreviewMeta.textContent = result.width + " × " + result.height;
+        cnPreviewBar.hidden = false;
+      } catch { showToast(camMsg("깊이맵을 확인해 주세요.", "Depth preview unavailable.", "深度を確認してください。", "请检查深度图。")); }
+    }, 180);
+  }
+  $("depth-brightness").oninput = previewDepth;
+  $("depth-invert").onchange = previewDepth;
+  $("depth-reset").onclick = () => {
+    $("depth-brightness").value = 100;
+    $("depth-invert").checked = false;
+    previewDepth();
+  };
+  $("previs-aspect").addEventListener("change", () => {
+    cancelPreview();
+    cnPreviewBar.hidden = true;
+  });
+
+  $("export-pack").onclick = async (event) => {
+    const btn = event.currentTarget;
+    btn.disabled = true;
+    cancelPreview();
+    try {
+      const opts = depthSettings();
+      const st = studio.getState();
+      const hasPeople = st.subjectId === "human" || st.sceneProps.some((p) => p.type === "mannequin");
+      const prompt = $("prompt-output").value;
+      // Both render calls submit their canvases before the next animation frame.
+      const [depth, pose, { buildZipBlob }, { download }] = await Promise.all([
+        studio.exportDepthMapPng(opts), hasPeople ? studio.exportOpenPosePng(opts) : null,
+        import("../js/zip-builder.js"), import("../js/studio-project.js"),
+      ]);
+      const entries = [
+        { name: "depth.png", blob: depth.blob },
+        { name: "prompt.txt", blob: new Blob([prompt], { type: "text/plain;charset=utf-8" }) },
+      ];
+      if (pose) entries.push({ name: "openpose.png", blob: pose.blob });
+      download(await buildZipBlob(entries), "controlnet-" + depth.width + "x" + depth.height + ".zip");
+      showToast(pose ? camMsg("파일 3개를 ZIP으로 저장했습니다.", "Saved 3 files in ZIP.", "3ファイルをZIPに保存しました。", "已将3个文件保存为ZIP。")
+        : camMsg("인물이 없어 깊이맵과 프롬프트만 저장했습니다.", "No figure. Saved depth and prompt only.", "人物がいないため深度とプロンプトのみ保存しました。", "无人物，仅保存深度图和提示词。"));
+    } catch { showToast(camMsg("ZIP 저장 실패", "ZIP export failed", "ZIP保存に失敗", "ZIP保存失败")); }
+    finally { btn.disabled = false; }
+  };
 
   function bindControlNetExport(btnId, methodName, labelText, eventName) {
     const btn = $(btnId);
     if (!btn) return;
     btn.addEventListener("click", async () => {
       if (!studio?.[methodName] || btn.disabled) return;
+      cancelPreview();
       const origLabel = btn.textContent;
       btn.disabled = true;
       btn.textContent = ui().extractingBtn || camMsg("추출 중...", "Exporting...", "抽出中...", "正在导出...");
       try {
-        const aspect = $("previs-aspect")?.value || "16:9";
-        const res = await studio[methodName]({ aspect });
+        const opts = depthSettings();
+        const { aspect } = opts;
+        const res = await studio[methodName](opts);
         if (res?.blob) {
           const url = URL.createObjectURL(res.blob);
           const a = document.createElement("a");
@@ -2607,6 +2687,109 @@
   if (typeof ResizeObserver !== "undefined" && $("canvas-well")) {
     new ResizeObserver(() => updateDirectorViewfinder()).observe($("canvas-well"));
   }
+
+  function projectMessage(key) {
+    if (key === "saved") return camMsg("프로젝트를 저장했습니다.", "Project saved.", "保存しました。", "项目已保存。");
+    if (key === "loaded") return camMsg("저장한 구도를 열었습니다.", "Project opened.", "読み込みました。", "已打开项目。");
+    return camMsg("프로젝트 형식과 크기(최대 64MB)를 확인해 주세요.", "Check project format and size (64 MB max).", "形式とサイズ（最大64MB）を確認してください。", "请检查格式和大小（最大64MB）。");
+  }
+
+  import("../js/studio-project.js").then(({ bindProjects, encodeAsset, decodeAsset, check }) => {
+    async function capture() {
+      const st = studio.getState();
+      const image = st.customImage;
+      const project = {
+        snapshot: studio.exportSnapshot(), time: st.t, editing: st.editingSeqIndex, single: st.previewSingleMove,
+        dual: structuredClone(st.dualCam), mode: activeOutputMode, model: activeModel, style: activePromptStyle,
+        scene: $("scene-input").value, prompt: isManualPromptEdit ? $("prompt-output").value : null,
+        depth: depthSettings(), duration: $("previs-duration").value,
+        frame: activeVfAspect, thirds: showVfThirds, bridge: includePrevisBridge,
+      };
+      if (image) {
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+        const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
+        check(blob);
+        project.image = await encodeAsset(blob);
+      }
+      return project;
+    }
+
+    async function restore(p) {
+      const s = p.snapshot;
+      const known = (list, id) => list.some((v) => v.id === id);
+      const numbers = (item, keys) => keys.every((k) => Number.isFinite(item[k]) && Math.abs(item[k]) < 1e6);
+      const validCamera = (slot) => known(Studio3D.MOVES, slot.moveId) &&
+        numbers(slot, ["dragYaw", "dragPitch", "dragZoomScale", "baseLensMm", "speed"]);
+      check(s.version === 1 && validCamera(s) && numbers(s, ["heroX", "heroZ", "heroRotDeg"]));
+      check(known(Studio3D.SUBJECTS, s.subjectId) || (s.subjectId === "custom" && p.image));
+      check(Array.isArray(s.sceneProps) && s.sceneProps.length <= studio.MAX_STAGE_PROPS && s.sceneProps.every((item) =>
+        known(Studio3D.SCENE_PROPS, item.type) && numbers(item, ["x", "y", "z", "rotDeg", "scale"]) &&
+        (!item.pose || known(Studio3D.POSES, item.pose)) && (!item.motion || known(Studio3D.MOTIONS, item.motion))));
+      check(Array.isArray(s.sequence) && s.sequence.length <= 8 && s.sequence.every((item) =>
+        known(Studio3D.MOVES, item.moveId) && numbers(item, ["yaw", "pitch", "zoomScale", "duration", "transition"]) && item.duration > 0));
+      check(Array.isArray(s.atmospheres) && s.atmospheres.every((id) => known(I18N.ATMOSPHERES, id)));
+      check(typeof p.scene === "string" && (p.prompt === null || typeof p.prompt === "string"));
+      check(typeof p.single === "boolean" && Number.isInteger(p.editing) && p.editing >= -1 && p.editing < s.sequence.length);
+      check(numbers(p, ["time"]) && ["image", "video"].includes(p.mode) && ["natural", "structured", "concise", "still"].includes(p.style));
+      check(["16:9", "9:16", "2.39:1", "4:5", "1:1"].includes(p.frame) && (p.model === "Pure" || known(MODELS, p.model)));
+      check(["16:9", "9:16"].includes(p.depth.aspect) && Number.isFinite(p.depth.brightness) &&
+        p.depth.brightness >= 0.4 && p.depth.brightness <= 1.6 && typeof p.depth.invert === "boolean");
+      check([...$("previs-duration").options].some((opt) => opt.value === p.duration));
+      const dual = p.dual;
+      check(["A", "B"].includes(dual.activeSlot) && ["side", "wipe"].includes(dual.layout) && numbers(dual, ["wipeRatio"]));
+      check(typeof dual.enabled === "boolean" && typeof dual.sync === "boolean" && dual.wipeRatio >= 0 && dual.wipeRatio <= 1);
+      check(dual.otherSlot ? validCamera(dual.otherSlot) : !dual.enabled);
+      const image = p.image ? new Image() : null;
+      if (image) {
+        const url = URL.createObjectURL(decodeAsset(p.image));
+        try { image.src = url; await image.decode(); }
+        finally { URL.revokeObjectURL(url); }
+      }
+      cancelPreview();
+      cnPreviewBar.hidden = true;
+      if (customPhotoUrl) URL.revokeObjectURL(customPhotoUrl);
+      customPhotoUrl = null;
+      hasCustomPhoto = Boolean(image);
+      $("btn-clear-photo").hidden = !image;
+      $("custom-photo-file").value = "";
+      studio.setCustomImage(image);
+      studio.applySnapshot(s, { project: p });
+      userManualPaused = true;
+      autoPausedForEdit = false;
+      activeUserPresetId = null;
+      selectedAtmos = new Set(s.atmospheres);
+      activeModel = p.model;
+      activeVfAspect = p.frame;
+      showVfThirds = Boolean(p.thirds);
+      includePrevisBridge = Boolean(p.bridge);
+      for (const [id, on] of [["btn-vf-thirds", showVfThirds], ["btn-previs-bridge", includePrevisBridge]]) {
+        $(id).classList.toggle("is-active", on);
+        $(id).setAttribute("aria-pressed", String(on));
+      }
+      document.querySelectorAll("[data-vf-aspect]").forEach((b) => b.classList.toggle("is-active", b.dataset.vfAspect === p.frame));
+      $("scene-input").value = p.scene;
+      $("depth-brightness").value = Math.round(p.depth.brightness * 100);
+      $("depth-value").textContent = $("depth-brightness").value + "%";
+      $("depth-invert").checked = Boolean(p.depth.invert);
+      $("previs-aspect").value = p.depth.aspect;
+      lastVideoPromptStyle = p.mode === "video" ? p.style : "natural";
+      setOutputMode(p.mode);
+      renderAtmospheres();
+      renderModels();
+      renderStudioControls();
+      renderLongtakeBar();
+      renderUserPresets();
+      $("previs-duration").value = p.duration;
+      updateTranslateHint();
+      isManualPromptEdit = p.prompt !== null;
+      if (isManualPromptEdit) $("prompt-output").value = p.prompt;
+      updateStudioPrompt();
+    }
+    bindProjects("camera", capture, restore, projectMessage, showToast);
+  });
 
   // Boot 3D Studio
   studio = Studio3D.create($("studio-canvas"), $("studio-mini"), () => {

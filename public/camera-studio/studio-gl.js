@@ -1528,7 +1528,7 @@ function createStudioGL(glCanvas) {
     camera.updateProjectionMatrix();
   }
 
-  function renderDepthMap(pose, outW = 1280, outH = 720) {
+  function renderDepthMap(pose, outW = 1280, outH = 720, brightness = 1, invert = false) {
     const prevOverride = scene.overrideMaterial;
     const prevBg = scene.background;
     const prevFog = scene.fog;
@@ -1547,13 +1547,20 @@ function createStudioGL(glCanvas) {
     // and leave black for the background, with nearer surfaces always brighter.
     const depthMat = new THREE.ShaderMaterial({
       toneMapped: false,
-      uniforms: { focusDistance: { value: 1 } },
+      uniforms: {
+        focusDistance: { value: 1 },
+        exposure: { value: brightness },
+        inverted: { value: invert },
+      },
       fragmentShader: `
         uniform float focusDistance;
+        uniform float exposure;
+        uniform bool inverted;
         void main() {
           float relativeDepth = 1.0 / (gl_FragCoord.w * focusDistance);
           float gray = 0.5 - atan(5.0 * (relativeDepth - 1.1)) / 3.14159265;
-          gl_FragColor = vec4(vec3(gray), 1.0);
+          gray = clamp(gray * exposure, 0.0, 1.0);
+          gl_FragColor = vec4(vec3(inverted ? 1.0 - gray : gray), 1.0);
         }
       `,
     });
@@ -1577,7 +1584,7 @@ function createStudioGL(glCanvas) {
       orbitRing.visible = false;
       selectionGroup.visible = false;
       scene.fog = null;
-      scene.background = new THREE.Color(0x000000);
+      scene.background = new THREE.Color(invert ? 0xffffff : 0x000000);
       scene.overrideMaterial = depthMat;
 
       renderer.setScissorTest(false);

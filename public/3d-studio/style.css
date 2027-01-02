@@ -37,6 +37,7 @@ body {
   word-break: keep-all;
   overflow-wrap: break-word;
 }
+html:lang(ja) body, html:lang(zh) body { word-break: normal; }
 [hidden] { display: none !important; }
 .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
 .container { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
@@ -313,6 +314,9 @@ html[data-theme="light"] .spec-col-title--lime { color: #1f4d2e; }
 }
 @media (max-width: 600px) {
   .container { padding: 0 14px; }
+  .topbar-inner { flex-wrap: wrap; padding-block: 6px; gap: 6px; }
+  .topbar-inner > div:last-child { flex: 1 1 auto; justify-content: space-between; }
+  .section-head { max-width: 100%; }
   .panel, .feature-card, .spec-banner { padding: 14px; }
   .stage-head { flex-direction: column; align-items: stretch; gap: 8px; }
   .bg-pills { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }

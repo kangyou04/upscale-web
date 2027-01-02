@@ -596,6 +596,7 @@
     { id: "run", label: "달리기", en: "Subject action: running dynamically forward with energetic stride and momentum" }
   ];
 
+  const MAX_STAGE_PROPS = 10;
   const SCENE_PROPS = [
     { id: "mannequin", label: "사람 추가", icon: "🧍", shortMini: "P", en: "additional person figure", defaultY: 0 },
     { id: "car", label: "자동차 모형", icon: "🚗", shortMini: "차", en: "sleek sports sedan car", defaultY: 0 },
@@ -3689,7 +3690,7 @@
       },
       addSceneProp(type) {
         const spec = SCENE_PROPS.find((p) => p.id === type);
-        if (!spec || state.sceneProps.length >= 10) return null;
+        if (!spec || state.sceneProps.length >= MAX_STAGE_PROPS) return null;
         const idx = state.sceneProps.length;
         const defaultSlots = [
           [1.6, 0.3, -25],
@@ -3776,7 +3777,7 @@
         glEngine?.setProps?.(state.sceneProps, state.selectedPropId);
         onStateChange?.();
       },
-      MAX_STAGE_PROPS: 10,
+      MAX_STAGE_PROPS,
       setPlaying(flag) {
         const next = Boolean(flag);
         if (next && state.sequence.length >= 2 && state.editingSeqIndex < 0) {
@@ -4057,12 +4058,12 @@
           drawFrame(false);
         }
       },
-      async exportDepthMapPng({ aspect = "16:9" } = {}) {
+      async exportDepthMapPng({ aspect = "16:9", brightness = 1, invert = false } = {}) {
         if (!glEngine?.renderDepthMap) throw new Error("3D WebGL 엔진이 아직 준비되지 않았습니다.");
         const outW = aspect === "9:16" ? 720 : 1280;
         const outH = aspect === "9:16" ? 1280 : 720;
         const pose = computeCameraPose(state.t);
-        const outCanvas = glEngine.renderDepthMap(pose, outW, outH);
+        const outCanvas = glEngine.renderDepthMap(pose, outW, outH, brightness, invert);
         const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, "image/png"));
         const dataUrl = outCanvas.toDataURL("image/png");
         drawFrame(false);
@@ -4354,7 +4355,7 @@
           sequence: Array.isArray(state.sequence) ? state.sequence.map((s) => ({ ...s })) : []
         };
       },
-      applySnapshot(snap, { cameraOnly = false } = {}) {
+      applySnapshot(snap, { cameraOnly = false, project = null } = {}) {
         if (!snap || typeof snap !== "object") return;
         applyCameraSlot(snap);
         if (!cameraOnly) {
@@ -4381,7 +4382,7 @@
           state.atmospheres = Array.isArray(snap.atmospheres) ? [...snap.atmospheres] : [];
           if (Array.isArray(snap.sceneProps)) {
             state.sceneProps = snap.sceneProps.slice(0, MAX_STAGE_PROPS).map((p, idx) => ({
-              uid: p.uid || `p_${Date.now()}_${idx}`,
+              uid: project ? `prop-${state.nextPropUid++}` : p.uid || `p_${Date.now()}_${idx}`,
               type: p.type,
               x: Number(p.x) || 0,
               y: Number(p.y) || 0,
@@ -4409,6 +4410,13 @@
           }
         }
         state.t = 0;
+        if (project) {
+          state.t = project.time;
+          state.playing = false;
+          state.editingSeqIndex = project.editing;
+          state.previewSingleMove = project.single;
+          state.dualCam = project.dual;
+        }
         onStateChange?.();
       },
       captureCompositePngDataUrl() {

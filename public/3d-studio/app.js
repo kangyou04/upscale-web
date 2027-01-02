@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { check, download, bindProjects, encodeAsset, decodeAsset } from "../js/studio-project.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
@@ -610,16 +611,16 @@ const state = {
 
 const fontCache = new Map();
 
-async function getActiveFont() {
-  if (state.fontKey === "__custom__" && state.customFont) return state.customFont;
-  if (fontCache.has(state.fontKey)) return fontCache.get(state.fontKey);
+async function getActiveFont(key = state.fontKey) {
+  if (key === "__custom__" && state.customFont) return state.customFont;
+  if (fontCache.has(key)) return fontCache.get(key);
   loaderEl.hidden = false;
   loaderEl.textContent = sDict.fontLoading;
-  const res = await fetch(FONT_URLS[state.fontKey]);
+  const res = await fetch(FONT_URLS[key]);
   if (!res.ok) throw new Error(`Font fetch failed (${res.status})`);
   const buf = await res.arrayBuffer();
   const parsed = opentype.parse(buf);
-  fontCache.set(state.fontKey, parsed);
+  fontCache.set(key, parsed);
   return parsed;
 }
 
@@ -932,6 +933,7 @@ async function extractShapesFromRasterImage(file, traceSize = 800) {
     const scale = Math.min(traceSize / Math.max(bmp.width, bmp.height), 1);
     const dw = Math.max(1, Math.round(bmp.width * scale));
     const dh = Math.max(1, Math.round(bmp.height * scale));
+    const frame = { x: pad, y: pad, w: dw, h: dh };
     const W = dw + pad * 2;
     const H = dh + pad * 2;
     const off = document.createElement("canvas");
@@ -984,7 +986,7 @@ async function extractShapesFromRasterImage(file, traceSize = 800) {
         s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1);
         s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r);
         s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
-        return [s];
+        return { frame, shapes: [s] };
       }
     }
 
@@ -997,12 +999,12 @@ async function extractShapesFromRasterImage(file, traceSize = 800) {
       }
     }
     const shapes = traceBinaryMaskToShapes(mask, W, H);
-    if (shapes.length) return shapes;
+    if (shapes.length) return { frame, shapes };
 
     // Fallback rounded rectangle if silhouette was empty
     const s = new THREE.Shape();
     s.moveTo(pad, pad); s.lineTo(pad + dw, pad); s.lineTo(pad + dw, pad + dh); s.lineTo(pad, pad + dh); s.closePath();
-    return [s];
+    return { frame, shapes: [s] };
   } finally {
     bmp.close?.();
   }
@@ -1070,13 +1072,80 @@ function applyTextCurveDeform(group, archDeg, waveAmp) {
   });
 }
 
-async function rebuildMesh() {
+let logoAsset = null;
+let fontFile = null;
+
+async function prepareLogo(file) {
+  const svg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+  const image = new Image();
+  const url = URL.createObjectURL(file);
   try {
+    image.src = url;
+    await image.decode();
+    let frame, text, shapes;
+    if (svg) {
+      text = await file.text();
+      const parsed = new SVGLoader().parse(text);
+      check(parsed.paths.length);
+      const [x, y, width, height] = (parsed.xml.getAttribute("viewBox") || "").trim().split(/[ ,\s]+/).map(Number);
+      const w = width || image.naturalWidth, h = height || image.naturalHeight;
+      frame = { x: x || 0, y: -(y || 0) - h, w, h };
+    } else {
+      ({ frame, shapes } = await extractShapesFromRasterImage(file));
+    }
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(svg ? Infinity : 1, 2048 / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return { file, frame, text, shapes, texture };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function setLogo(asset) {
+  logoAsset?.texture.dispose();
+  logoAsset = asset;
+  state.customSvgText = asset?.text || null;
+  state.customRasterShapes = asset?.shapes || null;
+  $("original-color").parentElement.hidden = !asset;
+  $("svg-name").textContent = asset?.file.name || uploadTitle;
+  $("svg-sub").textContent = asset ? sDict.imgTraceDone : uploadHint;
+  document.querySelectorAll(".icon-chip").forEach((b) => b.classList.toggle("is-active", !asset && b.dataset.icon === state.iconKey));
+}
+
+// Fit all islands to one image frame. Remap only the cap UVs, not the bevel.
+function mapLogo(container) {
+  const { x, y, w, h } = logoAsset.frame;
+  const front = new THREE.MeshBasicMaterial({ map: logoAsset.texture, toneMapped: false, alphaTest: 0.35 });
+  for (const mesh of container.children) {
+    const { position, uv } = mesh.geometry.attributes;
+    for (const group of mesh.geometry.groups) {
+      if (group.materialIndex !== 0) continue;
+      for (let i = group.start; i < group.start + group.count; i++) {
+        uv.setXY(i, (position.getX(i) - x) / w, (position.getY(i) - y) / h);
+      }
+    }
+    mesh.material = [front, mesh.material[1]];
+  }
+}
+
+const uploadTitle = $("svg-name").textContent;
+const uploadHint = $("svg-sub").textContent;
+$("original-color").addEventListener("change", () => rebuildMesh());
+let revision = 0;
+async function rebuildMesh() {
+  const id = ++revision;
+  try {
+    const font = state.mode === "text" ? await getActiveFont() : null;
+    if (id !== revision) return false;
     const mats = makeMaterials();
     const container = new THREE.Group();
 
     if (state.mode === "text") {
-      const font = await getActiveFont();
       const rawText = $("text-input").value || "3D";
       const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const fontSize = 1.0;
@@ -1168,12 +1237,18 @@ async function rebuildMesh() {
       }
     }
 
+    if (state.mode === "svg" && logoAsset && $("original-color").checked) {
+      mapLogo(container);
+      mats[0].dispose();
+    }
     clearRootGroup();
     normalizeAndCenter(container);
     rootGroup.add(container);
     syncWetStagePositionAndLights();
     loaderEl.hidden = true;
+    return true;
   } catch (err) {
+    if (id !== revision) return false;
     loaderEl.hidden = false;
     loaderEl.textContent = sDict.renderErr(err?.message || err);
   }
@@ -1277,21 +1352,25 @@ $("font-select").addEventListener("change", (e) => {
   rebuildMesh();
 });
 
+function installFont(file, font) {
+  state.customFont = font;
+  fontFile = file;
+  state.fontKey = "__custom__";
+  let opt = $("font-select").querySelector('option[value="__custom__"]');
+  if (!opt) {
+    opt = document.createElement("option");
+    opt.value = "__custom__";
+    $("font-select").appendChild(opt);
+  }
+  opt.textContent = sDict.customFontOpt(file.name.replace(/\.[^.]+$/, ""));
+  $("font-select").value = "__custom__";
+}
+
 $("custom-font-file").addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   try {
-    const buf = await file.arrayBuffer();
-    state.customFont = opentype.parse(buf);
-    state.fontKey = "__custom__";
-    let opt = $("font-select").querySelector('option[value="__custom__"]');
-    if (!opt) {
-      opt = document.createElement("option");
-      opt.value = "__custom__";
-      $("font-select").appendChild(opt);
-    }
-    opt.textContent = sDict.customFontOpt(file.name.replace(/\.[^.]+$/, ""));
-    $("font-select").value = "__custom__";
+    installFont(file, opentype.parse(await file.arrayBuffer()));
     rebuildMesh();
   } catch (err) {
     loaderEl.hidden = false;
@@ -1299,16 +1378,20 @@ $("custom-font-file").addEventListener("change", async (e) => {
   }
 });
 
+function selectMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll(".mode-tab").forEach((b) => {
+    const sel = b.dataset.mode === mode;
+    b.classList.toggle("is-active", sel);
+    b.setAttribute("aria-selected", String(sel));
+  });
+  $("pane-text").hidden = mode !== "text";
+  $("pane-svg").hidden = mode !== "svg";
+}
+
 document.querySelectorAll(".mode-tab").forEach((tab) => {
   tab.addEventListener("click", () => {
-    state.mode = tab.dataset.mode;
-    document.querySelectorAll(".mode-tab").forEach((b) => {
-      const sel = b === tab;
-      b.classList.toggle("is-active", sel);
-      b.setAttribute("aria-selected", String(sel));
-    });
-    $("pane-text").hidden = state.mode !== "text";
-    $("pane-svg").hidden = state.mode !== "svg";
+    selectMode(tab.dataset.mode);
     rebuildMesh();
   });
 });
@@ -1316,30 +1399,20 @@ document.querySelectorAll(".mode-tab").forEach((tab) => {
 document.querySelectorAll(".icon-chip").forEach((btn) => {
   btn.addEventListener("click", () => {
     state.iconKey = btn.dataset.icon;
-    state.customSvgText = null;
-    state.customRasterShapes = null;
-    document.querySelectorAll(".icon-chip").forEach((b) => b.classList.toggle("is-active", b === btn));
+    setLogo(null);
+    $("svg-file").value = "";
     rebuildMesh();
   });
 });
 
 async function handleSvgFile(file) {
   if (!file) return;
-  const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
-  $("svg-name").textContent = file.name;
   const subEl = $("svg-sub");
-  document.querySelectorAll(".icon-chip").forEach((b) => b.classList.remove("is-active"));
 
   try {
     loaderEl.hidden = false;
     loaderEl.textContent = sDict.imgTracing;
-    if (isSvg) {
-      state.customRasterShapes = null;
-      state.customSvgText = await file.text();
-    } else {
-      state.customSvgText = null;
-      state.customRasterShapes = await extractShapesFromRasterImage(file);
-    }
+    setLogo(await prepareLogo(file));
     await rebuildMesh();
     if (subEl) subEl.textContent = sDict.imgTraceDone;
   } catch (err) {
@@ -1814,6 +1887,132 @@ $("download-png-btn").addEventListener("click", () => {
     trackEvent("studio3d_export_png", { mode: state.mode, size: `${outW}x${outH}` });
   }, "image/png");
 });
+
+const labels = {
+  ko: ["앞면 원본 색상 유지", "프로젝트 저장", "불러오기", "프로젝트 파일을 저장했습니다.", "프로젝트를 열었습니다.", "파일 형식과 크기(최대 64MB)를 확인해 주세요.", "모델을 저장하지 못했습니다. 로고나 텍스트를 확인해 주세요.", "색상 없이 형상만 저장 · 긴 변 100mm 기준", "작업에 사용한 이미지 또는 사용자 글꼴이 파일에 포함됩니다."],
+  en: ["Keep original face colors", "Save project", "Open project", "Project saved.", "Project opened.", "Check the file format and size (64 MB max).", "Model export failed. Check your artwork.", "Geometry only · 100 mm longest side", "Includes the image or custom font used in the project."],
+  ja: ["表面の元の色を保持", "プロジェクト保存", "読み込む", "保存しました。", "読み込みました。", "形式とサイズ（最大64MB）を確認してください。", "モデルを書き出せません。入力を確認してください。", "形状のみ・長辺100mm", "使用した画像またはカスタムフォントが含まれます。"],
+  zh: ["保留正面原色", "保存项目", "打开项目", "项目已保存。", "已打开项目。", "请检查文件格式和大小（最大64MB）。", "无法导出模型，请检查内容。", "仅几何形状 · 长边100毫米", "文件包含使用的图片或自定义字体。"],
+}[pageLang];
+$("original-label").textContent = labels[0];
+$("project-save").textContent = labels[1];
+$("project-save").title = labels[8];
+$("project-open").textContent = labels[2];
+$("export-stl").title = labels[7];
+const feedback = (msg) => { $("studio-feedback").textContent = msg; };
+
+for (const format of ["glb", "stl"]) {
+  const btn = $("export-" + format);
+  btn.onclick = async () => {
+    btn.disabled = true;
+    feedback(format.toUpperCase() + " …");
+    try {
+      clearTimeout(rebuildTimer);
+      check(!state.isRecordingVideo && await rebuildMesh());
+      // Export only the centered object, excluding the stage, camera and animation.
+      const object = rootGroup.children[0].clone();
+      const size = new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3());
+      const extent = Math.max(size.x, size.y, size.z);
+      check(extent > 0 && Number.isFinite(extent));
+      let data;
+      if (format === "glb") {
+        const { GLTFExporter } = await import("three/addons/exporters/GLTFExporter.js");
+        data = await new GLTFExporter().parseAsync(object, { binary: true, maxTextureSize: 2048 });
+      } else {
+        const { STLExporter } = await import("three/addons/exporters/STLExporter.js");
+        object.scale.multiplyScalar(100 / extent);
+        object.position.multiplyScalar(100 / extent);
+        object.updateMatrixWorld(true);
+        data = new STLExporter().parse(object, { binary: true });
+      }
+      check(data.byteLength > 84);
+      download(new Blob([data], { type: format === "glb" ? "model/gltf-binary" : "model/stl" }), "zero-logo." + format);
+      feedback(format === "stl" ? labels[7] : "GLB · " + (data.byteLength / 1048576).toFixed(2) + " MB");
+    } catch { feedback(labels[6]); }
+    finally { btn.disabled = false; }
+  };
+}
+
+const ranges = ["depth", "bevel", "light", "rough", "arch", "wave", "sweep-width", "sweep-speed", "sweep-angle"];
+const selects = ["video-motion", "video-duration", "video-bg", "export-size"];
+const effects = { "spin-toggle": "autoSpin", "sweep-toggle": "lightSweep", "bloom-toggle": "neonBloom", "wet-stage-toggle": "wetStage" };
+async function captureLogo() {
+  const isText = state.mode === "text";
+  check(!isText || $("text-input").value.length <= 4096);
+  const font = isText && state.fontKey === "__custom__" ? fontFile : null;
+  const logo = !isText && logoAsset ? logoAsset.file : null;
+  return {
+    mode: state.mode, text: isText ? $("text-input").value : "",
+    fontKey: isText ? state.fontKey : "blackhan", icon: state.iconKey, material: state.matKey,
+    front: state.frontColor, side: state.sideColor, roughness: state.roughness, original: $("original-color").checked,
+    background: document.querySelector(".bg-pill.is-active")?.dataset.bg || "checker",
+    view: document.querySelector(".cam-btn.is-active[data-cam]")?.dataset.cam || "hero",
+    camera: camera.position.toArray(), target: controls.target.toArray(), rotation: rootGroup.rotation.y,
+    ranges: ranges.map((name) => Number($(name + "-range").value)),
+    selects: selects.map((name) => $(name).value), seamless: $("video-seamless").checked,
+    effects: Object.values(effects).map((key) => state[key]),
+    logo: await encodeAsset(logo), font: await encodeAsset(font),
+  };
+}
+
+async function restoreLogo(p) {
+  check(["svg", "text"].includes(p.mode) && typeof p.text === "string" && p.text.length <= 4096);
+  check((p.mode === "text" && !p.logo) || (p.mode === "svg" && !p.font));
+  check(Object.hasOwn(MATERIALS, p.material) && Object.hasOwn(ICON_SVGS, p.icon));
+  check(Object.hasOwn(CAM_PRESETS, p.view) && ["checker", "light", "dark"].includes(p.background));
+  check(Number.isFinite(p.roughness) && p.roughness >= 0 && p.roughness <= 1);
+  check([p.front, p.side].every((hex) => /^#[a-f0-9]{6}$/i.test(hex)));
+  check([p.camera, p.target].every((v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)));
+  check(Number.isFinite(p.rotation) && Array.isArray(p.effects) && p.effects.length === 4);
+  ranges.forEach((name, i) => {
+    const input = $(name + "-range"), value = p.ranges[i];
+    check(Number.isFinite(value) && value >= Number(input.min) && value <= Number(input.max));
+  });
+  selects.forEach((name, i) => check([...$(name).options].some((o) => o.value === p.selects[i])));
+  const custom = decodeAsset(p.font, true);
+  check(custom ? p.fontKey === "__custom__" : Object.hasOwn(FONT_URLS, p.fontKey));
+  const font = custom && opentype.parse(await custom.arrayBuffer());
+  if (p.mode === "text" && !custom) await getActiveFont(p.fontKey);
+  const asset = p.logo && await prepareLogo(decodeAsset(p.logo));
+  clearTimeout(rebuildTimer);
+  if (custom) installFont(custom, font);
+  state.fontKey = $("font-select").value = p.fontKey;
+  state.iconKey = p.icon;
+  setLogo(asset);
+  $("original-color").checked = Boolean(p.original);
+  $("text-input").value = p.text;
+  state.matKey = p.material;
+  document.querySelectorAll(".mat-chip").forEach((b) => b.classList.toggle("is-active", b.dataset.mat === p.material));
+  state.frontColor = $("front-color").value = p.front;
+  state.sideColor = $("side-color").value = p.side;
+  ranges.forEach((name, i) => {
+    const input = $(name + "-range");
+    input.value = p.ranges[i];
+    input.dispatchEvent(new Event("input"));
+  });
+  clearTimeout(rebuildTimer);
+  // Glass and liquid presets allow values below the manual slider minimum.
+  state.roughness = p.roughness;
+  $("rough-val").textContent = p.roughness.toFixed(2);
+  selects.forEach((name, i) => { $(name).value = p.selects[i]; });
+  state.videoMotion = $("video-motion").value;
+  $("video-seamless").checked = Boolean(p.seamless);
+  document.querySelectorAll(".bg-pill").forEach((b) => { if (b.dataset.bg === p.background) b.click(); });
+  document.querySelectorAll("[data-cam]").forEach((b) => { if (b.dataset.cam === p.view) b.click(); });
+  camera.position.fromArray(p.camera);
+  controls.target.fromArray(p.target);
+  controls.update();
+  state.spinBaseRotY = rootGroup.rotation.y = p.rotation;
+  state.spinBasePosY = rootGroup.position.y = 0;
+  state.spinStartTime = state.sweepStartTime = performance.now();
+  Object.entries(effects).forEach(([id, key], i) => {
+    state[key] = Boolean(p.effects[i]);
+    $(id).classList.toggle("is-active", state[key]);
+  });
+  selectMode(p.mode);
+  check(await rebuildMesh());
+}
+bindProjects("logo", captureLogo, restoreLogo, (key) => labels[{ saved: 3, loaded: 4, error: 5 }[key]], feedback);
 
 updateLightAngle();
 rebuildMesh();

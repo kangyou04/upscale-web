@@ -26,6 +26,7 @@
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="/css/studio-tools.css">
   <script type="importmap">
   {
     "imports": {
@@ -92,6 +93,19 @@
           <button type="button" class="cam-btn" id="sweep-toggle" data-i18n="camSweep">✨ 빛 스윕</button>
           <button type="button" class="cam-btn" id="bloom-toggle" data-i18n="camBloom">✦ 네온 글로우</button>
           <button type="button" class="cam-btn" id="wet-stage-toggle" data-i18n="camWetStage">🌊 젖은 바닥 반사</button>
+        </div>
+
+        <div class="studio-tools">
+          <div class="tool-pair">
+            <button type="button" id="export-glb">GLB ↓</button>
+            <button type="button" id="export-stl">STL ↓</button>
+          </div>
+          <div class="tool-pair">
+            <button type="button" id="project-save">프로젝트 저장</button>
+            <button type="button" id="project-open">불러오기</button>
+            <input type="file" id="project-file" accept=".json" hidden>
+          </div>
+          <small id="studio-feedback" role="status"></small>
         </div>
 
         <div class="video-bar" aria-label="영상 저장">
@@ -185,6 +199,7 @@ Studio</textarea>
             </span>
             <input id="svg-file" type="file" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
           </label>
+          <label class="source-color" hidden><input id="original-color" type="checkbox"><span id="original-label">앞면 원본 색상 유지</span></label>
         </div>
 
         <!-- Material Presets -->

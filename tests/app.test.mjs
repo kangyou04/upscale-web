@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import worker from "../worker.mjs";
+import { parseProject, decodeAsset } from "../public/js/studio-project.js";
 import { COPY, detectPreferredLang, resolveLangFromPath } from "../src/i18n.mjs";
 import { inspectImageMetadata, stripPngChunksLossless } from "../public/js/metadata-inspector.js";
 import {
@@ -2158,4 +2159,26 @@ test("auto quality uses available bytes, respects caps and preserves manual sett
     if (previous === undefined) delete globalThis.OffscreenCanvas;
     else globalThis.OffscreenCanvas = previous;
   }
+});
+
+test("Studio projects keep Unicode prompts and reject a wrong tool, version or format", () => {
+  const data = { prompt: "구도 · 人物 · 照明", depth: { brightness: 0.75, invert: true } };
+  const project = { format: "zero-work", version: 1, tool: "camera", data };
+  assert.deepEqual(parseProject(JSON.stringify(project), "camera"), data);
+  assert.throws(() => parseProject(JSON.stringify(project), "logo"));
+  for (const patch of [{ version: 2 }, { format: "other" }, { data: [] }, { data: null }]) {
+    assert.throws(() => parseProject(JSON.stringify({ ...project, ...patch }), "camera"));
+  }
+});
+
+test("Studio assets round-trip embedded bytes without accepting remote or HTML inputs", async () => {
+  const asset = { name: "원본.png", data: "data:image/png;base64,iVBORw0KGgo=" };
+  const image = decodeAsset(asset);
+  assert.equal(image.name, asset.name);
+  assert.equal(image.type, "image/png");
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10));
+  assert.equal(decodeAsset(null), null);
+  assert.throws(() => decodeAsset({ ...asset, data: "https://example.org/logo.png" }));
+  assert.throws(() => decodeAsset({ ...asset, data: "data:text/html;base64,YQ==" }));
+  assert.throws(() => decodeAsset(asset, true));
 });
