@@ -356,6 +356,11 @@ export default {
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
     const origin = resolveOrigin(request, env);
 
+    // Older edge caches can still hold the retired mannequin. Never serve it from ASSETS.
+    if (pathname === "/camera-studio/assets/xbot.glb") {
+      return new Response(null, { status: 410, headers: { "cache-control": "no-store" } });
+    }
+
     if (pathname === "/robots.txt") {
       return new Response(renderRobotsTxt(origin), {
         headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" },

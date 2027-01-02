@@ -2077,3 +2077,13 @@ test("shipped camera uses the native rig and Modal packages its MIT license", ()
   assert.match(source("modal-kandinsky/modal_app.py"), /cloudrun-kandinsky" \/ "LICENSE"/);
   assert.match(source("cloudrun-kandinsky/LICENSE"), /MIT License/);
 });
+
+test("retired mannequin bypasses cached Pages assets", async () => {
+  const stale = { ASSETS: { fetch: async () => new Response("stale asset") } };
+  for (const method of ["GET", "HEAD"]) {
+    const res = await worker.fetch(new Request("https://upscale.example.com/camera-studio/assets/xbot.glb", { method }), stale);
+    assert.equal(res.status, 410);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.equal(await res.text(), "");
+  }
+});
