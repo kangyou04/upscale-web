@@ -2536,7 +2536,9 @@ export function renderLegalPage({ kind, origin, env }) {
         </article>
         <article class="legal-card">
           <h3>3. 브라우저 로컬 캐시 및 설정 저장</h3>
-          <p>언어·테마·프리셋 설정은 브라우저 localStorage에 저장되며, 브라우저 내 실행 기능에 필요한 데이터는 최초 1회 실행 시에만 브라우저 내부 캐시에 저장됩니다. 사용자는 브라우저의 사이트 데이터 삭제로 언제든 캐시를 비울 수 있으며, 개인을 식별하는 광고 쿠키는 사용하지 않습니다.</p>
+          <p>언어, 테마, 프리셋 설정은 이 브라우저의 localStorage에 저장됩니다. AI 모델 등은 다시 내려받는 시간을 줄이기 위해 브라우저 캐시에 보관할 수 있습니다.</p>
+          <p>AI 성우의 미리듣기와 음성 합성에 동의하면 같은 약관에 다시 동의할 필요가 없도록 이 브라우저의 localStorage에 약관 버전별 동의 여부를 저장합니다. 동의 기록은 서버로 전송하지 않습니다. AI 성우 화면에서 동의 체크를 해제하면 해당 기록이 삭제됩니다.</p>
+          <p>브라우저에서 이 사이트의 데이터를 삭제해 저장된 설정과 동의 기록, 캐시를 지울 수 있습니다. 개인을 식별하는 광고 쿠키는 사용하지 않습니다.</p>
         </article>
         <article class="legal-card">
           <h3>4. 쿠키 없는 익명 접속 통계 및 남용 방지용 IP 해시</h3>
@@ -2610,11 +2612,28 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
             <li><strong>RestoreFormer++</strong> (<code>restoreformer_plus_plus.onnx</code>)</li>
           </ul>
           <details class="license-details">
-            <summary>라이선스 조건 및 면책 조항 보기 (Apache-2.0)</summary>
-            <pre class="license-pre">Licensed under the Apache License, Version 2.0 (the "License"); you may not use these works except in compliance with the License. Full text is included in /THIRD_PARTY_NOTICES.txt and at https://www.apache.org/licenses/LICENSE-2.0
+            <summary>보증 및 책임 제한 원문 (Apache-2.0 제7·8조)</summary>
+            <pre class="license-pre">7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
 
-Disclaimer of Warranty &amp; Limitation of Liability (Sections 7 &amp; 8):
-Unless required by applicable law or agreed to in writing, Licensor provides the Work on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. In no event and under no legal theory shall any Contributor be liable to You for damages arising as a result of this License or out of the use or inability to use the Work.</pre>
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.</pre>
           </details>
         </article>
 
@@ -2623,27 +2642,63 @@ Unless required by applicable law or agreed to in writing, Licensor provides the
           <ul class="license-list">
             <li><strong>Supertonic 3</strong> (<code>open-world-group/Supertonic-3-ONNX</code> · 원본 <code>supertone-oss-archive/supertonic-3</code>) — Copyright (c) 2026 Supertone Inc.</li>
           </ul>
-          <p><strong>이용자 필수 준수 사항 (제5조 · Attachment A):</strong> 본 음성 합성 모델 및 생성된 음성 출력물은 BigScience Open RAIL-M 사용 제한이 적용됩니다. 이용자는 관련 법령 위반, 미성년자 유해·악용, 타인에게 피해를 주는 허위정보·개인정보 생성, 명예훼손·괴롭힘, <strong>동의 없는 타인 사칭·딥페이크</strong>, 차별, 의료 자문, 법적 효력이 있는 자동 결정, <strong>AI(기계) 생성 콘텐츠임을 명시하지 않은 게시·유포</strong> 목적으로 사용할 수 없으며, 생성 결과물의 이용 책임은 이용자에게 있습니다.</p>
+          <p>미리듣기와 합성, 생성한 음성의 이용에는 제5조와 부록 A의 모든 제한이 적용됩니다. 음성을 사용할 때 AI로 생성했다는 사실을 명확히 밝히세요. 동의 없이 다른 사람을 사칭하거나 미성년자에게 해를 끼치는 등 부록 A에서 금지하는 용도로 사용할 수 없습니다.</p>
           <details class="license-details">
-            <summary>주요 사용 제한 및 면책 조항 요약 (Open RAIL-M)</summary>
-            <pre class="license-pre">BigScience Open RAIL-M License (dated August 18, 2022) — Copyright (c) 2026 Supertone Inc.
-Full license text is provided in /THIRD_PARTY_NOTICES.txt.
+            <summary>사용 제한 원문 (부록 A) 및 보증·책임 제한 원문 (제9·10조)</summary>
+            <pre class="license-pre">Attachment A
 
-Attachment A — Use Restrictions (Sections 4, 5 &amp; 6):
-You agree not to use the Model or Derivatives of the Model (or Outputs contravening these terms):
-(a) In any way that violates any applicable national, federal, state, local or international law or regulation;
-(b) For the purpose of exploiting, harming or attempting to exploit or harm minors in any way;
-(c) To generate or disseminate verifiably false information and/or content with the purpose of harming others;
-(d) To generate or disseminate personal identifiable information that can be used to harm an individual;
-(e) To generate or disseminate information and/or content and place it in any context without expressly and intelligibly disclaiming that the information and/or content is machine generated;
+Use Restrictions
+
+You agree not to use the Model or Derivatives of the Model:
+(a) In any way that violates any applicable national, federal, state, local or international law
+or regulation;
+(b) For the purpose of exploiting, harming or attempting to exploit or harm minors in any
+way;
+(c) To generate or disseminate verifiably false information and/or content with the purpose of
+harming others;
+(d) To generate or disseminate personal identifiable information that can be used to harm an
+individual;
+(e) To generate or disseminate information and/or content (e.g. images, code, posts, articles),
+and place the information and/or content in any context (e.g. bot generating tweets)
+without expressly and intelligibly disclaiming that the information and/or content is
+machine generated;
 (f) To defame, disparage or otherwise harass others;
 (g) To impersonate or attempt to impersonate (e.g. deepfakes) others without their consent;
-(h) For fully automated decision making that adversely impacts an individual's legal rights or creates/modifies a binding obligation;
-(i)-(k) Discrimination or exploitation of vulnerable groups based on social behavior or legally protected characteristics;
+(h) For fully automated decision making that adversely impacts an individual’s legal rights or
+otherwise creates or modifies a binding, enforceable obligation;
+(i) For any use intended to or which has the effect of discriminating against or harming
+individuals or groups based on online or offline social behavior or known or predicted
+personal or personality characteristics;
+(j) To exploit any of the vulnerabilities of a specific group of persons based on their age,
+social, physical or mental characteristics, in order to materially distort the behavior of a
+person pertaining to that group in a manner that causes or is likely to cause that person or
+another person physical or psychological harm;
+(k) For any use intended to or which has the effect of discriminating against individuals or
+groups based on legally protected characteristics or categories;
 (l) To provide medical advice and medical results interpretation;
-(m) For administration of justice, law enforcement, immigration or asylum profiling.
+(m) To generate or disseminate information for the purpose to be used for administration of
+justice, law enforcement, immigration or asylum processes, such as predicting an
+individual will commit fraud/crime commitment (e.g. by text profiling, drawing causal
+relationships between assertions made in documents, indiscriminate and
+arbitrarily-targeted use).
 
-Disclaimer (Sections 9 &amp; 10): Provided on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND; Contributors shall not be liable for any damages arising out of the use or inability to use the Model.</pre>
+9. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides
+the Model and the Complementary Material (and each Contributor provides its Contributions) on an "AS
+IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied,
+including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT,
+MERCHANTABILITY , or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for
+determining the appropriateness of using or redistributing the Model, Derivatives of the Model, and the
+Complementary Material and assume any risks associated with Your exercise of permissions under this
+License.
+
+10. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence),
+contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or
+agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect,
+special, incidental, or consequential damages of any character arising as a result of this License or out of
+the use or inability to use the Model and the Complementary Material (including but not limited to
+damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other
+commercial damages or losses), even if such Contributor has been advised of the possibility of such
+damages.</pre>
           </details>
         </article>
       </div>`;

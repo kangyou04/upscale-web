@@ -2087,3 +2087,31 @@ test("retired mannequin bypasses cached Pages assets", async () => {
     assert.equal(await res.text(), "");
   }
 });
+
+test("license disclosures reproduce the complete warranty exceptions and all voice restrictions", async () => {
+  const notices = fs.readFileSync(new URL("../public/THIRD_PARTY_NOTICES.txt", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const body = await (await worker.fetch(new Request("https://upscale.example.com/licenses"), ENV)).text();
+  const texts = Array.from(body.matchAll(/<pre class="license-pre">([\s\S]*?)<\/pre>/g), m => m[1].replaceAll("\r\n", "\n").trim());
+  const section = (start, stop) => {
+    const from = notices.indexOf(start);
+    const to = stop ? notices.indexOf(stop, from) : notices.length;
+    assert.ok(from >= 0 && to > from, start);
+    return notices.slice(from, to).trim();
+  };
+  assert.equal(texts[2], section("7. Disclaimer of Warranty.", "9. Accepting Warranty"));
+  const restrictions = section("Attachment A\n\nUse Restrictions");
+  const limitations = section("9. Disclaimer of Warranty.", "11. Accepting Warranty");
+  assert.equal(texts[3], [restrictions, limitations].join("\n\n"));
+});
+
+test("privacy describes the voice consent storage and how to revoke it", async () => {
+  const res = await worker.fetch(new Request("https://upscale.example.com/privacy"), ENV);
+  const html = await res.text();
+  assert.equal(res.status, 200);
+  for (const text of ["localStorage에 약관 버전별 동의 여부", "동의 기록은 서버로 전송하지 않습니다", "동의 체크를 해제하면 해당 기록이 삭제"]) {
+    assert.ok(html.includes(text), text);
+  }
+  const voice = fs.readFileSync(new URL("../public/srt-studio/app.js", import.meta.url), "utf8");
+  assert.ok(voice.includes('localStorage.setItem(voiceTermsKey, "accepted")'));
+  assert.ok(voice.includes("localStorage.removeItem(voiceTermsKey)"));
+});
