@@ -311,8 +311,14 @@ async function handleSrt(file) {
     drawFrame();
   } catch (err) {
     state.cues = [];
+    $('srt-label').textContent = t().srtSub;
+    $('srt-file').value = '';
+    $('result-actions').hidden = true;
+    $('result-video').pause();
+    $('result-video').hidden = true;
     updateReady();
     setStatus(err.message, true);
+    drawFrame();
   }
 }
 

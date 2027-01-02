@@ -17,6 +17,7 @@ import {
   COMPRESS_FORMATS,
   COMPRESS_MAX_EDGE_PRESETS,
   COMPRESS_TARGET_KB_PRESETS,
+  compressImageInBrowser,
   computeResizeDimensions,
   encodeQuantizedPngBytes,
   formatByteSize,
@@ -2114,4 +2115,47 @@ test("privacy describes the voice consent storage and how to revoke it", async (
   const voice = fs.readFileSync(new URL("../public/srt-studio/app.js", import.meta.url), "utf8");
   assert.ok(voice.includes('localStorage.setItem(voiceTermsKey, "accepted")'));
   assert.ok(voice.includes("localStorage.removeItem(voiceTermsKey)"));
+});
+
+test("photo finish and opt-out target quality are available in four languages", async () => {
+  for (const [route, natural, sharp, auto] of [
+    ["/", "자연스럽게", "선명하게", "고화질 자동 압축"],
+    ["/en", "Natural", "Sharp", "Auto high quality"],
+    ["/ja", "ナチュラル", "くっきり", "高画質で自動圧縮"],
+    ["/zh", "自然", "清晰", "自动高画质压缩"],
+  ]) {
+    const html = await (await worker.fetch(new Request("https://upscale.example.com" + route), ENV)).text();
+    assert.ok(html.includes('data-photo-style="natural" role="radio" aria-checked="true">' + natural));
+    assert.ok(html.includes('data-photo-style="sharp" role="radio" aria-checked="false">' + sharp));
+    assert.ok(html.includes('id="compress-auto" aria-pressed="false" hidden') && html.includes(auto));
+  }
+});
+
+test("auto quality uses available bytes, respects caps and preserves manual settings", async () => {
+  const previous = globalThis.OffscreenCanvas;
+  globalThis.OffscreenCanvas = class {
+    getContext() { return { fillRect() {}, drawImage() {}, clearRect() {} }; }
+    async convertToBlob({ type, quality }) {
+      return new Blob([new Uint8Array(Math.round(quality * 100) * 1024)], { type });
+    }
+  };
+  try {
+    for (const format of ["webp", "jpg"]) {
+      const run = (targetMaxKB, autoQuality) => compressImageInBrowser({
+        imageBitmap: { width: 320, height: 176 }, sourceFile: new Blob(["input"]),
+        format, quality: 70, autoQuality, targetMaxKB,
+      });
+      for (const cap of [84, 85, 91, 95, 96, 200]) {
+        const r = await run(cap, true);
+        assert.equal(r.qualityUsed, Math.min(cap, 96));
+        assert.ok(r.targetMet && r.resultBlob.size <= cap * 1024);
+      }
+      assert.ok((await run(55, true)).targetMet);
+      assert.equal((await run(100, false)).qualityUsed, 70);
+      assert.equal((await run(0, true)).qualityUsed, 70);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.OffscreenCanvas;
+    else globalThis.OffscreenCanvas = previous;
+  }
 });

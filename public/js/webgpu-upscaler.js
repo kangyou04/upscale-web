@@ -203,6 +203,7 @@ export async function upscaleInBrowser({
   modelUrl,
   wasmPath,
   maxInputSide = 1536,
+  photoStyle = "sharp",
   signal,
   onProgress,
 }) {
@@ -229,7 +230,7 @@ export async function upscaleInBrowser({
   const fullSrcData = fullSrcImg.data;
   let hasTransparency = false;
   for (let i = 3; i < fullSrcData.length; i += 4) {
-    if (fullSrcData[i] < 250) {
+    if (fullSrcData[i] < 255) {
       hasTransparency = true;
       break;
     }
@@ -417,6 +418,17 @@ export async function upscaleInBrowser({
   const finalHeight = fitted.height * scale;
   const resultCanvas =
     scale === modelScale ? fullOutCanvas : drawResizedCanvas(fullOutCanvas, finalWidth, finalHeight);
+  if (photoStyle === "natural") {
+    // The padded RGB source is opaque. Keep the output alpha mask exactly once.
+    const ctx = resultCanvas.getContext("2d");
+    ctx.save();
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.globalAlpha = 0.35;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(srcCanvas, 0, 0, finalWidth, finalHeight);
+    ctx.restore();
+  }
   const referenceSource = alphaCanvas ? (() => {
     const cleanOrig = document.createElement("canvas");
     cleanOrig.width = fitted.width;

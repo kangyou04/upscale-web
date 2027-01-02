@@ -942,6 +942,7 @@ function canonicalMime(mime) {
  *   format?: "webp" | "jpg" | "png" | string,
  *   quality?: number,
  *   targetMaxKB?: number,
+ *   autoQuality?: boolean,
  *   maxEdge?: number,
  *   matteColor?: string,
  *   signal?: AbortSignal | null,
@@ -954,6 +955,7 @@ export async function compressImageInBrowser(options = {}) {
     format = "webp",
     quality = 84,
     targetMaxKB = 0,
+    autoQuality = false,
     maxEdge = 0,
     matteColor = "#ffffff",
     signal = null,
@@ -1012,12 +1014,28 @@ export async function compressImageInBrowser(options = {}) {
     };
 
     if (targetBytes > 0) {
-      const qFirst = qNorm;
+      const qFirst = autoQuality ? 0.84 : qNorm;
       const firstBlob = await encodeLossy(workCanvas, qFirst, width, height);
 
       if (firstBlob.size <= targetBytes) {
         resultBlob = firstBlob;
         qualityUsed = Math.round(qFirst * 100);
+        if (autoQuality) {
+          // Keep the proven fit until a higher quality also fits the byte cap.
+          let lo = qualityUsed + 1;
+          let hi = 96;
+          while (lo <= hi) {
+            const q = (lo + hi) >> 1;
+            const candidate = await encodeLossy(workCanvas, q / 100, width, height);
+            if (candidate.size <= targetBytes) {
+              resultBlob = candidate;
+              qualityUsed = q;
+              lo = q + 1;
+            } else {
+              hi = q - 1;
+            }
+          }
+        }
       } else {
         let fitBlob = null;
         let fitQ = 0.28;

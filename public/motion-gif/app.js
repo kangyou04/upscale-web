@@ -1653,7 +1653,8 @@ async function exportGif() {
       : isMulti
       ? state.multiFrames.length
       : Math.max(8, Math.round(state.duration * state.fps));
-    const defaultDelayMs = Math.round(1000 / state.fps);
+    // GIF stores hundredths of a second. Round cumulative timestamps to avoid drift.
+    const frameTick = (i) => Math.round(i * 100 / state.fps);
     const isTransparent = !isVideo && state.bgMode === "transparent";
     const paletteMax = isTransparent ? Math.min(255, state.maxColors) : state.maxColors;
 
@@ -1671,7 +1672,7 @@ async function exportGif() {
     for (let i = 0; i < frameCount; i++) {
       const frameDelayMs = isMulti
         ? Math.max(50, Math.round(getFrameDelaySec(i) * 1000))
-        : defaultDelayMs;
+        : (frameTick(i + 1) - frameTick(i)) * 10;
 
       if (isVideo) {
         const tSec = state.vStart + (i / frameCount) * state.vDur;

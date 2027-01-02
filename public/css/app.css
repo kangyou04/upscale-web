@@ -3225,7 +3225,10 @@ html[data-theme="dark"] .notice-box.is-error {
   gap: 8px 10px;
 }
 
-.option-group[hidden] {
+.option-group[hidden],
+#photo-style-options[hidden],
+#compress-auto[hidden],
+#compress-manual[hidden] {
   display: none;
 }
 

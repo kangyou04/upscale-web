@@ -1327,7 +1327,9 @@
 
         const renderStep = (i) => {
           const tNorm = i / totalFrames;
-          const phaseSec = (tNorm * Math.PI * 2) / (state.speed * 1.15);
+          const phaseSec = state.seamlessLoop
+            ? (tNorm * Math.PI * 2) / (state.speed * 1.15)
+            : tNorm * state.durationSec;
           const { ox, oy, zoom } = computePose(phaseSec);
           uniforms.uOffset.value.set(ox, oy);
           uniforms.uZoom.value = zoom;

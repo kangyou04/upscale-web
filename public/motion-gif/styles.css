@@ -796,3 +796,13 @@ html, body {
   .studio-grid { grid-template-columns: 1fr; }
   .status-pill { display: none; }
 }
+
+@media (max-width: 600px) {
+  .topbar-inner, .stage-head, .caption-sub-row, .filmstrip-head, .filmstrip-actions {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .topbar-inner { padding-block: 8px; justify-content: center; }
+  .stage-panel { min-width: 0; }
+  .export-opts-3 { grid-template-columns: 1fr; }
+}

@@ -1577,6 +1577,12 @@ export function renderHomePage({ lang, origin, env, appParam = "", seoSlug = "",
     historyEmptyHint: "Kept only in device memory during this session",
   };
 
+  const photoOptions = {
+    ko: ["사진 표현", "자연스럽게", "선명하게", "고화질 자동 압축"],
+    en: ["Photo finish", "Natural", "Sharp", "Auto high quality"],
+    ja: ["写真の仕上がり", "ナチュラル", "くっきり", "高画質で自動圧縮"],
+    zh: ["照片效果", "自然", "清晰", "自动高画质压缩"],
+  }[lang];
   const initialMode = seoTool ? seoTool.mode : "upscale";
   const initialDemoBanner = seoCopy ? seoCopy.demoBanner : t.demoBanner;
   const initialDemoSpecs = seoCopy ? seoCopy.demoSpecs : t.demoSpecs;
@@ -2043,6 +2049,10 @@ ${head}
                   <button type="button" class="option-pill is-selected" data-upscale-model="photo" role="radio" aria-checked="true">${lang === "ko" ? "실사 사진" : lang === "ja" ? "実写写真" : lang === "zh" ? "实拍照片" : "Photo"}</button>
                   <button type="button" class="option-pill" data-upscale-model="anime" role="radio" aria-checked="false">${lang === "ko" ? "애니·일러스트" : lang === "ja" ? "アニメ・イラスト" : lang === "zh" ? "动漫·插画" : "Anime & Art"}</button>
                 </div>
+                <div class="option-pills" id="photo-style-options" role="radiogroup" aria-label="${photoOptions[0]}">
+                  <button type="button" class="option-pill is-selected" data-photo-style="natural" role="radio" aria-checked="true">${photoOptions[1]}</button>
+                  <button type="button" class="option-pill" data-photo-style="sharp" role="radio" aria-checked="false">${photoOptions[2]}</button>
+                </div>
                 <button type="button" class="option-toggle" id="face-restore-btn" aria-pressed="false" title="${lang === "ko" ? "인물 사진의 흐릿한 눈·입·피부를 선명하게 복원합니다" : "Restore blurry faces locally in your browser"}">
                   <span class="option-toggle-dot" aria-hidden="true"></span>
                   <span>${lang === "ko" ? "인물 얼굴 선명 복원" : lang === "ja" ? "顔くっきり補正" : lang === "zh" ? "人脸清晰修复" : "Face Restore"}</span>
@@ -2119,7 +2129,10 @@ ${head}
                   <button type="button" class="option-pill" data-compress-format="jpg" role="radio" aria-checked="false">${lang === "ko" ? "JPG (호환)" : lang === "ja" ? "JPG (高互換)" : lang === "zh" ? "JPG (通用)" : "JPG (Universal)"}</button>
                   <button type="button" class="option-pill" data-compress-format="png" role="radio" aria-checked="false">${lang === "ko" ? "PNG (투명 경량화)" : lang === "ja" ? "PNG (透過軽量)" : lang === "zh" ? "PNG (透明轻量)" : "PNG (Quantized)"}</button>
                 </div>
-                <div class="compress-quality-wrap">
+                <button type="button" class="option-toggle" id="compress-auto" aria-pressed="false" hidden>
+                  <span class="option-toggle-dot" aria-hidden="true"></span>${photoOptions[3]}
+                </button>
+                <div class="compress-quality-wrap" id="compress-manual">
                   <label class="field-label field-label--inline" for="compress-quality-input">${lang === "ko" ? "화질" : lang === "ja" ? "画質" : lang === "zh" ? "画质" : "Quality"}</label>
                   <input id="compress-quality-input" class="range-input compress-range" type="range" min="40" max="100" step="2" value="84">
                   <output class="num field-value" id="compress-quality-output">84%</output>

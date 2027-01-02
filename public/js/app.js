@@ -515,6 +515,8 @@ const el = {
   localModelOptions: document.getElementById("local-model-options"),
   upscaleModelGroup: document.getElementById("upscale-model-group"),
   upscaleModelButtons: [...document.querySelectorAll("[data-upscale-model]")],
+  photoStyleOptions: document.getElementById("photo-style-options"),
+  photoStyleButtons: [...document.querySelectorAll("[data-photo-style]")],
   faceRestoreBtn: document.getElementById("face-restore-btn"),
   bgModelGroup: document.getElementById("bg-model-group"),
   bgModelButtons: [...document.querySelectorAll("[data-bg-model]")],
@@ -526,6 +528,8 @@ const el = {
   compressControls: document.getElementById("compress-controls"),
   compressFormatButtons: [...document.querySelectorAll("[data-compress-format]")],
   compressQualityInput: document.getElementById("compress-quality-input"),
+  compressAuto: document.getElementById("compress-auto"),
+  compressManual: document.getElementById("compress-manual"),
   compressQualityOutput: document.getElementById("compress-quality-output"),
   compressTargetButtons: [...document.querySelectorAll("[data-compress-target]")],
   compressTargetCustom: document.getElementById("compress-target-custom"),
@@ -641,6 +645,7 @@ const state = {
   engine: "webgpu",
   scale: 4,
   upscaleModel: "photo",
+  photoStyle: "natural",
   faceRestore: false,
   bgModel: "ben2",
   cutoutBg: "transparent",
@@ -649,6 +654,7 @@ const state = {
   cutoutAspect: "original",
   compressFormat: "webp",
   compressQuality: 84,
+  compressAuto: true,
   compressTargetKB: 0,
   compressMaxEdge: 0,
   rawCutoutBlob: null,
@@ -906,6 +912,13 @@ function syncEngineControls() {
     btn.classList.toggle("is-selected", active);
     btn.setAttribute("aria-checked", String(active));
   });
+  const allowAuto = state.compressTargetKB > 0 && state.compressFormat !== "png";
+  if (el.compressAuto && el.compressManual) {
+    el.compressAuto.hidden = !allowAuto;
+    el.compressAuto.classList.toggle("is-active", allowAuto && state.compressAuto);
+    el.compressAuto.setAttribute("aria-pressed", String(allowAuto && state.compressAuto));
+    el.compressManual.hidden = allowAuto && state.compressAuto;
+  }
   if (el.compressQualityOutput) {
     el.compressQualityOutput.textContent = `${state.compressQuality}%`;
   }
@@ -953,6 +966,12 @@ function syncEngineControls() {
   if (el.upscaleModelGroup) {
     el.upscaleModelGroup.hidden = !showUpscaleLocalOpts;
   }
+  if (el.photoStyleOptions) el.photoStyleOptions.hidden = !showUpscaleLocalOpts || state.upscaleModel !== "photo";
+  el.photoStyleButtons.forEach((btn) => {
+    const active = btn.dataset.photoStyle === state.photoStyle;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
   if (el.bgModelGroup) {
     el.bgModelGroup.hidden = !showBgLocalOpts;
   }
@@ -1166,6 +1185,7 @@ async function createSamplePhotoFile() {
 
 function setBusy(isBusy) {
   state.busy = isBusy;
+  if (el.compressQualityInput) el.compressQualityInput.disabled = isBusy;
   el.runBtn.disabled = isBusy;
   el.navUploadBtn.disabled = isBusy;
   el.pickFileBtn.disabled = isBusy;
@@ -1253,6 +1273,7 @@ async function runUpscale() {
         sourceFile: state.sourceFile,
         format: state.compressFormat,
         quality: state.compressQuality,
+        autoQuality: state.compressAuto,
         targetMaxKB: state.compressTargetKB,
         maxEdge: state.compressMaxEdge,
         signal: state.abortController.signal,
@@ -1310,6 +1331,7 @@ async function runUpscale() {
         imageBitmap: state.sourceBitmap,
         scale: state.scale,
         modelUrl: upUrl,
+        photoStyle: state.upscaleModel === "photo" ? state.photoStyle : "sharp",
         wasmPath: CONFIG.ortWasmPath,
         maxInputSide: CONFIG.maxWebGpuInputSide,
         signal: state.abortController.signal,
@@ -1490,7 +1512,9 @@ async function runUpscale() {
       : (state.faceRestore && !isBg && !isErase && !isMeta && !isCompress ? RT.faceZero : "");
     const modelNote = isBg
       ? (state.bgModel === "birefnet" ? RT.bgPrecise : RT.bgStd)
-      : (!isErase && !isMeta && !isCompress && state.engine === "webgpu" && state.upscaleModel === "anime" ? RT.styleAnime : "");
+      : (state.mode === "upscale" && state.engine === "webgpu"
+          ? state.upscaleModel === "anime" ? RT.styleAnime : photoStyleLabel() + ", "
+          : "");
     const cutoutStyleNote = isBg ? formatCutoutStyleNote() : "";
     const cleanProvider = providerLabel === "LOCAL" ? (isMeta ? RT.tagMetaClean : RT.specEraser) : providerLabel;
     const finalSpecsText = isCompress
@@ -2840,7 +2864,8 @@ function updateBatchModeChip() {
   }
   const bgExtra = formatCutoutStyleNote().replace(/,\s*$/, "");
   const labels = {
-    upscale: RT.batchUp(state.scale, state.upscaleModel === "anime", state.faceRestore),
+    upscale: RT.batchUp(state.scale, state.upscaleModel === "anime", state.faceRestore)
+      + (state.upscaleModel === "photo" ? " · " + photoStyleLabel() : ""),
     "remove-bg": `${RT.batchBg(state.bgModel === "birefnet")}${bgExtra ? ` · ${bgExtra}` : ""}`,
     erase: RT.batchErase,
     compress: RT.batchCompress(state.compressFormat, state.compressTargetKB),
@@ -2990,6 +3015,7 @@ async function runBatchQueue(options = {}) {
             sourceFile: item.file,
             format: state.compressFormat,
             quality: state.compressQuality,
+            autoQuality: state.compressAuto,
             targetMaxKB: state.compressTargetKB,
             maxEdge: state.compressMaxEdge,
             signal,
@@ -3020,6 +3046,7 @@ async function runBatchQueue(options = {}) {
             imageBitmap: bmp,
             scale: state.scale,
             modelUrl: upUrl,
+            photoStyle: state.upscaleModel === "photo" ? state.photoStyle : "sharp",
             wasmPath: CONFIG.ortWasmPath,
             maxInputSide: CONFIG.maxWebGpuInputSide,
             signal,
@@ -3533,6 +3560,18 @@ const loupeResizeObserver = new ResizeObserver(renderLoupe);
 el.loupeOverviews.forEach((overview) => loupeResizeObserver.observe(overview));
 
 // Model & enhancement option buttons
+function photoStyleLabel() {
+  return el.photoStyleButtons.find((btn) => btn.dataset.photoStyle === state.photoStyle)?.textContent || state.photoStyle;
+}
+
+el.photoStyleButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (state.busy) return;
+    state.photoStyle = btn.dataset.photoStyle;
+    syncEngineControls();
+  });
+});
+
 el.upscaleModelButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     if (state.busy) return;
@@ -3602,6 +3641,7 @@ async function applyCompressStudioLive() {
       sourceFile: state.sourceFile,
       format: state.compressFormat,
       quality: state.compressQuality,
+      autoQuality: state.compressAuto,
       targetMaxKB: state.compressTargetKB,
       maxEdge: state.compressMaxEdge,
     });
@@ -3657,6 +3697,9 @@ function updateCompressTargetStatus(outcome) {
   el.compressTargetStatus.textContent = met
     ? RT.compressTargetMet(state.compressTargetKB, outcome.compressedText, outcome.savedPercent)
     : RT.compressTargetUnmet(state.compressTargetKB, outcome.compressedText);
+  if (state.compressAuto && outcome.format !== "png") {
+    el.compressTargetStatus.textContent += " · " + outcome.qualityUsed + "%";
+  }
 }
 
 function applyCustomCompressTarget() {
@@ -3694,6 +3737,12 @@ el.compressFormatButtons.forEach((btn) => {
     state.compressFormat = normalizeCompressFormat(btn.dataset.compressFormat);
     applyCompressStudioLive();
   });
+});
+
+el.compressAuto?.addEventListener("click", () => {
+  if (state.busy) return;
+  state.compressAuto = !state.compressAuto;
+  applyCompressStudioLive();
 });
 
 el.compressQualityInput?.addEventListener("input", () => {

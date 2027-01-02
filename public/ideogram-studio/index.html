@@ -723,6 +723,7 @@
         ko: {
           checking: "로컬 서버 확인 중...",
           online: "로컬 Ideogram 4.6 연결됨",
+          unverified: "서버 상태 확인 불가",
           offline: "로컬 서버 미실행",
           reconnect: "다시 연결",
           openDirect: "새 창 열기 ↗",
@@ -757,6 +758,7 @@
         en: {
           checking: "Checking local server...",
           online: "Local Ideogram 4.6 Connected",
+          unverified: "Server status unverified",
           offline: "Local server not running",
           reconnect: "Reconnect",
           openDirect: "Open in new tab ↗",
@@ -806,6 +808,7 @@
         ja: {
           checking: "ローカルサーバーを確認中...",
           online: "ローカル Ideogram 4.6 接続済み",
+          unverified: "サーバー状態を確認できません",
           offline: "ローカルサーバー未起動",
           reconnect: "再接続",
           openDirect: "新しいタブで開く ↗",
@@ -855,6 +858,7 @@
         zh: {
           checking: "正在检测本地服务器...",
           online: "本地 Ideogram 4.6 已连接",
+          unverified: "无法确认服务器状态",
           offline: "本地服务器未运行",
           reconnect: "重新连接",
           openDirect: "新窗口打开 ↗",
@@ -1101,20 +1105,26 @@
           if (baseUrl === window.location.origin) {
             throw new Error("Self origin cannot be embedded recursively");
           }
-          await fetch(baseUrl + "/api/status", {
-            mode: "no-cors",
-            cache: "no-store",
-            signal: ctrl.signal
-          });
+          var options = { cache: "no-store", signal: ctrl.signal };
+          var response;
+          try {
+            response = await fetch(baseUrl + "/api/status", options);
+          } catch (err) {
+            if (ctrl.signal.aborted) throw err;
+            // Older local servers can be embedded but do not expose HTTP status via CORS.
+            response = await fetch(baseUrl + "/api/status", { ...options, mode: "no-cors" });
+          }
+          var verified = response.type !== "opaque";
+          if (verified && !response.ok) throw new Error("Server unavailable");
           clearTimeout(timer);
-          statusDot.classList.add("is-online");
-          statusText.textContent = T.online;
+          statusDot.classList.toggle("is-online", verified);
+          statusText.textContent = verified ? T.online : T.unverified;
           isOnline = true;
           if (frame.src !== baseUrl + "/") {
             frame.src = baseUrl + "/";
           }
           syncViewMode();
-          trackEvent("ideogram_connect_ok", { port: new URL(baseUrl).port || "8789" });
+          if (verified) trackEvent("ideogram_connect_ok", { port: new URL(baseUrl).port || "8789" });
         } catch (err) {
           clearTimeout(timer);
           statusDot.classList.remove("is-online");
